@@ -229,7 +229,7 @@ h2.sec-title { font-size: 14.5px; margin: 26px 0 9px; color: var(--text-2); }
 
 /* ── 코멘트 ── */
 .comment {
-  display: flex; gap: 10px; padding: 11px 2px;
+  display: flex; gap: 10px; padding: 11px 2px; flex-wrap: wrap;
   border-bottom: 1px solid var(--border-2); align-items: flex-start;
 }
 .comment-body { flex: 1; min-width: 0; font-size: 13.5px; }
@@ -634,3 +634,7 @@ body.focus .tox-tinymce { min-height: 66vh; }
   text-align: left; padding: 6px 8px; border-radius: 4px; font: inherit; font-size: 12.5px;
   color: var(--text); cursor: pointer; }
 .pop-form button:hover { background: var(--side-bg); }
+
+/* ── 코멘트 스레드 래퍼 ── */
+.comment .replies { flex-basis: 100%; min-width: 0; }
+.comment .replies .comment { border-top: 1px dashed var(--border-2); }

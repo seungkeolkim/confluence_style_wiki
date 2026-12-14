@@ -33,7 +33,9 @@
       </form>
       {% endif %}
     </span>
-    {% for rc in c.children %}{{ comment_row(rc, depth + 1) }}{% endfor %}
+    {% if c.children %}
+    <div class="replies">{% for rc in c.children %}{{ comment_row(rc, depth + 1) }}{% endfor %}</div>
+    {% endif %}
   </div>
   {% endmacro %}
   <aside class="tree-panel" data-space-key="{{ space.key }}">
