@@ -11,6 +11,14 @@
   <script src="/static/js/wiki.js" defer></script>
 </head>
 <body>
+<script>
+  /* 작성 폭 — 페인트 전 반영 (좁게/넓게/최대) */
+  (function () {
+    var saved = "";
+    try { saved = localStorage.getItem("wiki-width") || ""; } catch (first_error) {}
+    document.body.classList.add("pw-" + (saved === "wide" || saved === "max" ? saved : "narrow"));
+  })();
+</script>
 {% set me = state_user(request) %}
 {% set flashes = flashes | default([]) %}
 {% set nav = side_ctx(request) %}

@@ -1125,7 +1125,7 @@ try {
   await page.evaluate(() => document.querySelector(".wiki-action .wa-box").click());
   await new Promise((resolve) => setTimeout(resolve, 500));
   await go_to("/pages/1");
-  await page.waitForSelector(".wiki-action.done", { timeout: 3000 }).catch(() => {});
+  await page.waitForSelector(".wiki-action .wa-box.on", { timeout: 3000 }).catch(() => {});
   const action_done = await page.evaluate(() => {
     const row = document.querySelector(".wiki-action");
     return !!(row && row.classList.contains("done") && row.querySelector(".wa-box.on"));
@@ -1146,6 +1146,36 @@ try {
   const slash_label = await page.evaluate(() => tinymce.get("body").getContent().includes("wiki-widget"));
   check("슬래시 — 라벨 목록", slash_label);
   await take_shot("18b-widgets");
+
+  /* ── 23.6 폭 — 중앙 정렬/좁게·넓게·최대 ── */
+  await go_to("/pages/2");
+  await page.waitForSelector(".wiki-content", { timeout: 6000 });
+  const width_geo = await page.evaluate(() => {
+    const article = document.querySelector(".wiki-content");
+    const content = document.querySelector(".content");
+    const article_rect = article.getBoundingClientRect();
+    const content_rect = content.getBoundingClientRect();
+    return { a_center: article_rect.x + article_rect.width / 2, c_center: content_rect.x + content_rect.width / 2, a_width: article_rect.width };
+  });
+  check("뷰 — 중앙 정렬", Math.abs(width_geo.a_center - width_geo.c_center) <= 24,
+    Math.round(width_geo.a_center) + "≈" + Math.round(width_geo.c_center));
+  await page.evaluate(() => document.querySelector("[data-width-toggle]").click());
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  const wide_width = await page.evaluate(() => document.querySelector(".wiki-content").getBoundingClientRect().width);
+  check("폭 — 넓게", wide_width > width_geo.a_width + 80, width_geo.a_width + "→" + wide_width);
+  await page.evaluate(() => document.querySelector("[data-width-toggle]").click());
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  const max_state = await page.evaluate(() => ({
+    cls: document.body.className,
+    w: document.querySelector(".wiki-content").getBoundingClientRect().width,
+  }));
+  check("폭 — 최대", max_state.cls.includes("pw-max") && max_state.w >= wide_width, max_state.w);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.waitForSelector(".wiki-content", { timeout: 6000 });
+  const kept_max = await page.evaluate(() => document.body.className.includes("pw-max"));
+  check("폭 — 저장", kept_max);
+  await page.evaluate(() => document.querySelector("[data-width-toggle]").click());
+  await take_shot("18c-width");
 
   /* ── 24. 드래프트 취소 — 아무것도 남지 않는다 ── */
   await go_to("/spaces/DEV/pages/new");

@@ -114,7 +114,7 @@ mark { background: #fff0b3; padding: 0 1px; border-radius: 2px; }
 .side-ico { width: 18px; text-align: center; flex-shrink: 0; }
 .side-new { color: var(--muted); }
 .content { flex: 1; min-width: 0; background: var(--card); padding: 22px 30px 70px; }
-.content > * { max-width: 1100px; }
+.content > * { max-width: 1100px; margin-left: auto; margin-right: auto; }
 
 /* ── 버튼 ── */
 .btn {
@@ -198,6 +198,13 @@ h2.sec-title { font-size: 14.5px; margin: 26px 0 9px; color: var(--text-2); }
 
 /* ── 본문 ── */
 .wiki-content { max-width: 880px; }
+/* 작성 폭 — 좁게(a4)/넓게/최대 (본문 클래스, localStorage 영속) */
+body.pw-narrow .content > * { max-width: 880px; }
+body.pw-narrow .wiki-content { max-width: 880px; }
+body.pw-wide .content > * { max-width: 1040px; }
+body.pw-wide .wiki-content { max-width: 1040px; }
+body.pw-max .content > * { max-width: none; }
+body.pw-max .wiki-content { max-width: none; }
 .subpages ul { list-style: none; margin: 0; padding: 0; }
 .subpages li {
   display: flex; justify-content: space-between; align-items: center; gap: 8px;
@@ -693,5 +700,5 @@ body.side-collapsed .sidebar { display: none; }
 .table-bar .bar-sw-none { background: #fff; color: #42526f; font-size: 9px; }
 td.drag-sel, th.drag-sel { outline: 2px solid #0052cc; outline-offset: -2px;
   background-color: rgba(0, 82, 204, .08); }
-.space-main { max-width: 1100px; }
+.space-main { max-width: 1100px; margin-left: auto; margin-right: auto; }
 .editor-draftnote { font-size: 12px; color: #626f86; }

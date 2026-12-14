@@ -475,6 +475,34 @@
     formdata.append("done", done ? "1" : "0");
     fetch("/api/widgets/actions", { method: "POST", body: formdata, credentials: "same-origin" }).catch(function () {});
   });
+  /* ── 작성 폭 — 좁게/넓게/최대 순환 (뷰+에디터 버튼) ── */
+  var WIDTH_STATES = ["narrow", "wide", "max"];
+  var WIDTH_LABELS = { narrow: "폭·좁게", wide: "폭·넓게", max: "폭·최대" };
+  function current_width_state() {
+    for (var index = 0; index < WIDTH_STATES.length; index++) {
+      if (document.body.classList.contains("pw-" + WIDTH_STATES[index])) return WIDTH_STATES[index];
+    }
+    return "narrow";
+  }
+  function sync_width_buttons() {
+    var state = current_width_state();
+    var next_label = WIDTH_LABELS[WIDTH_STATES[(WIDTH_STATES.indexOf(state) + 1) % WIDTH_STATES.length]];
+    document.querySelectorAll("[data-width-toggle]").forEach(function (button) {
+      button.textContent = WIDTH_LABELS[state];
+      button.title = "작성 폭 — 다음: " + next_label;
+    });
+  }
+  document.addEventListener("click", function (event) {
+    var toggle = event.target.closest("[data-width-toggle]");
+    if (!toggle) return;
+    var state = current_width_state();
+    var next = WIDTH_STATES[(WIDTH_STATES.indexOf(state) + 1) % WIDTH_STATES.length];
+    document.body.classList.remove("pw-" + state);
+    document.body.classList.add("pw-" + next);
+    try { localStorage.setItem("wiki-width", next); } catch (storage_error) {}
+    sync_width_buttons();
+  });
+  sync_width_buttons();
   /* ── 전체 펼침/접기 ── */
   document.addEventListener("click", function (event) {
     var button = event.target.closest("[data-expand]");

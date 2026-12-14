@@ -42,6 +42,7 @@
     <div class="page-actions">
       <button class="btn" type="button" data-expand="open" title="펼침 전체 펼치기">펼치기</button>
       <button class="btn" type="button" data-expand="close" title="펼침 전체 접기">접기</button>
+      <button class="btn width-toggle" type="button" data-width-toggle title="작성 폭 — 좁게/넓게/최대">폭·좁게</button>
       <button class="btn" type="button" data-focus>🎯 포커스</button>
       <button class="btn btn-primary" type="submit">{{ '저장하고 보기' if draft else '저장' }}</button>
       {% if not draft %}<a class="btn" href="/pages/{{ page.id }}">미리보기</a>{% endif %}
