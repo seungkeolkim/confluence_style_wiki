@@ -710,7 +710,7 @@
         page_contents_editor.insertContent(open + "<br data-mce-bogus=\"1\"/>" + close);
       }
       function insert_callout(kind, icon, label) {
-        page_contents_editor.insertContent("<div class=\"wiki-callout wiki-" + kind + "\">" + icon + " <p><strong>" + label + "</strong> — </p></div>");
+        page_contents_editor.insertContent("<div class=\"wiki-callout wiki-" + kind + "\"><span class=\"callout-ico\">" + icon + "</span> <p><strong>" + label + "</strong> — </p></div>");
       }
       function focus_first_cell() {
         var all_tables = page_contents_editor.dom.select("table", page_contents_editor.getBody());

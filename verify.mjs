@@ -1599,6 +1599,56 @@ try {
   check("샘플 — 결정 보고서 채움", report_rows >= 2, report_rows);
   await login_as("admin", "admin123");
 
+  /* ── 23.96 컨플루언스 톤 — 계산 스타일 ── */
+  await go_to("/pages/2");
+  await page.waitForSelector(".wiki-content", { timeout: 6000 });
+  const tone = await page.evaluate(() => {
+    const th = document.querySelector(".wiki-content th");
+    const pre = document.querySelector(".wiki-content pre");
+    const det = document.querySelector(".wiki-content details");
+    return {
+      th: th && getComputedStyle(th).backgroundColor,
+      pre: pre && getComputedStyle(pre).backgroundColor,
+      det: det && getComputedStyle(det).borderTopWidth,
+    };
+  });
+  check("톤 — 표 헤더 음영", tone.th === "rgb(244, 245, 247)", tone.th);
+  check("톤 — 코드 패널", tone.pre === "rgb(248, 249, 251)", tone.pre);
+  check("톤 — 펼침 카드", tone.det === "1px", tone.det);
+  await go_to("/pages/1");
+  const bq_width = await page.evaluate(() => {
+    const bq = document.querySelector(".wiki-content blockquote");
+    return bq && getComputedStyle(bq).borderLeftWidth;
+  });
+  check("톤 — 인용 수직선", bq_width === "3px", bq_width);
+  await go_to("/pages/2/edit");
+  await page.waitForSelector(".tox-edit-area__iframe", { timeout: 9000 });
+  await page.waitForFunction(() => window.tinymce && tinymce.get("body").initialized);
+  await open_slash_menu();
+  const menu_tone = await page.evaluate(() => ({
+    heads: document.querySelectorAll(".slashmenu .shead").length,
+    ico: (document.querySelector(".slashmenu .sico") || { offsetWidth: 0 }).offsetWidth,
+    gap: (document.querySelector(".tox-tbtn-gap") || { offsetWidth: 0 }).offsetWidth,
+  }));
+  check("톤 — 슬래시 그룹/아이콘/툴바 선", menu_tone.heads >= 3 && menu_tone.ico === 24 && menu_tone.gap === 1,
+    JSON.stringify(menu_tone));
+  await type_slash_query("주의");
+  await press_slash_enter();
+  await open_slash_menu();
+  await type_slash_query("상태");
+  await press_slash_enter();
+  const callout_tone = await page.evaluate(() => {
+    const ico = document.querySelector(".wiki-callout .callout-ico");
+    const status = document.querySelector(".wiki-status");
+    return {
+      ico: ico ? getComputedStyle(ico).backgroundColor : "",
+      cap: status ? getComputedStyle(status).textTransform : "",
+    };
+  });
+  check("톤 — 콜아웃 칩/상태 약자", callout_tone.ico === "rgb(255, 139, 0)" && callout_tone.cap === "uppercase",
+    JSON.stringify(callout_tone));
+  await take_shot("18g-tone");
+
   /* ── 24. 드래프트 취소 — 아무것도 남지 않는다 ── */
   await go_to("/spaces/DEV/pages/new");
   await page.waitForSelector(".title-input", { timeout: 4000 });

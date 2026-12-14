@@ -467,17 +467,18 @@ details.cur > summary > .tree-row .tree-title, .tree-row.cur .tree-title { color
 }
 
 /* ── 슬래시 메뉴/멘션/인라인 코멘트 ── */
-.slashmenu { position: absolute; z-index: 70; min-width: 250px; max-width: 330px; background: #fff;
-  border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 6px 18px rgba(9,30,66,.16); padding: 4px;
+.slashmenu { position: absolute; z-index: 70; min-width: 280px; width: 300px; max-width: 340px; background: #fff;
+  border: 1px solid #e4e6ea; border-radius: 8px; box-shadow: 0 10px 28px rgba(9, 30, 66, .18); padding: 5px;
   max-height: 340px; overflow-y: auto; }
-.slashmenu .shead { padding: 5px 8px 2px; font-size: 10.5px; font-weight: 700; letter-spacing: .3px; color: var(--muted); }
-.slashmenu .srow { display: flex; gap: 8px; align-items: center; width: 100%; border: 0; background: none;
-  padding: 6px 8px; border-radius: 4px; cursor: pointer; font: inherit; font-size: 12.5px; color: var(--text); text-align: left; }
-.slashmenu .srow.on, .slashmenu .srow:hover { background: var(--primary-soft); }
-.slashmenu .sico { width: 22px; height: 22px; flex-shrink: 0; display: inline-flex; align-items: center;
-  justify-content: center; border: 1px solid var(--border); border-radius: 4px; background: #fafbfc; font-size: 11px; }
+.slashmenu .shead { padding: 6px 9px 3px; font-size: 11px; font-weight: 600; color: #626f86; }
+.slashmenu .srow { display: flex; gap: 9px; align-items: center; width: 100%; border: 0; background: none;
+  padding: 6px 8px; border-radius: 6px; cursor: pointer; font: inherit; font-size: 13px; color: #172b4d; text-align: left; }
+.slashmenu .srow.on, .slashmenu .srow:hover { background: #f4f5f7; }
+.slashmenu .srow.on { background: #e9f2ff; }
+.slashmenu .sico { width: 24px; height: 24px; flex-shrink: 0; display: inline-flex; align-items: center;
+  justify-content: center; border: 1px solid #e4e6ea; border-radius: 6px; background: #f4f5f7; font-size: 12px; }
 .slashmenu .sname { font-weight: 600; }
-.slashmenu .sdesc { color: var(--muted); font-size: 11px; margin-left: auto; }
+.slashmenu .sdesc { color: #626f86; font-size: 11px; margin-left: auto; }
 .slashmenu.mention { min-width: 160px; }
 .inline-bubble { position: absolute; z-index: 65; border: 1px solid var(--border); background: #fff; border-radius: 14px;
   padding: 2px 7px; cursor: pointer; font-size: 12px; box-shadow: 0 2px 8px rgba(9,30,66,.18); }
