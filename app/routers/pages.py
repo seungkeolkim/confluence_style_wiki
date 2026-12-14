@@ -1,8 +1,11 @@
 """페이지 — 생성/조회/편집/삭제/정렬 + 히스토리/diff/복원 + 코멘트 + 라벨."""
 import os
+import re
+import urllib.request
 from pathlib import Path
 from types import SimpleNamespace
 from datetime import datetime
+from urllib.parse import urljoin, urlparse
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import JSONResponse, RedirectResponse
@@ -26,7 +29,7 @@ from ..dependencies import (
     viewable_filter,
 )
 from ..models import (
-    ActionItem, Attachment, Comment, InlineComment, Label, Notification, Page, PageAccess, PageVersion,
+    ActionItem, Attachment, Comment, InlineComment, Label, LinkStyle, Notification, Page, PageAccess, PageVersion,
     PageWatch, Space, SpaceMember, SpaceWatch, User, utcnow,
 )
 from ..notifiers import notify_inline_author, notify_page, notify_space
@@ -333,6 +336,92 @@ def widget_actions_post(
         item.user_id = user.id
     session.commit()
     return JSONResponse({"done": item.done})
+
+
+_LINK_CARD_CACHE = {}
+
+
+def _external_card(url: str) -> dict:
+    cached = _LINK_CARD_CACHE.get(url)
+    if cached:
+        return cached
+    parsed = urlparse(url)
+    card = {"title": parsed.netloc or url, "desc": "", "host": parsed.netloc, "icon": "", "icon_text": "🔗"}
+    try:
+        request_obj = urllib.request.Request(url, headers={"User-Agent": "wiki-toy/0.1"})
+        with urllib.request.urlopen(request_obj, timeout=2) as response:
+            head = response.read(200000).decode("utf-8", "replace")
+        title_match = re.search(r"(?is)<title[^>]*>(.*?)</title>", head)
+        desc_match = re.search(r"(?is)<meta[^>]+name=[\"']description[\"'][^>]+content=[\"'](.*?)[\"']", head)
+        icon_match = re.search(r"(?is)<link[^>]+rel=[\"'](?:shortcut )?icon[\"'][^>]+href=[\"'](.*?)[\"']", head)
+        if title_match:
+            card["title"] = title_match.group(1).strip()[:120] or card["title"]
+        if desc_match:
+            card["desc"] = desc_match.group(1).strip()[:120]
+        if icon_match:
+            card["icon"] = urljoin(url, icon_match.group(1))[:300]
+    except Exception:
+        pass
+    _LINK_CARD_CACHE[url] = card
+    return card
+
+
+@router.get("/api/widgets/link-card.json")
+def link_card_json(url: str = "", session: Session = Depends(get_db), user: User = Depends(current_user)):
+    """링크 카드 정보 — 내부 페이지는 행에서, 외부 주소는 한 번 fetch해 캐시."""
+    if not url.strip():
+        return JSONResponse({})
+    if url.startswith("/"):
+        match = re.match(r"(?i)/pages/(\d+)", url)
+        if match:
+            page = session.get(Page, int(match.group(1)))
+            if page is not None and role_of(session, user, page.space) is not None:
+                return JSONResponse({
+                    "title": page.icon + " " + page.title,
+                    "desc": (page.body_text or "").replace("\n", " ").strip()[:90],
+                    "host": "스타위 위키",
+                    "icon": "",
+                    "icon_text": page.icon,
+                })
+        return JSONResponse({"title": url, "desc": "", "host": "스타위 위키", "icon": "", "icon_text": "🔗"})
+    return JSONResponse(_external_card(url.strip()))
+
+
+@router.get("/pages/{page_id}/link-styles.json")
+def link_styles_json(
+    page_id: int, session: Session = Depends(get_db), user: User = Depends(current_user),
+):
+    """링크 표시 방식 저장본 — {href: style}."""
+    page = page_or_404(session, page_id)
+    if role_of(session, user, page.space) is None:
+        raise HTTPException(403, detail="구성원만 볼 수 있는 스페이스예요.")
+    rows = list(session.execute(
+        select(LinkStyle).where(LinkStyle.page_id == page_id)
+    ).scalars())
+    return JSONResponse({row.href: row.style for row in rows})
+
+
+@router.post("/pages/{page_id}/link-style")
+def link_style_post(
+    request: Request,
+    page_id: int,
+    href: str = Form(...), style: str = Form(""),
+    session: Session = Depends(get_db), user: User = Depends(current_user),
+):
+    """링크 표시 방식 저장 — 카드/주소/글자."""
+    page = page_or_404(session, page_id)
+    ensure_role(session, user, page.space, "editor")
+    clean_style = style if style in ("card", "url", "text") else "card"
+    row = session.execute(
+        select(LinkStyle).where(LinkStyle.page_id == page_id, LinkStyle.href == href[:300])
+    ).scalar_one_or_none()
+    if row is None:
+        row = LinkStyle(page_id=page_id, href=href[:300], style=clean_style)
+        session.add(row)
+    else:
+        row.style = clean_style
+    session.commit()
+    return JSONResponse({"style": clean_style})
 
 
 @router.get("/pages/{page_id}")

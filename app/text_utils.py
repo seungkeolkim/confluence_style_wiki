@@ -35,7 +35,7 @@ _ALLOWED_ATTRS = {
     "*": ["class", "style", "title", "id", "dir", "data-mark", "data-toc", "data-parent",
           "data-widget", "data-label", "data-since", "data-user", "data-sort",
           "data-key", "data-done", "data-page"],
-    "a": ["href", "target", "rel", "name", "id"],
+    "a": ["href", "target", "rel", "name", "id", "data-style", "data-label"],
     "img": ["src", "alt", "width", "height", "loading"],
     "td": ["colspan", "rowspan", "width", "height", "valign"],
     "th": ["colspan", "rowspan", "width", "height", "valign", "scope"],

@@ -1257,6 +1257,44 @@ try {
   check("에디터 — 폭 저장", editor_width === "75%", editor_width);
   await take_shot("18d-attachments");
 
+  /* ── 23.8 링크 — 카드/주소/글자 ── */
+  await go_to("/pages/1");
+  await page.waitForSelector("a.wiki-link", { timeout: 6000 });
+  await new Promise((resolve) => setTimeout(resolve, 1200));
+  const card_title = await page.evaluate(() => {
+    const card = document.querySelector("a.wiki-linkcard");
+    return card ? card.textContent : "";
+  });
+  check("링크 — 카드", card_title.includes("표와 이미지"), card_title.slice(0, 24));
+  await page.evaluate(() => document.querySelector("a.wiki-link").click());
+  await page.waitForSelector(".linkbar .wl-chip", { timeout: 3000 });
+  await page.evaluate(() => {
+    [...document.querySelectorAll(".linkbar .wl-chip")].find((chip) => chip.textContent.includes("주소")).click();
+  });
+  await new Promise((resolve) => setTimeout(resolve, 700));
+  await go_to("/pages/1");
+  await page.waitForSelector("a.wiki-link", { timeout: 6000 });
+  await new Promise((resolve) => setTimeout(resolve, 1200));
+  const url_face = await page.evaluate(() => document.querySelector("a.wiki-link").textContent.trim());
+  check("링크 — 주소 토글", url_face.startsWith("/pages/2") || url_face.startsWith("http"), url_face.slice(0, 24));
+  await page.evaluate(() => document.querySelectorAll("a.wiki-link")[1].click());
+  await page.waitForSelector(".linkbar .wl-chip", { timeout: 3000 });
+  await page.evaluate(() => {
+    [...document.querySelectorAll(".linkbar .wl-chip")].find((chip) => chip.textContent.includes("글자")).click();
+  });
+  await new Promise((resolve) => setTimeout(resolve, 700));
+  const text_face = await page.evaluate(() => document.querySelectorAll("a.wiki-link")[1].textContent.trim());
+  check("링크 — 글자", text_face === "팀 규칙", text_face);
+  await go_to("/pages/1/edit");
+  await page.waitForSelector(".tox-edit-area__iframe", { timeout: 9000 });
+  await page.waitForFunction(() => window.tinymce && tinymce.get("body").initialized);
+  await open_slash_menu();
+  await type_slash_query("링크");
+  await press_slash_enter();
+  const slash_link = await page.evaluate(() => tinymce.get("body").getContent().includes("wiki-link"));
+  check("슬래시 — 링크", slash_link);
+  await take_shot("18e-links");
+
   /* ── 24. 드래프트 취소 — 아무것도 남지 않는다 ── */
   await go_to("/spaces/DEV/pages/new");
   await page.waitForSelector(".title-input", { timeout: 4000 });

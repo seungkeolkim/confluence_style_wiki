@@ -241,6 +241,20 @@ class ActionItem(Base):
     user: Mapped[User] = relationship()
 
 
+class LinkStyle(Base):
+    """링크 표시 방식 — 카드/주소/글자 (페이지+href 단위)."""
+
+    __tablename__ = "link_styles"
+    __table_args__ = (UniqueConstraint("page_id", "href", name="uq_link_page_href"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    page_id: Mapped[int] = mapped_column(ForeignKey("pages.id"), index=True)
+    href: Mapped[str] = mapped_column(String(300))
+    style: Mapped[str] = mapped_column(String(8), default="card")
+
+    page: Mapped[Page] = relationship()
+
+
 class Attachment(Base):
     __tablename__ = "attachments"
 

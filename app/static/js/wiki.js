@@ -354,11 +354,13 @@
     fill_children_in(document);
     fill_widgets_in(document);
     fill_img_styles_in(document);
+    fill_link_faces_in(document);
     var editor_frame = document.querySelector(".tox-edit-area__iframe");
     if (editor_frame && editor_frame.contentDocument) {
       fill_children_in(editor_frame.contentDocument);
       fill_widgets_in(editor_frame.contentDocument);
       fill_img_styles_in(editor_frame.contentDocument);
+      fill_link_faces_in(editor_frame.contentDocument);
     }
   }
   /* ── 위젯: 라벨 목록(결정보고서) / 액션 항목 ── */
@@ -508,7 +510,7 @@
       if (match) found.push({ image: image, id: match[1] });
     });
     if (!found.length) return;
-    var host = root.querySelector("[data-page]");
+    var host = root.querySelector(".wiki-content[data-page]") || root.querySelector(".tox-editor-body[data-page]");
     var page_id = host ? host.dataset.page : "";
     if (!page_id || page_id === "0") return;
     fetch("/pages/" + page_id + "/img-styles.json", { credentials: "same-origin" })
@@ -522,6 +524,125 @@
       })
       .catch(function () {});
   }
+  /* ── 링크 표시 — 카드/주소/글자 (뷰+에디터) ── */
+  function render_link_face(anchor, style, card) {
+    var href = anchor.getAttribute("href") || "";
+    var label = anchor.dataset.label || href;
+    anchor.classList.toggle("wiki-linkcard", style === "card" && !!card);
+    if (style === "url") {
+      anchor.textContent = href;
+    } else if (style === "text") {
+      anchor.textContent = label;
+    } else {
+      anchor.textContent = "";
+      var icon = document.createElement("span");
+      icon.className = "wl-card-ico";
+      if (card && card.icon) {
+        var icon_img = document.createElement("img");
+        icon_img.src = card.icon;
+        icon_img.className = "wl-card-img";
+        icon.appendChild(icon_img);
+      } else {
+        icon.textContent = (card && card.icon_text) || "🔗";
+      }
+      var body = document.createElement("span");
+      body.className = "wl-card-body";
+      var title = document.createElement("b");
+      title.textContent = card ? card.title : label;
+      var desc = document.createElement("span");
+      desc.className = "wl-card-desc";
+      desc.textContent = card ? card.desc : "";
+      var host = document.createElement("span");
+      host.className = "wl-card-host";
+      host.textContent = card ? card.host : "";
+      body.appendChild(title);
+      body.appendChild(desc);
+      body.appendChild(host);
+      anchor.appendChild(icon);
+      anchor.appendChild(body);
+    }
+    anchor.dataset.style = style;
+  }
+  function fetch_link_card(href) {
+    return fetch("/api/widgets/link-card.json?url=" + encodeURIComponent(href), { credentials: "same-origin" })
+      .then(function (response) { return response.ok ? response.json() : null; })
+      .catch(function () { return null; });
+  }
+  function fill_link_faces_in(root) {
+    var anchors = root.querySelectorAll("a.wiki-link");
+    if (!anchors.length) return;
+    var host_node = root.querySelector(".wiki-content[data-page]") || root.querySelector(".tox-editor-body[data-page]");
+    var page_id = host_node ? host_node.dataset.page : "";
+    if (!page_id || page_id === "0") return;
+    fetch("/pages/" + page_id + "/link-styles.json", { credentials: "same-origin" })
+      .then(function (response) { return response.ok ? response.json() : {}; })
+      .then(function (style_map) {
+        var hrefs = [];
+        anchors.forEach(function (anchor) {
+          var href = anchor.getAttribute("href") || "";
+          if (hrefs.indexOf(href) < 0) hrefs.push(href);
+        });
+        Promise.all(hrefs.map(fetch_link_card)).then(function (cards) {
+          var card_map = {};
+          hrefs.forEach(function (href, index) { card_map[href] = cards[index]; });
+          anchors.forEach(function (anchor) {
+            var href = anchor.getAttribute("href") || "";
+            var style = style_map[href] || anchor.dataset.style || "card";
+            render_link_face(anchor, style, card_map[href]);
+          });
+        });
+      })
+      .catch(function () {});
+  }
+  var link_bar = null;
+  function close_link_bar() { if (link_bar) { link_bar.remove(); link_bar = null; } }
+  document.addEventListener("mousedown", function (event) {
+    if (link_bar && !link_bar.contains(event.target)) close_link_bar();
+  });
+  document.addEventListener("click", function (event) {
+    var anchor = event.target.closest && event.target.closest("a.wiki-link");
+    if (!anchor) return;
+    event.preventDefault();
+    close_link_bar();
+    var rect = anchor.getBoundingClientRect();
+    link_bar = document.createElement("div");
+    link_bar.className = "linkbar";
+    link_bar.style.position = "fixed";
+    link_bar.style.left = Math.max(4, rect.x) + "px";
+    link_bar.style.top = (rect.bottom + 4) + "px";
+    var href = anchor.getAttribute("href") || "";
+    [["카드", "card"], ["주소", "url"], ["글자", "text"]].forEach(function (pair) {
+      var chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = "wl-chip";
+      chip.textContent = pair[0];
+      chip.onmousedown = function (mouse_event) { mouse_event.preventDefault(); };
+      chip.onclick = function () {
+        var token = (document.querySelector('meta[name="csrf-token"]') || {}).content || "";
+        var formdata = new FormData();
+        formdata.append("csrf", token);
+        formdata.append("href", href);
+        formdata.append("style", pair[1]);
+        fetch("/pages/" + (anchor.closest("[data-page]") || document.body).dataset.page + "/link-style",
+          { method: "POST", body: formdata, credentials: "same-origin" })
+          .then(function () {
+            return pair[1] === "card" ? fetch_link_card(href) : null;
+          })
+          .then(function (card) { render_link_face(anchor, pair[1], card); })
+          .catch(function () {});
+        close_link_bar();
+      };
+      link_bar.appendChild(chip);
+    });
+    var open_chip = document.createElement("button");
+    open_chip.type = "button";
+    open_chip.className = "wl-chip";
+    open_chip.textContent = "↗ 열기";
+    open_chip.onmousedown = function (mouse_event) { mouse_event.preventDefault(); };
+    open_chip.onclick = function () { window.location.href = href; };
+    link_bar.appendChild(open_chip);
+    document.body.appendChild(link_bar);
+  });
   /* ── 작성 폭 — 좁게/넓게/최대 순환 (뷰+에디터 버튼) ── */
   var WIDTH_STATES = ["narrow", "wide", "max"];
   var WIDTH_LABELS = { narrow: "폭·좁게", wide: "폭·넓게", max: "폭·최대" };

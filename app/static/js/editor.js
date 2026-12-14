@@ -430,7 +430,7 @@
       var url = window.prompt("미디어 URL (이미지/비디오)") || "";
       if (url) editor.insertContent(/<video|\.mp4|\.webm/i.test(url) ? "<video controls src=\"" + url + "\"></video>" : "<img src=\"" + url + "\">");
     });
-    add_button("링크", "🔗", function () { if (editor.click_button) editor.click_button(/링크/); });
+    add_button("링크", "🔗", function () { if (editor.insert_link) editor.insert_link(); });
     add_button("코드 샘플", "{ }", function () { editor.execCommand("formatBlock", "pre"); });
     add_button("기호", "§", char_popover(CHARMAP_SET));
     add_button("이모지", "🙂", char_popover(EMOTICON_SET));
@@ -562,7 +562,7 @@
         { label: "표", description: "3×3 헤더 표", icon: "⊞", run: function () { page_contents_editor.insertContent(BLANK_TABLE); focus_first_cell(); } },
         { label: "이미지", description: "파일 업로드", icon: "🖼", run: function () { open_file_picker("slash-image", "img"); } },
         { label: "파일 추가", description: "첨부 링크", icon: "📎", run: function () { open_file_picker("slash-file", "file"); } },
-        { label: "링크", description: "URL 링크", icon: "🔗", run: function () { click_button(/링크/); } },
+        { label: "링크", description: "카드/주소/글자 링크", icon: "🔗", run: function () { insert_link(); } },
         { label: "이모지", description: "이모지 고르기", icon: "🙂", run: function () { click_button(/이모지|Emoji/i); } },
         { label: "날짜", description: "오늘 날짜", icon: "📅", run: function () {
             var today = new Date();
@@ -659,6 +659,15 @@
           return matcher.test(candidate.title || candidate.getAttribute("aria-label") || "");
         });
         if (button) button.click();
+      }
+      /* 링크 삽입 — 카드/주소/글자 표시 링크 (data-style/data-label) */
+      function insert_link() {
+        var url = window.prompt("링크 주소", "https://") || "";
+        if (!url) return;
+        var label = window.prompt("보일 글자", url) || url;
+        var safe_url = url.replace(/"/g, "%22");
+        var safe_label = label.replace(/"/g, "%22").replace(/</g, "&lt;");
+        page_contents_editor.insertContent("<a class=\"wiki-link\" data-style=\"card\" data-label=\"" + safe_label + "\" href=\"" + safe_url + "\">" + safe_label + "</a>&nbsp;");
       }
 
       /* 슬래시 메뉴 DOM */
@@ -1434,6 +1443,7 @@
       /* ── 툴바 훅 — 셋업 클로저 함수를 에디터 표면에 노출 ── */
       page_contents_editor.pick_file = open_file_picker;
       page_contents_editor.click_button = click_button;
+      page_contents_editor.insert_link = insert_link;
       page_contents_editor.focus_first_cell = focus_first_cell;
       page_contents_editor.on_scroll = function () { draw_resize_handles(); remove_table_bar(); };
       page_contents_editor.open_table_menu = function () {

@@ -154,3 +154,18 @@ span.inline-mark-done { background: #e9f2ff; opacity: .55; }
 .wa-box.on { background: #36b37e; border-color: #36b37e; }
 .wa-box.on::after { content: "✓"; color: #fff; font-size: 11px; position: absolute; left: 2px; top: -2px; }
 .wiki-action.done { color: #626f86; text-decoration: line-through; }
+
+/* ── 링크 표시 — 카드/주소/글자 + 전환 바 ─────────────────────── */
+a.wiki-linkcard { display: flex; gap: 8px; align-items: flex-start; border: 1px solid #dfe1e6;
+  border-radius: 8px; padding: 8px 10px; margin: 4px 0; max-width: 440px;
+  background: #fafbfc; text-decoration: none; }
+a.wiki-linkcard:hover { border-color: #4c9aff; }
+.wl-card-ico { font-size: 20px; line-height: 1.2; flex: none; }
+.wl-card-img { width: 20px; height: 20px; border-radius: 3px; }
+.wl-card-body { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.wl-card-body b { font-size: 14px; }
+.wl-card-desc { color: #44546f; font-size: 12px; }
+.wl-card-host { color: #626f86; font-size: 11px; }
+a.wiki-link[data-style="url"] { text-decoration: underline; }
+.linkbar { z-index: 90; display: flex; gap: 4px; background: #fff; border: 1px solid #dfe1e6;
+  border-radius: 6px; padding: 4px; box-shadow: 0 4px 14px rgba(9, 30, 66, .15); }

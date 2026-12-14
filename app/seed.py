@@ -37,9 +37,11 @@ _START_BODY = """<h2>인트로</h2>
 <h2>페이지 트리</h2>
 <p>하위 페이지는 트리에서 <mark>＋</mark> 버튼으로 만들 수 있어요. <a href="/pages/{meeting_id}">회의록 템플릿</a>이 하위 페이지 예시예요.</p>
 <h2>위젯</h2>
-<div class="wiki-decision"><span class="wd-ico">✔</span><b>결정</b> — 결정事项은 아래 라벨 목록 위젯으로 모아요.</div>
+<div class="wiki-decision"><span class="wd-ico">✔</span><b>결정</b> — 결정 항목은 아래 라벨 목록 위젯으로 모아요.</div>
 <div class="wiki-widget" data-widget="labels" data-label="결정" data-sort="updated"></div>
-<div class="wiki-actions" data-page="0"><div class="wiki-action" data-key="seed-check" data-done="0" data-user=""><span class="wa-box"></span>&nbsp;위젯 하나씩 눌러보기</div><div class="wiki-action" data-key="seed-label" data-done="1" data-user=""><span class="wa-box"></span>&nbsp;이 페이지에 라벨 붙이기</div></div>"""
+<div class="wiki-actions" data-page="0"><div class="wiki-action" data-key="seed-check" data-done="0" data-user=""><span class="wa-box"></span>&nbsp;위젯 하나씩 눌러보기</div><div class="wiki-action" data-key="seed-label" data-done="1" data-user=""><span class="wa-box"></span>&nbsp;이 페이지에 라벨 붙이기</div></div>
+<h2>링크</h2>
+<p>카드 · 주소 · 글자 — 링크를 <a class="wiki-link" data-style="card" data-label="표와 이미지" href="/pages/2">표와 이미지</a> <a class="wiki-link" data-style="text" data-label="팀 규칙" href="/pages/5">팀 규칙</a> <a class="wiki-link" data-style="url" data-label="위키 대시보드" href="http://127.0.0.1:9088/">위키 대시보드</a> 식으로 골라 봐요.</p>"""
 
 _TABLE_BODY = """<h2>표 (Table)</h2>
 <p>컨플루언스 에디터처럼 표를 넣고 편집할 수 있어요.</p>
