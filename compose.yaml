@@ -1,6 +1,7 @@
 # 컨플루언스 스타일 위키 — 기존 도커 자산과 완전 격리
 # - postgres: 호스트 포트 9032 (localhost만), 볼륨 confluence-toy_pgdata
-# - web: FastAPI, 호스트 포트 9088 (localhost만)
+# - web: FastAPI, 호스트 포트 9088 (localhost만), 소스/정상은 마운트
+#   → 코드 고쳐도 재빌드 불필요 (uvicorn --reload), requirements 바뀔 때만 `build web`
 name: confluence-toy
 
 services:
@@ -33,6 +34,7 @@ services:
       UPLOAD_DIR: /app/data/uploads
       WIKI_PORT: "9088"
     volumes:
+      - ./app:/app/app            # 소스+템플릿+정적(tinymce 포함) 마운트
       - ./data/uploads:/app/data/uploads
     depends_on:
       db:

@@ -56,18 +56,20 @@
     selector: "#body",
     base_url: "/static/tinymce",
     suffix: ".min",
-    language: "kr",
+    language: "ko_KR",
+    language_url: "/static/tinymce/langs/ko_KR.js",
     scheme: "auto",
     min_height: 420,
     resize: true,
     menubar: false,
     promotion: false,
+    /* 6.8.6: textcolor/paste/textpattern/lineheight 는 코어 내장 — 플러그인 목록에서 뺀다 */
     plugins:
-      "advlist autolink lists link image media codesample table textcolor " +
-      "lineheight fullscreen visualblocks wordcount quickbars textpattern " +
-      "template charmap emoticons searchreplace preview paste nonbreaking",
+      "advlist autolink lists link image media codesample table fullscreen " +
+      "visualblocks wordcount quickbars template charmap emoticons searchreplace " +
+      "preview nonbreaking code",
     toolbar:
-      "undo redo | blocks fontfamily fontsize | bold italic underline strikethrough | " +
+      "undo redo | blocks fontfamily fontsize lineheight | bold italic underline strikethrough | " +
       "forecolor backcolor | align | bullist numlist | blockquote hr | " +
       "table image media link codesample charmap emoticons | " +
       "removeformat | preview searchreplace | fullscreen visualblocks | code",
@@ -144,7 +146,8 @@
     setup: function (ed) {
       /* 초기화 끝나면 원시 textarea 다시 숨김 */
       ed.on("Init", function () { ta.style.visibility = "hidden"; });
-      /* 저장 직전 최종 내용 반영 */
+      /* 저장 직전 최종 내용 반영 (Submit은 대문자 이벤트) */
+      ed.on("Submit", function () { ed.save(); });
       ed.on("submit", function () { ed.save(); });
       ed.on("Change", function () {
         var dirty = ed.getContent() !== (ta.value || "");

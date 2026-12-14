@@ -157,8 +157,8 @@ try {
   await shot("06-after-edit");
 
   /* ── 8. 코멘트 ── */
-  await page.type("#comments textarea[name=body]", "브라우저에서 남긴 코멘트 — 자동 링크 http://example.com 포함");
-  await clickNav("#comments button[type=submit]");
+  await page.type(".comment-box textarea[name=body]", "브라우저에서 남긴 코멘트 — 자동 링크 http://example.com 포함");
+  await clickNav(".comment-box button[type=submit]");
   txt = await bodyText();
   check("코멘트 등록", txt.includes("브라우저에서 남긴 코멘트"));
   check("코멘트 링크 변환", /href="http:\/\/example\.com"/.test(await bodyHtml()));
@@ -283,8 +283,8 @@ try {
   check("뷰어 — 직접 진입 403", txt.includes("편집자") || txt.includes("권한"));
   await shot("13-viewer-403");
   await goto("/pages/2");
-  await page.type("#comments textarea[name=body]", "구경꾼 코멘트");
-  await clickNav("#comments button[type=submit]");
+  await page.type(".comment-box textarea[name=body]", "구경꾼 코멘트");
+  await clickNav(".comment-box button[type=submit]");
   txt = await bodyText();
   check("뷰어 — 코멘트 가능", txt.includes("구경꾼 코멘트"));
 

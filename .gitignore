@@ -5,4 +5,5 @@ node_modules/
 data/uploads/
 data/shots/
 data/tmp/
+app/static/tinymce/
 .env

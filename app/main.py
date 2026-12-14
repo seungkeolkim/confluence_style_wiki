@@ -1,4 +1,5 @@
 """앱 엔트리 — 미들웨어(세션/CSRF), 예외 페이지, 시드."""
+import secrets
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -25,6 +26,9 @@ class CsrfMiddleware:
     토큰은 세션에 매 요청 생성(게트 페이지의 hidden input이 그것을 그림).
     SessionMiddleware 바깥이 아니라 안쪽에서 돌아야 scope['session']을
     읽을 수 있음 → main()의 add_middleware 순서 주의 (Csrf 먼저 추가).
+
+    함정: 폼을 읽으면 receive 스트림이 소진되어 라우트가 매달림(행) →
+    바디를 버퍼링해 replay receive를 넘겨야 함 (아래 done 플래그).
     """
 
     def __init__(self, app):
@@ -35,10 +39,12 @@ class CsrfMiddleware:
             request = StarletteRequest(scope, receive)
             session = request.session
             if "csrf" not in session:
-                session["csrf"] = __import__("secrets").token_urlsafe(16)
+                session["csrf"] = secrets.token_urlsafe(16)
             if scope["method"] == "POST":
                 token = request.headers.get("x-csrf-token")
+                body = None
                 if not token:
+                    body = await request.body()   # 소진됨 → 아래서 replay
                     form = await request.form()
                     token = form.get("csrf")
                 if not token or token != session.get("csrf"):
@@ -49,6 +55,18 @@ class CsrfMiddleware:
                         status_code=403,
                     )
                     await resp(scope, receive, send)
+                    return
+                if body is not None:
+                    done = False
+
+                    async def replay_receive():
+                        nonlocal done
+                        if not done:
+                            done = True
+                            return {"type": "http.request", "body": body, "more_body": False}
+                        return await receive()
+
+                    await self.app(scope, replay_receive, send)
                     return
         await self.app(scope, receive, send)
 
