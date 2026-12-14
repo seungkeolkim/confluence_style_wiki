@@ -15,7 +15,7 @@ docker compose up -d --build   # requirements 바뀔 때만 --build
 
 - 웹: <http://127.0.0.1:9088> (localhost만 노출)
 - DB: <http://127.0.0.1:9032> — `wiki/wiki/wiki` (사용자/비밀번호/DB명)
-- 기존 도커 자산(librechat MongoDB 등)과 **완전 격리**: 별도 포트·별도 볼륨 `confluence-toy_confluence-toy_pgdata`·첨부파일은 `./data/uploads` 바운트
+- 기존 도커 자산(librechat MongoDB 등)과 **완전 격리**: 별도 포트·별도 볼륨 `confluence-toy_pgdata`·첨부파일은 `./data/uploads` 바운트
 - 이미지는 pip 의존성만 담고, `./app` 전체(코드+템플릿+정적)를 마운트
 
 ### 데모 계정
@@ -66,7 +66,7 @@ npm install            # 최초 1회 (puppeteer-core)
 node verify.mjs        # 브라우저 전 과정 검증 — 스크린샷 data/shots/
 ```
 
-`verify.mjs`가 95체크: 로그인→트리→에디터(슬래시/포커스/컬럼/핸들/병합분할/표/이미지)→저장→코멘트+스레드→라벨→첨부→히스토리(메모/diff/복원/버전삭제)→검색→새 스페이스→정렬→삭제→목차·펼침·패널→인라인 코멘트→이동 모달→트리 드래그→이름 변경→페이지 정보→제한 모달→권한(뷰어 트리 숨김·403/편집자/관리자)→벨(배지·모두읽음)→관리자→다운로드 헤더까지 확인하고 PASS/FAIL을 출력한다. 스크린샷 `data/shots/`.
+`verify.mjs`가 105체크: 로그인→트리→에디터(슬래시/포커스/컬럼/핸들/병합분할/표/이미지)→저장→코멘트+스레드→라벨→첨부→히스토리(메모/diff/복원/버전삭제)→검색→새 스페이스→정렬→삭제→목차·펼침·패널→인라인 코멘트→이동 모달→트리 드래그→이름 변경→페이지 정보→제한 모달→권한(뷰어 트리 숨김·403/편집자/관리자)→벨(배지·모두읽음)→관리자→다운로드 헤더까지 확인하고 PASS/FAIL을 출력한다. 스크린샷 `data/shots/`.
 
 ## 구조
 
@@ -75,9 +75,9 @@ app/
   main.py          앱·미들웨어(세션/CSRF)·예외페이지
   templating.py    템플릿 환경 단일본 (필터/글로블)
   models.py        User/Space/SpaceMember/Page/PageVersion/Comment/Label/Attachment
-  deps.py          현재사용자/역할/플래시/트리 헬퍼
+  dependencies.py          현재사용자/역할/플래시/트리 헬퍼
   security.py      pbkdf2 해시
-  textutil.py      sanitize/평문화/하이라이트/diff/포맷터
+  text_utils.py      sanitize/평문화/하이라이트/diff/포맷터
   seed.py          데모 데이터 (사용자 0명일 때만)
   routers/         auth · spaces · pages · attachments · search · admin
   templates/       base + 화면 (한국어)

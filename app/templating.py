@@ -13,7 +13,7 @@ from sqlalchemy import func, select
 from . import config
 from .db import SessionLocal
 from .models import Space, SpaceMember, User
-from .textutil import ago, avatar_color, avatar_initial, autolink, highlight, human_size
+from .text_utils import ago, avatar_color, avatar_initial, autolink, highlight, human_size
 
 BASE_DIR = Path(__file__).resolve().parent
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
@@ -55,7 +55,7 @@ def _side_ctx(request: Request):
 
     컨플루언스: 스페이스 안에서는 페이지 트리 전체가 좌측 네비게이션에 산다.
     """
-    from .deps import ancestors, role_of, viewable_filter
+    from .dependencies import ancestors, role_of, viewable_filter
     from .models import Page, PageWatch, Space, SpaceMember, SpaceWatch, User
 
     uid = request.session.get("uid")
@@ -111,16 +111,16 @@ templates.env.globals["side_ctx"] = _side_ctx
 
 def _notif_state(request: Request):
     """상단 벨 — 읽지 않은 수 + 최근 항목."""
-    from .models import Notif, Page, Space
+    from .models import Notification, Page, Space
     uid = request.session.get("uid")
     if not uid:
         return {"count": 0, "items": []}
     with SessionLocal() as db:
         count = db.execute(
-            select(func.count(Notif.id)).where(Notif.user_id == uid, Notif.read_at.is_(None))
+            select(func.count(Notification.id)).where(Notification.user_id == uid, Notification.read_at.is_(None))
         ).scalar_one()
         rows = db.execute(
-            select(Notif).where(Notif.user_id == uid).order_by(Notif.created_at.desc()).limit(12)
+            select(Notification).where(Notification.user_id == uid).order_by(Notification.created_at.desc()).limit(12)
         ).scalars()
         items = []
         for n in rows:

@@ -5,7 +5,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..db import get_db
-from ..deps import (
+from ..dependencies import (
     ROLE_LABEL,
     ancestors,
     current_user,

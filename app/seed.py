@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from .config import UPLOAD_DIR
 from .models import Attachment, Comment, InlineComment, Label, Page, PageAccess, PageVersion, PageWatch, Space, SpaceMember, SpaceWatch, User
 from .security import hash_password
-from .textutil import html_to_text, sanitize_html
+from .text_utils import html_to_text, sanitize_html
 
 _SVG = """<svg xmlns="http://www.w3.org/2000/svg" width="320" height="160" viewBox="0 0 320 160">
 <rect width="320" height="160" rx="10" fill="#e9f2ff"/>
@@ -147,10 +147,10 @@ def seed(db: Session) -> None:
     # 트리 안테나: 시작하기 본문의 링크/버전 채우기 (v1은 placeholder, v2가 실제 링크)
     start.body_html = _START_BODY.replace("{meeting_id}", str(meeting.id))
     start.body_text = html_to_text(start.body_html)
-    img_att = Attachment(page_id=tablep.id, filename="위키-데모.svg", stored_name=svg_stored,
+    img_att = Attachment(page_id=tablep.id, filename="위키-데모.svg", storage_name=svg_stored,
                          size=len(_SVG.encode()), content_type="image/svg+xml",
                          uploaded_by=editor_u.id)
-    txt_att = Attachment(page_id=tablep.id, filename="메모.txt", stored_name=txt_stored,
+    txt_att = Attachment(page_id=tablep.id, filename="메모.txt", storage_name=txt_stored,
                          size=len(_TXT.encode()), content_type="text/plain",
                          uploaded_by=editor_u.id)
     db.add_all([img_att, txt_att])
@@ -182,7 +182,7 @@ def seed(db: Session) -> None:
                        body_html=start.body_html, body_text=start.body_text,
                        summary="링크 정리", action="update", author_id=admin_u.id))
     db.add(InlineComment(page_id=tablep.id, author_id=viewer_u.id,
-                         anchor_pre=" · ", anchor_post=" · ", anchor_sel="주황색",
+                         anchor_before=" · ", anchor_after=" · ", anchor_selected="주황색",
                          body="이 색 시연 — 본문 글자 선택으로 단 코멘트!"))
     db.add(PageWatch(page_id=tablep.id, user_id=admin_u.id))
     db.add(SpaceWatch(space_id=dev.id, user_id=admin_u.id))

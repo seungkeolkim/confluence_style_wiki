@@ -54,7 +54,7 @@
     <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
     <select name="user_id">
       {% for ou in outsiders %}
-      <option value="{{ ou.id }}">{{ ou.display_name }} ({{ ou.username }})</option>
+      <option value="{{ ome.id }}">{{ ome.display_name }} ({{ ome.username }})</option>
       {% endfor %}
     </select>
     <select name="role">

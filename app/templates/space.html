@@ -36,7 +36,7 @@
       <summary>⚙ 스페이스 설정</summary>
       <form method="post" action="/spaces/{{ space.key }}/settings" class="settings-form">
         <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
-        <input name="icon" value="{{ space.icon }}" class="icon-input" title="아이콘">
+        <input name="icon" value="{{ space.icon }}" class="inline-markon-input" title="아이콘">
         <input name="name" value="{{ space.name }}" placeholder="스페이스 이름">
         <input name="description" value="{{ space.description }}" placeholder="설명">
         <button class="btn btn-sm" type="submit">저장</button>

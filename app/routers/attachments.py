@@ -11,11 +11,11 @@ from sqlalchemy.orm import Session
 
 from ..config import UPLOAD_DIR, UPLOAD_MAX_MB
 from ..db import get_db
-from ..deps import current_user, ensure_role, flash, page_access, page_or_404, pop_flash, role_of
+from ..dependencies import current_user, ensure_role, flash, page_access, page_or_404, pop_flash, role_of
 from ..models import Attachment, Page, User
-from ..notify import notify_page
+from ..notifiers import notify_page
 from ..templating import templates
-from ..textutil import human_size
+from ..text_utils import human_size
 
 router = APIRouter()
 
@@ -40,7 +40,7 @@ def _store(file: UploadFile, page_id: int, uploader_id: int) -> Attachment:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(data)
     att = Attachment(
-        page_id=page_id, filename=filename, stored_name=stored,
+        page_id=page_id, filename=filename, storage_name=stored,
         size=len(data), content_type=(file.content_type or "application/octet-stream")[:120],
         uploaded_by=uploader_id,
     )
@@ -101,7 +101,7 @@ def download(aid: int, db: Session = Depends(get_db), user: User = Depends(curre
     page = att.page
     if role_of(db, user, page.space) is None:
         raise HTTPException(403, detail="구성원만 받을 수 있어.")
-    path = UPLOAD_DIR / att.stored_name
+    path = UPLOAD_DIR / att.storage_name
     if not path.exists():
         raise HTTPException(404, detail="파일 손실.")
     quoted = "".join(f"%{b:02x}" for b in att.filename.encode())  # 대충 RFC5987
@@ -120,7 +120,7 @@ def raw(aid: int, db: Session = Depends(get_db), user: User = Depends(current_us
     page = att.page
     if role_of(db, user, page.space) is None:
         raise HTTPException(403, detail="구성원만 볼 수 있어.")
-    path = UPLOAD_DIR / att.stored_name
+    path = UPLOAD_DIR / att.storage_name
     if not path.exists():
         raise HTTPException(404, detail="파일 손실.")
     ct = att.content_type
@@ -147,7 +147,7 @@ def delete_attachment(
         raise HTTPException(403, detail="편집이 막힌 페이지야.")
     if att.uploaded_by != user.id and role != "admin":
         raise HTTPException(403, detail="올린 사람(또는 스페이스 관리자)만 지울 수 있어.")
-    path = UPLOAD_DIR / att.stored_name
+    path = UPLOAD_DIR / att.storage_name
     db.delete(att)
     db.commit()
     if path.exists():

@@ -5,7 +5,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..db import get_db
-from ..deps import current_user, flash, pop_flash
+from ..dependencies import current_user, flash, pop_flash
 from ..models import Page, Space, User
 from ..security import hash_password
 from ..templating import templates

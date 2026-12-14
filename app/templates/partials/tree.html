@@ -1,8 +1,8 @@
-{#- 페이지 트리 매크로 — 스페이스 뷰/페이지 뷰 공용 -#}
-{% macro rowmenu(p, role) %}
-<span class="rowmenu" data-rowmenu>
-  <button type="button" class="pt-btn menu" title="더보기">⋯</button>
-  <span class="rowmenu-pop">
+﻿{#- 페이지 트리 매크로 — 스페이스 뷰/페이지 뷰 공용 -#}
+{% macro row_menu(p, role) %}
+<span class="menu-wrap" data-menu-wrap>
+  <button type="button" class="tree-btn menu" title="더보기">⋯</button>
+  <span class="menu-pop">
     {% if role in ('editor', 'admin') %}
     <button type="button" data-child="{{ p.id }}">＋ 하위 페이지</button>
     <button type="button" data-rename="{{ p.id }}">✎ 이름</button>
@@ -19,32 +19,32 @@
 {% endmacro %}
 
 {% macro rowbody(p, role, current) %}
-<span class="pt-caret">▾</span>
-<a class="pt-title" href="/pages/{{ p.id }}">{{ p.icon }} {{ p.title }}</a>
+<span class="tree-caret">▾</span>
+<a class="tree-title" href="/pages/{{ p.id }}">{{ p.icon }} {{ p.title }}</a>
 <input class="rename" value="{{ p.title }}" hidden>
 {% if role in ('editor', 'admin') %}
-<button type="button" class="pt-btn" data-child="{{ p.id }}" title="하위 페이지 만들기">＋</button>
-<button type="button" class="pt-btn" data-reorder="{{ p.id }}" data-dir="up" title="위로">▲</button>
-<button type="button" class="pt-btn" data-reorder="{{ p.id }}" data-dir="down" title="아래로">▼</button>
+<button type="button" class="tree-btn" data-child="{{ p.id }}" title="하위 페이지 만들기">＋</button>
+<button type="button" class="tree-btn" data-reorder="{{ p.id }}" data-dir="up" title="위로">▲</button>
+<button type="button" class="tree-btn" data-reorder="{{ p.id }}" data-dir="down" title="아래로">▼</button>
 {% endif %}
-{{ rowmenu(p, role) }}
+{{ row_menu(p, role) }}
 {% endmacro %}
 
 {% macro tree(nodes, depth, current, open_ids, by_parent, role) %}
-<ul class="ptree">
+<ul class="page-tree">
   {% for p in nodes %}
   {% set kids = by_parent.get(p.id, []) %}
-  <li class="tli {{ 'cur' if current and current.id == p.id }}"
+  <li class="tree-node {{ 'cur' if current and current.id == p.id }}"
       data-page="{{ p.id }}" draggable="{{ 'true' if role in ('editor', 'admin') }}">
     {% if kids %}
     <details {{ 'open' if (open_ids and p.id in open_ids) or depth < 1 }}>
       <summary>
-        <span class="pt-row" data-row="{{ p.id }}">{{ rowbody(p, role, current) }}</span>
+        <span class="tree-row" data-row="{{ p.id }}">{{ rowbody(p, role, current) }}</span>
       </summary>
       {{ tree(kids, depth + 1, current, open_ids, by_parent, role) }}
     </details>
     {% else %}
-    <span class="pt-row leaf" data-row="{{ p.id }}">{{ rowbody(p, role, current) }}</span>
+    <span class="tree-row leaf" data-row="{{ p.id }}">{{ rowbody(p, role, current) }}</span>
     {% endif %}
   </li>
   {% endfor %}

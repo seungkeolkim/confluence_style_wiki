@@ -32,7 +32,7 @@ _CSS = CSSSanitizer(
 )
 
 _ALLOWED_ATTRS = {
-    "*": ["class", "style", "title", "id", "dir", "data-ic", "data-toc"],
+    "*": ["class", "style", "title", "id", "dir", "data-mark", "data-toc"],
     "a": ["href", "target", "rel", "name", "id"],
     "img": ["src", "alt", "width", "height", "loading"],
     "td": ["colspan", "rowspan", "width", "height", "valign"],
@@ -236,23 +236,23 @@ def fill_toc(html: str) -> str:
 def wrap_inline(html: str, ics) -> str:
     """인라인 코멘트 앵커(앞/뒤/선택 텍스트) 찾아 본문에 <span class="ic"> 씌우기.
 
-    ics: anchor_pre/anchor_post/anchor_sel/resolved/id 속성 객체.
+    ics: anchor_before/anchor_after/anchor_selected/resolved/id 속성 객체.
     """
     parts = re.split(r"(<[^>]+>)", html)
     for ic in ics:
-        sel = ic.anchor_sel or ""
+        sel = ic.anchor_selected or ""
         if not sel:
             continue
         plain = "".join(p for i, p in enumerate(parts) if i % 2 == 0)
         idx = plain.find(sel)
         if idx < 0:
             continue
-        pre = (ic.anchor_pre or "")[-40:]
+        pre = (ic.anchor_before or "")[-40:]
         if pre and not plain[max(0, idx - 90):idx].endswith(pre[-20:]):
             # 앵커가 살짝 어긋나면 그냥 진행 (첫 일치)
             pass
         start, end = idx, idx + len(sel)
-        done = " ic-done" if getattr(ic, "resolved", False) else ""
+        done = " inline-mark-done" if getattr(ic, "resolved", False) else ""
         out = []
         pos = 0
         for i, p in enumerate(parts):
@@ -267,7 +267,7 @@ def wrap_inline(html: str, ics) -> str:
             a = max(start, ps) - ps
             b = min(end, pe) - ps
             mid = p[a:b]
-            out.append(p[:a] + f'<span class="ic{done}" data-ic="{ic.id}">{mid}</span>' + p[b:])
+            out.append(p[:a] + f'<span class="inline-mark{done}" data-mark="{ic.id}">{mid}</span>' + p[b:])
         html = "".join(out)
         parts = re.split(r"(<[^>]+>)", html)
     return html

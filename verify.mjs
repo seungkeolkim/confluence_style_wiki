@@ -103,20 +103,20 @@ try {
   check("대시보드 — 최근 활동", txt.includes("최근 활동"));
   check("사이드바", txt.includes("대시보드") && txt.includes("사용자 관리"));
   check("톱바 — 토글/스위처/만들기",
-    !!(await page.$("[data-side-toggle]")) && !!(await page.$(".tb-switch")) && !!(await page.$(".tb-create")));
+    !!(await page.$("[data-side-toggle]")) && !!(await page.$(".space-switcher")) && !!(await page.$(".topbar-create")));
   await page.click("[data-side-toggle]");
   await new Promise((r) => setTimeout(r, 150));
   check("톱바 — 접기", await page.evaluate(() => document.body.classList.contains("side-collapsed")));
   await page.keyboard.press("[");
   await new Promise((r) => setTimeout(r, 150));
   check("톱바 — [ 키 복원", await page.evaluate(() => !document.body.classList.contains("side-collapsed")));
-  await page.click(".tb-switch");
+  await page.click(".space-switcher");
   await new Promise((r) => setTimeout(r, 200));
-  const swTxt = await page.evaluate(() => (document.querySelector(".tb-switch")?.parentElement?.textContent) || "");
+  const swTxt = await page.evaluate(() => (document.querySelector(".space-switcher")?.parentElement?.textContent) || "");
   check("톱바 — 스페이스 스위처", swTxt.includes("개발 노트"), swTxt.slice(0, 40));
-  await page.click(".tb-create");
+  await page.click(".topbar-create");
   await new Promise((r) => setTimeout(r, 200));
-  const crTxt = await page.evaluate(() => (document.querySelector(".tb-create")?.parentElement?.textContent) || "");
+  const crTxt = await page.evaluate(() => (document.querySelector(".topbar-create")?.parentElement?.textContent) || "");
   check("톱바 — 만들기 메뉴", crTxt.includes("페이지") && crTxt.includes("스페이스"));
   await page.keyboard.press("Escape");
   await shot("02-dashboard");
@@ -127,9 +127,9 @@ try {
   check("스페이스 — 트리 페이지들", txt.includes("시작하기") && txt.includes("표와 이미지") && txt.includes("권한 시연"));
   check("스페이스 — 정렬 버튼", !!(await page.$("[data-reorder]")));
   check("스페이스 — 하위만들기 버튼", !!(await page.$("[data-child]")));
-  check("사이드바 — 스페이스 트리", !!(await page.$(".sidebar .tree-panel")));
-  check("뷰 본문 — 트리 없음", (await page.$(".content .tree-panel")) === null);
-  const sshTxt = await page.$eval(".ssh", (m) => m.textContent);
+  check("사이드바 — 스페이스 트리", !!(await page.$(".sidebar .sidebar-tree")));
+  check("뷰 본문 — 트리 없음", (await page.$(".content .sidebar-tree")) === null);
+  const sshTxt = await page.$eval(".space-menu-btn", (m) => m.textContent);
   check("사이드바 — 스페이스 헤더", sshTxt.includes("개발 노트"), sshTxt.slice(0, 30));
   await shot("03-space");
 
@@ -152,7 +152,7 @@ try {
   await goto("/pages/1");
   txt = await bodyText();
   check("코멘트(관리자, 페이지1)", txt.includes("트리가 잘"));
-  check("사이드바 — 현재 페이지 강조", (await page.$(".sidebar li.tli.cur")) !== null);
+  check("사이드바 — 현재 페이지 강조", (await page.$(".sidebar .tree-node.cur")) !== null);
   check("페이지 — 워치 버튼", (await bodyText()).includes("워치"));
   await goto("/pages/2");
   await shot("04-page-view");
@@ -349,17 +349,17 @@ try {
   await clickNav(".grid-form button[type=submit]");
   await clickNav("#editor-form .page-actions button[type=submit]");
   await goto(`/spaces/${KEY}`);
-  const detailsOpen = await page.$$eval(".tree-panel details", (d) => d.length);
+  const detailsOpen = await page.$$eval(".sidebar-tree details", (d) => d.length);
   check("트리 —details 서브트리", detailsOpen >= 1);
   await shot("12-newspace");
 
   /* ── 14. 스페이스 스위처 전환 ── */
   await goto("/");
-  await page.click(".tb-switch");
-  await page.waitForSelector(".rowmenu.open .rowmenu-pop a[href='/spaces/" + KEY + "']", { timeout: 2000 });
+  await page.click(".space-switcher");
+  await page.waitForSelector(".menu-wrap.open .menu-pop a[href='/spaces/" + KEY + "']", { timeout: 2000 });
   await Promise.all([
     page.waitForNavigation({ waitUntil: "domcontentloaded" }),
-    page.click(".rowmenu.open .rowmenu-pop a[href='/spaces/" + KEY + "']"),
+    page.click(".menu-wrap.open .menu-pop a[href='/spaces/" + KEY + "']"),
   ]);
   txt = await bodyText();
   check("셀렉터 전환", txt.includes("테스트 스페이스"));
@@ -368,10 +368,10 @@ try {
   await goto("/spaces/DEV");
   let firstTitle = "";
   for (let k = 0; k < 3; k++) {
-    firstTitle = await page.$eval(".tree-panel .ptree > li .pt-title", (a) => a.textContent);
+    firstTitle = await page.$eval(".sidebar-tree .page-tree > li .tree-title", (a) => a.textContent);
     if (firstTitle.includes("표와 이미지")) break;
     await page.evaluate(() => {
-      const row = [...document.querySelectorAll(".tree-panel .pt-row")]
+      const row = [...document.querySelectorAll(".sidebar-tree .tree-row")]
         .find((r) => r.textContent.includes("표와 이미지"));
       const up = row && row.querySelector('[data-reorder][data-dir="up"]');
       if (up) up.click();
@@ -382,14 +382,14 @@ try {
 
   /* ── 16. 하정 — 테스트 페이지 삭제 ── */
   await goto(`/spaces/${KEY}`);
-  const childLink = await page.$('.tree-panel a[href*="/pages/"]');
+  const childLink = await page.$('.sidebar-tree a[href*="/pages/"]');
   const childHref = await page.evaluate((a) => a.getAttribute("href"), childLink);
   await goto(childHref);
   await goto(childHref.replace(/\/pages\/(\d+)/, "/pages/$1/edit"));
   await clickNav("form[data-confirm] button[type=submit]");
   await goto(`/spaces/${KEY}`);
-  const liLeft = await page.$$eval(".tree-panel .ptree li", (l) => l.length);
-  const delTree = await page.$eval(".tree-panel", (m) => m.textContent);
+  const liLeft = await page.$$eval(".sidebar-tree .page-tree li", (l) => l.length);
+  const delTree = await page.$eval(".sidebar-tree", (m) => m.textContent);
   check("삭제 — 트리에서 사라짐", liLeft === 0 && !delTree.includes("하위 페이지"), `li=${liLeft}`);
 
   /* ── 16.5 컨플루언스 갭: 슬래시/목차/펼침/패널/인라인/이동/트리dnd/이름/정보/버전 ── */
@@ -448,24 +448,24 @@ try {
     return false;
   });
   check("인라인 — 텍스트 선택", selOk);
-  await page.waitForSelector(".icbubble", { timeout: 2500 });
-  check("인라인 — 버블", !!(await page.$(".icbubble")));
-  await page.click(".icbubble");
-  await page.waitForSelector(".icpop textarea", { timeout: 2000 });
-  await page.type(".icpop textarea", "이 색 시연 코멘트");
-  await page.click(".icpop .icok");
+  await page.waitForSelector(".inline-bubble", { timeout: 2500 });
+  check("인라인 — 버블", !!(await page.$(".inline-bubble")));
+  await page.click(".inline-bubble");
+  await page.waitForSelector(".inline-pop textarea", { timeout: 2000 });
+  await page.type(".inline-pop textarea", "이 색 시연 코멘트");
+  await page.click(".inline-pop .icok");
   await new Promise((r) => setTimeout(r, 600));
   await clickNav("#editor-form .page-actions button[type=submit]");
   await goto("/pages/2");
   bhv = await bodyHtml();
-  check("인라인 — 마커", bhv.includes("data-ic="));
+  check("인라인 — 마커", bhv.includes("data-mark="));
   check("인라인 — 패널", bhv.includes("이 색 시연 코멘트"));
   await shot("19-inline");
 
   /* 이동 — 팀 위키 → 개발 노트 */
   const moveOnce = async (spaceName) => {
-    if (!(await page.$(".page-head [data-rowmenu-btn]"))) await goto("/pages/2");
-    await page.click(".page-head [data-rowmenu-btn]");
+    if (!(await page.$(".page-head [data-menu-wrap-btn]"))) await goto("/pages/2");
+    await page.click(".page-head [data-menu-wrap-btn]");
     await page.click(".page-head [data-move]");
     await page.waitForSelector('.modal[data-modal="move"]:not([hidden])', { timeout: 2000 });
     await new Promise((r) => setTimeout(r, 350));
@@ -486,15 +486,15 @@ try {
 
   /* 트리 dnd: 표와이미지 → 시작하기 안쪽 → 시작하기 앞 */
   await goto("/spaces/DEV");
-  const ids = await page.$$eval(".tree-panel .pt-row", (rs) =>
+  const ids = await page.$$eval(".sidebar-tree .tree-row", (rs) =>
     rs.map((r) => ({ id: r.dataset.row, t: r.textContent })));
   const pidOf = (name) => (ids.find((x) => x.t.includes(name)) || {}).id;
   const pTable = pidOf("표와 이미지");
   const pStart = pidOf("시작하기");
   const dnd = async (from, to, frac) => {
     await page.evaluate(([f, t2, fr]) => {
-      const li = document.querySelector(`li.tli[data-page="${f}"]`);
-      const row = document.querySelector(`.pt-row[data-row="${t2}"]`);
+      const li = document.querySelector(`li.tree-node[data-page="${f}"]`);
+      const row = document.querySelector(`.tree-row[data-row="${t2}"]`);
       const dt = new DataTransfer();
       li.dispatchEvent(new DragEvent("dragstart", { bubbles: true, dataTransfer: dt }));
       const r = row.getBoundingClientRect();
@@ -505,28 +505,28 @@ try {
     await page.waitForNavigation({ waitUntil: "domcontentloaded" });
   };
   await dnd(pTable, pStart, 0.5);
-  const nested = await page.$$eval(`li.tli[data-page="${pStart}"] details .pt-title`,
+  const nested = await page.$$eval(`li.tree-node[data-page="${pStart}"] details .tree-title`,
     (ts) => ts.map((x) => x.textContent));
   check("트리 dnd — 안쪽", nested.some((x) => x.includes("표와 이미지")), nested.join(","));
   await dnd(pTable, pStart, 0.1);
   const tops = await page.$$eval(
-    ".tree-panel > .ptree > li > summary .pt-title, .tree-panel > .ptree > li > .pt-row .pt-title, .tree-panel > .ptree > li > details > summary .pt-title",
+    ".sidebar-tree > .page-tree > li > summary .tree-title, .sidebar-tree > .page-tree > li > .tree-row .tree-title, .sidebar-tree > .page-tree > li > details > summary .tree-title",
     (ts) => ts.map((x) => x.textContent.trim()));
   check("트리 dnd — 밖(앞)", tops[0] && tops[0].includes("표와 이미지"), tops.join(" | "));
   await shot("21-dnd");
 
   /* 이름 변경 */
-  await page.click(`li.tli[data-page="${pStart}"] .pt-btn.menu`);
-  await page.click(`li.tli[data-page="${pStart}"] [data-rename]`);
-  await page.waitForSelector(`li.tli[data-page="${pStart}"] input.rename:not([hidden])`, { timeout: 2000 });
-  await page.$eval(`li.tli[data-page="${pStart}"] input.rename`, (i) => { i.value = "시작하기2"; });
+  await page.click(`li.tree-node[data-page="${pStart}"] .tree-btn.menu`);
+  await page.click(`li.tree-node[data-page="${pStart}"] [data-rename]`);
+  await page.waitForSelector(`li.tree-node[data-page="${pStart}"] input.rename:not([hidden])`, { timeout: 2000 });
+  await page.$eval(`li.tree-node[data-page="${pStart}"] input.rename`, (i) => { i.value = "시작하기2"; });
   await page.keyboard.press("Enter");
   await page.waitForNavigation({ waitUntil: "domcontentloaded" });
   txt = await bodyText();
   check("이름 변경", txt.includes("시작하기2"));
-  await page.click(`li.tli[data-page="${pStart}"] .pt-btn.menu`);
-  await page.click(`li.tli[data-page="${pStart}"] [data-rename]`);
-  await page.$eval(`li.tli[data-page="${pStart}"] input.rename`, (i) => { i.value = "시작하기"; });
+  await page.click(`li.tree-node[data-page="${pStart}"] .tree-btn.menu`);
+  await page.click(`li.tree-node[data-page="${pStart}"] [data-rename]`);
+  await page.$eval(`li.tree-node[data-page="${pStart}"] input.rename`, (i) => { i.value = "시작하기"; });
   await page.keyboard.press("Enter");
   await page.waitForNavigation({ waitUntil: "domcontentloaded" });
   txt = await bodyText();
@@ -534,7 +534,7 @@ try {
 
   /* 페이지 정보 모달 */
   await goto("/pages/2");
-  await page.click(".page-head [data-rowmenu-btn]");
+  await page.click(".page-head [data-menu-wrap-btn]");
   await page.click("[data-pageinfo]");
   await page.waitForSelector('.modal[data-modal="info"]:not([hidden])', { timeout: 2000 });
   const infoTxt = await page.$eval('.modal[data-modal="info"]', (m) => m.textContent);
@@ -546,9 +546,9 @@ try {
   await goto("/pages/2/history");
   txt = await bodyText();
   bhv = await bodyHtml();
-  check("히스토리 — 메모 칩", bhv.includes("vsum"));
-  await page.$eval(".version-table tbody tr:nth-child(2) .ver-restore input[name=comment]", (i) => { i.value = "복원 시연"; });
-  await page.click(".version-table tbody tr:nth-child(2) .ver-restore button");
+  check("히스토리 — 메모 칩", bhv.includes("version-summary"));
+  await page.$eval(".version-table tbody tr:nth-child(2) .version-restore input[name=comment]", (i) => { i.value = "복원 시연"; });
+  await page.click(".version-table tbody tr:nth-child(2) .version-restore button");
   await page.waitForNavigation({ waitUntil: "domcontentloaded" });
   await goto("/pages/2/history");
   txt = await bodyText();
@@ -615,10 +615,10 @@ try {
     return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
   });
   await page.mouse.click(edb2.x + ib3.x, edb2.y + ib3.y);
-  await page.waitForSelector(".img-handles", { timeout: 2500 });
-  check("핸들 — 표시", !!(await page.$(".img-handles")));
+  await page.waitForSelector(".resize-overlay", { timeout: 2500 });
+  check("핸들 — 표시", !!(await page.$(".resize-overlay")));
   const w0 = await page.evaluate(() => tinymce.get("body").dom.select("img", tinymce.get("body").getBody())[0].width);
-  const hb2 = await (await page.$(".imgh-se")).boundingBox();
+  const hb2 = await (await page.$(".resize-handle-se")).boundingBox();
   await page.mouse.move(hb2.x + hb2.width / 2, hb2.y + hb2.height / 2);
   await page.mouse.down();
   await page.mouse.move(hb2.x + 60, hb2.y + 40, { steps: 6 });
@@ -629,7 +629,7 @@ try {
 
   /* 셀 병합/분할 — 선택은 API로 (헤드리스 드래그는 한 칸으로 수렴) */
   const waitBar = async () => {
-    const ok = await page.waitForSelector(".tbar", { timeout: 2500 }).then(() => true).catch(() => false);
+    const ok = await page.waitForSelector(".table-bar", { timeout: 2500 }).then(() => true).catch(() => false);
     if (!ok) {
       const d = await page.evaluate(() => ({
         sc: window.__lastSc,
@@ -652,7 +652,7 @@ try {
     ed.selection.setRng(rng);
   });
   check("병합 — 컨텍스트 바", await waitBar());
-  await page.click(".tbar button");
+  await page.click(".table-bar button");
   await new Promise((r) => setTimeout(r, 400));
   const colspan = await page.evaluate(() => {
     const ed = tinymce.get("body");
@@ -670,7 +670,7 @@ try {
     ed.selection.setRng(rng);
   });
   check("분할 — 바", await waitBar());
-  await page.click(".tbar button:last-child");
+  await page.click(".table-bar button:last-child");
   await new Promise((r) => setTimeout(r, 400));
   const tdsAfter = await page.evaluate(() => tinymce.get("body").dom.select("table td", tinymce.get("body").getBody()).length);
   check("분할 — 칸 부활", tdsAfter >= 2, String(tdsAfter));
@@ -692,7 +692,7 @@ try {
   await goto("/pages/4");
   txt = await bodyText();
   check("제한 — 배지", txt.includes("제한"));
-  await page.click(".page-head [data-rowmenu-btn]");
+  await page.click(".page-head [data-menu-wrap-btn]");
   await page.click("[data-restrict]");
   await page.waitForSelector('.modal[data-modal="restrict"]:not([hidden])', { timeout: 2000 });
   const rTxt = await page.$eval('.modal[data-modal="restrict"]', (m) => m.textContent);
@@ -718,7 +718,7 @@ try {
   txt = await bodyText();
   check("뷰어 — 코멘트 가능", txt.includes("구경꾼 코멘트"));
   await goto("/spaces/DEV");
-  const treeTxt = await page.$eval(".tree-panel", (m) => m.textContent);
+  const treeTxt = await page.$eval(".sidebar-tree", (m) => m.textContent);
   check("뷰어 — 트리에서 제한 페이지 숨김", !treeTxt.includes("권한 시연"), treeTxt.slice(0, 60));
   await goto("/pages/4");
   txt = await bodyText();
@@ -757,17 +757,17 @@ try {
 
   /* ── 20. 관리자 — 사용자 관리 ── */
   await loginAs("admin", "admin123");
-  const badge1 = await page.$eval(".nb-badge", (b) => b.textContent).catch(() => null);
+  const badge1 = await page.$eval(".notif-badge", (b) => b.textContent).catch(() => null);
   check("벨 — 배지", badge1 && parseInt(badge1) >= 1, badge1);
-  await page.click(".bell").catch(() => page.$eval(".bell", (b) => b.click()));
-  await page.waitForSelector(".nb-pop", { timeout: 2000 });
-  const popTxt = await page.$eval(".nb-pop", (m) => m.textContent);
+  await page.click(".notif-bell").catch(() => page.$eval(".notif-bell", (b) => b.click()));
+  await page.waitForSelector(".notif-pop", { timeout: 2000 });
+  const popTxt = await page.$eval(".notif-pop", (m) => m.textContent);
   check("벨 — 목록", popTxt.includes("코멘트") || popTxt.includes("수정"));
-  await page.click(".nb-pop .nb-head button")
-    .catch(() => page.$eval(".nb-pop .nb-head button", (b) => b.form.requestSubmit()));
+  await page.click(".notif-pop .notif-head button")
+    .catch(() => page.$eval(".notif-pop .notif-head button", (b) => b.form.requestSubmit()));
   await page.waitForNavigation({ waitUntil: "domcontentloaded" });
   await goto("/");
-  check("벨 — 모두 읽음", (await page.$(".nb-badge")) === null);
+  check("벨 — 모두 읽음", (await page.$(".notif-badge")) === null);
   await goto("/admin/users");
   await setVal('input[name="username"]', "testuser");
   await setVal('input[name="display_name"]', "이서기");

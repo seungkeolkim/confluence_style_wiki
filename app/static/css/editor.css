@@ -1,4 +1,4 @@
-﻿/* ── 위키 본문/에디터 공통 콘텐츠 스타일 ─────────────────────
+/* ── 위키 본문/에디터 공통 콘텐츠 스타일 ─────────────────────
    에디터 iframe의 #tox 와 뷰의 .wiki-content 둘 다 커버 */
 #tox, .wiki-content {
   font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Segoe UI",
@@ -85,8 +85,8 @@
 .file-chip { display: inline-flex; align-items: center; gap: 5px; border: 1px solid #dfe1e6; border-radius: 6px;
   padding: 4px 10px; background: #fafbfc; text-decoration: none; color: #172b4d; font-size: 13px; }
 .mention { color: #1d6fdc; background: #e9f2ff; border-radius: 3px; padding: 0 4px; font-weight: 600; }
-span.ic { background: #fff0b3; border-bottom: 2px dotted #b38600; border-radius: 2px; }
-span.ic-done { background: #e9f2ff; opacity: .55; }
+span.inline-mark { background: #fff0b3; border-bottom: 2px dotted #b38600; border-radius: 2px; }
+span.inline-mark-done { background: #e9f2ff; opacity: .55; }
 
 /* ── 컬럼 레이아웃(에디터 내부) ── */
 #tox .wiki-columns { display: flex; gap: 12px; margin: .7em 0; }

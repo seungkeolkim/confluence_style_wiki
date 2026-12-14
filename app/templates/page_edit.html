@@ -24,7 +24,7 @@
   </div>
 
   <div class="editor-row">
-    <input name="icon" value="{{ page.icon }}" class="icon-input" maxlength="4" title="페이지 아이콘 (이모지)">
+    <input name="icon" value="{{ page.icon }}" class="inline-markon-input" maxlength="4" title="페이지 아이콘 (이모지)">
     <select name="parent_id" title="상위 페이지">
       <option value="">— 트리 루트 —</option>
       {% for p, depth in parent_choices %}

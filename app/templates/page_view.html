@@ -22,7 +22,7 @@
         <div class="comment-box-actions"><button class="btn btn-sm" type="submit">등록</button></div>
       </form>
     </div>
-    <span class="ic-ops">
+    <span class="inline-ops">
       <button type="button" class="btn btn-sm" data-reply-for="{{ c.id }}">대답</button>
       {% if role == 'admin' or c.author_id == user.id %}
       <form method="post" action="/comments/{{ c.id }}/delete" class="inline" data-confirm="코멘트(대답 포함)를 지울까?">
@@ -62,9 +62,9 @@
           <input type="hidden" name="target_id" value="{{ page.id }}">
           <button class="btn" type="submit">{{ '👁 워치 해제' if watched_page else '👁 워치' }}</button>
         </form>
-        <span class="rowmenu" data-rowmenu>
-          <button type="button" class="btn" data-rowmenu-btn title="더보기">⋯</button>
-          <span class="rowmenu-pop wide">
+        <span class="menu-wrap" data-menu-wrap>
+          <button type="button" class="btn" data-menu-wrap-btn title="더보기">⋯</button>
+          <span class="menu-pop wide">
             <button type="button" data-copyurl="{{ request.base_url }}{{ request.url.path }}">⌘ 링크 복사</button>
             <button type="button" data-pageinfo="1">ℹ 페이지 정보</button>
             {% if role in ('editor', 'admin') %}
@@ -130,16 +130,16 @@
     <section class="panel" id="inline">
       <h3>〰 인라인 코멘트 <span class="badge">{{ inline_comments|length }}</span></h3>
       {% for ic in inline_comments %}
-      <div class="comment ic-row {{ 'done' if ic.resolved }}">
+      <div class="comment inline-row {{ 'done' if ic.resolved }}">
         <span class="avatar" style="background: {{ ic.author.display_name | avatarcolor }}">{{ ic.author.display_name | initial }}</span>
         <div class="comment-body">
           <div class="comment-head"><strong>{{ ic.author.display_name }}</strong> · {{ ic.created_at | ago }}
-            <q class="ic-quote">{{ ic.anchor_sel }}</q>
+            <q class="inline-quote">{{ ic.anchor_selected }}</q>
           </div>
           <div>{{ ic.body | autolink }}</div>
         </div>
-        <span class="ic-ops">
-          <button type="button" class="btn btn-sm" data-jump-ic="{{ ic.id }}">본문으로</button>
+        <span class="inline-ops">
+          <button type="button" class="btn btn-sm" data-jump-mark="{{ ic.id }}">본문으로</button>
           {% if role == 'admin' or ic.author_id == user.id %}
           <form method="post" action="/inline-comments/{{ ic.id }}/resolve" class="inline">
             <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
@@ -262,28 +262,28 @@
   <div class="modal-card">
     <div class="modal-head"><strong>🔒 페이지 제한</strong>
       <button type="button" class="modal-x" data-modal-close>×</button></div>
-    {% set rv_set = pa_rows | selectattr('role') | selectattr('can_view') | map(attribute='role') | list %}
-    {% set re_set = pa_rows | selectattr('role') | selectattr('can_edit') | map(attribute='role') | list %}
-    {% set uv_set = pa_rows | selectattr('user_id') | selectattr('can_view') | map(attribute='user_id') | list %}
-    {% set ue_set = pa_rows | selectattr('user_id') | selectattr('can_edit') | map(attribute='user_id') | list %}
+    {% set role_view_set = access_rows | selectattr('role') | selectattr('can_view') | map(attribute='role') | list %}
+    {% set role_edit_set = access_rows | selectattr('role') | selectattr('can_edit') | map(attribute='role') | list %}
+    {% set user_view_set = access_rows | selectattr('user_id') | selectattr('can_view') | map(attribute='user_id') | list %}
+    {% set user_edit_set = access_rows | selectattr('user_id') | selectattr('can_edit') | map(attribute='user_id') | list %}
     <form method="post" action="/pages/{{ page.id }}/restrictions" class="restrict-form">
       <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
-      <div class="chk-row">
+      <div class="check-row">
         <label><input type="checkbox" name="view_locked" value="1" {{ 'checked' if page.view_locked }}> <b>보기 제한</b></label>
         <label><input type="checkbox" name="edit_locked" value="1" {{ 'checked' if page.edit_locked }}> <b>편집 제한</b></label>
       </div>
       <p class="muted restrict-hint">잠그면 아래 허용 목록만 지나간다. 체크 없는 잠금 = 아무도 못 지나감(관리자 제외).</p>
-      <div class="chk-grid">
-        <span class="chk-head">역할</span><span>보기</span><span>편집</span>
+      <div class="check-grid">
+        <span class="check-head">역할</span><span>보기</span><span>편집</span>
         {% for r in ('viewer', 'editor', 'admin') %}
         <span>{{ role_label[r] }}</span>
-        <label><input type="checkbox" name="role_view_{{ r }}" value="1" {{ 'checked' if r in rv_set }}></label>
-        <label><input type="checkbox" name="role_edit_{{ r }}" value="1" {{ 'checked' if r in re_set }}></label>
+        <label><input type="checkbox" name="role_view_{{ r }}" value="1" {{ 'checked' if r in role_view_set }}></label>
+        <label><input type="checkbox" name="role_edit_{{ r }}" value="1" {{ 'checked' if r in role_edit_set }}></label>
         {% endfor %}
         {% for m in members %}
         <span>{{ m.user.display_name }}</span>
-        <label><input type="checkbox" name="user_view_{{ m.user_id }}" value="1" {{ 'checked' if m.user_id in uv_set }}></label>
-        <label><input type="checkbox" name="user_edit_{{ m.user_id }}" value="1" {{ 'checked' if m.user_id in ue_set }}></label>
+        <label><input type="checkbox" name="user_view_{{ m.user_id }}" value="1" {{ 'checked' if m.user_id in user_view_set }}></label>
+        <label><input type="checkbox" name="user_edit_{{ m.user_id }}" value="1" {{ 'checked' if m.user_id in user_edit_set }}></label>
         {% endfor %}
       </div>
       <div class="modal-actions">

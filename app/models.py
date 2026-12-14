@@ -54,7 +54,7 @@ class Space(Base):
 
 class SpaceMember(Base):
     __tablename__ = "space_members"
-    __table_args__ = (UniqueConstraint("space_id", "user_id", name="uq_space_user"),)
+    __table_args__ = (UniqueConstraint("space_id", "user_id", name="uq_space_member"),)
 
     space_id: Mapped[int] = mapped_column(ForeignKey("spaces.id"), primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
@@ -143,9 +143,9 @@ class InlineComment(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     page_id: Mapped[int] = mapped_column(ForeignKey("pages.id"), index=True)
     author_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
-    anchor_pre: Mapped[str] = mapped_column(Text, default="")
-    anchor_post: Mapped[str] = mapped_column(Text, default="")
-    anchor_sel: Mapped[str] = mapped_column(Text)
+    anchor_before: Mapped[str] = mapped_column(Text, default="")
+    anchor_after: Mapped[str] = mapped_column(Text, default="")
+    anchor_selected: Mapped[str] = mapped_column(Text)
     body: Mapped[str] = mapped_column(Text)
     resolved: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
@@ -155,8 +155,8 @@ class InlineComment(Base):
 
 
 class PageWatch(Base):
-    __tablename__ = "page_watchers"
-    __table_args__ = (UniqueConstraint("page_id", "user_id", name="uq_pw"),)
+    __tablename__ = "page_watches"
+    __table_args__ = (UniqueConstraint("page_id", "user_id", name="uq_page_watch"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     page_id: Mapped[int] = mapped_column(ForeignKey("pages.id"), index=True)
@@ -167,8 +167,8 @@ class PageWatch(Base):
 
 
 class SpaceWatch(Base):
-    __tablename__ = "space_watchers"
-    __table_args__ = (UniqueConstraint("space_id", "user_id", name="uq_sw"),)
+    __tablename__ = "space_watches"
+    __table_args__ = (UniqueConstraint("space_id", "user_id", name="uq_space_watch"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     space_id: Mapped[int] = mapped_column(ForeignKey("spaces.id"), index=True)
@@ -178,8 +178,8 @@ class SpaceWatch(Base):
     space: Mapped[Space] = relationship()
 
 
-class Notif(Base):
-    __tablename__ = "notifs"
+class Notification(Base):
+    __tablename__ = "notifications"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
@@ -191,8 +191,8 @@ class Notif(Base):
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
     read_at: Mapped[datetime | None] = mapped_column(default=None)
 
-    user: Mapped[User] = relationship(foreign_keys="Notif.user_id")
-    actor: Mapped[User] = relationship(foreign_keys="Notif.actor_id")
+    user: Mapped[User] = relationship(foreign_keys="Notification.user_id")
+    actor: Mapped[User] = relationship(foreign_keys="Notification.actor_id")
 
 
 class Comment(Base):
@@ -230,7 +230,7 @@ class Attachment(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     page_id: Mapped[int] = mapped_column(ForeignKey("pages.id"), index=True)
     filename: Mapped[str] = mapped_column(String(255))
-    stored_name: Mapped[str] = mapped_column(String(80), unique=True)
+    storage_name: Mapped[str] = mapped_column(String(80), unique=True)
     size: Mapped[int] = mapped_column(Integer, default=0)
     content_type: Mapped[str] = mapped_column(String(120), default="application/octet-stream")
     uploaded_by: Mapped[int] = mapped_column(ForeignKey("users.id"))

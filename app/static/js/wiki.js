@@ -1,17 +1,17 @@
 /* ── 위키 공통 JS — 메뉴/트리/정렬/확인/복사/플래시 ── */
 (function () {
   "use strict";
-  var CSRF = (document.querySelector('meta[name="csrf-token"]') || {}).content || "";
+  var CSRF_TOKEN = (document.querySelector('meta[name="csrf-token"]') || {}).content || "";
 
   /*유저 메뉴 토글*/
   document.addEventListener("click", function (e) {
-    var btn = e.target.closest("[data-usermenu-btn]");
+    var btn = e.target.closest("[data-user-menu-btn]");
     if (btn) {
       btn.parentElement.classList.toggle("open");
       return;
     }
-    if (!e.target.closest("[data-usermenu]")) {
-      document.querySelectorAll("[data-usermenu].open").forEach(function (m) {
+    if (!e.target.closest("[data-user-menu]")) {
+      document.querySelectorAll("[data-user-menu].open").forEach(function (m) {
         m.classList.remove("open");
       });
     }
@@ -44,7 +44,7 @@
       f.method = "post";
       f.action = "/pages/" + b.dataset.reorder + "/reorder";
       f.innerHTML =
-        '<input type="hidden" name="csrf" value="' + CSRF + '">' +
+        '<input type="hidden" name="csrf" value="' + CSRF_TOKEN + '">' +
         '<input type="hidden" name="direction" value="' + b.dataset.dir + '">';
       document.body.appendChild(f);
       f.submit();
@@ -110,7 +110,7 @@
     f.method = "post";
     f.action = action;
     f.innerHTML =
-      '<input type="hidden" name="csrf" value="' + CSRF + '">' +
+      '<input type="hidden" name="csrf" value="' + CSRF_TOKEN + '">' +
       Object.keys(fields).map(function (k) {
         return '<input type="hidden" name="' + k + '" value="' + String(fields[k]).replace(/"/g, "&quot;") + '">';
       }).join("");
@@ -167,17 +167,17 @@
       syncFocusBtns();
       return;
     }
-    var mb = e.target.closest("[data-rowmenu-btn], .pt-btn.menu");
+    var mb = e.target.closest("[data-menu-wrap-btn], .tree-btn.menu");
     if (mb) {
-      var rm = mb.closest("[data-rowmenu]");
+      var rm = mb.closest("[data-menu-wrap]");
       var was = rm.classList.contains("open");
-      document.querySelectorAll("[data-rowmenu].open").forEach(function (x) { x.classList.remove("open"); });
+      document.querySelectorAll("[data-menu-wrap].open").forEach(function (x) { x.classList.remove("open"); });
       if (!was) rm.classList.add("open");
       e.preventDefault();
       return;
     }
-    if (!e.target.closest("[data-rowmenu]")) {
-      document.querySelectorAll("[data-rowmenu].open").forEach(function (x) { x.classList.remove("open"); });
+    if (!e.target.closest("[data-menu-wrap]")) {
+      document.querySelectorAll("[data-menu-wrap].open").forEach(function (x) { x.classList.remove("open"); });
     }
     var mc = e.target.closest("[data-modal-close]");
     if (mc) { mc.closest(".modal").hidden = true; return; }
@@ -206,10 +206,10 @@
     }
     var ren = e.target.closest("[data-rename]");
     if (ren) {
-      var row = ren.closest(".pt-row");
+      var row = ren.closest(".tree-row");
       var inp = row && row.querySelector("input.rename");
       if (inp) {
-        var link = row.querySelector("a.pt-title");
+        var link = row.querySelector("a.tree-title");
         if (link) link.hidden = true;
         inp.hidden = false;
         inp.focus();
@@ -231,10 +231,10 @@
         "페이지와 하위 페이지·버전·코멘트·첨부를 다 지워. 갈까?");
       return;
     }
-    var nb = e.target.closest(".nb-item");
+    var nb = e.target.closest(".notif-item");
     if (nb) {
       try {
-        var sp = new URLSearchParams({ nid: nb.dataset.notif, csrf: CSRF });
+        var sp = new URLSearchParams({ nid: notif.dataset.notif, csrf: CSRF_TOKEN });
         navigator.sendBeacon(
           "/notifications/read",
           new Blob([sp.toString()], { type: "application/x-www-form-urlencoded" })
@@ -252,20 +252,20 @@
       }
       return;
     }
-    var ji = e.target.closest("[data-jump-ic]");
+    var ji = e.target.closest("[data-jump-mark]");
     if (ji) {
-      var span = document.querySelector('.ic[data-ic="' + ji.dataset.jumpIc + '"], .ic[data-ic="' + ji.getAttribute("data-jump-ic") + '"]');
-      if (!span) span = document.querySelector('[data-ic="' + ji.dataset.jumpIc + '"]');
+      var span = document.querySelector('.inline-mark[data-mark="' + ji.dataset.jumpMark + '"], .inline-mark[data-mark="' + ji.getAttribute("data-jump-mark") + '"]');
+      if (!span) span = document.querySelector('[data-mark="' + ji.dataset.jumpMark + '"]');
       if (span) {
         span.scrollIntoView({ block: "center", behavior: "smooth" });
-        span.classList.add("ic-flash");
-        setTimeout(function () { span.classList.remove("ic-flash"); }, 1500);
+        span.classList.add("inline-mark-flash");
+        setTimeout(function () { span.classList.remove("inline-mark-flash"); }, 1500);
       }
       return;
     }
     var tb = e.target.closest("[data-tree]");
     if (tb) {
-      var panel = tb.closest(".tree-panel");
+      var panel = tb.closest(".sidebar-tree");
       panel.querySelectorAll("details").forEach(function (d) { d.open = tb.dataset.tree === "open"; });
     }
   });
@@ -274,10 +274,10 @@
   document.addEventListener("input", function (e) {
     var fi = e.target.closest(".tree-filter");
     if (!fi) return;
-    var panel = fi.closest(".tree-panel");
+    var panel = fi.closest(".sidebar-tree");
     var q = fi.value.trim().toLowerCase();
-    panel.querySelectorAll("li.tli").forEach(function (li) {
-      var t = li.querySelector(".pt-title");
+    panel.querySelectorAll("li.tree-node").forEach(function (li) {
+      var t = li.querySelector(".tree-title");
       var hit = !q || (t && t.textContent.toLowerCase().indexOf(q) >= 0);
       li.classList.toggle("hide", !!q && !hit);
       if (q) {
@@ -290,12 +290,12 @@
   /* ── 트리 드래그앤드롭 (이동/정렬) ───────────────── */
   var dragId = null;
   function clearZones() {
-    document.querySelectorAll(".pt-row.drop-before, .pt-row.drop-after, .pt-row.drop-inside")
+    document.querySelectorAll(".tree-row.drop-before, .tree-row.drop-after, .tree-row.drop-inside")
       .forEach(function (r) { r.classList.remove("drop-before", "drop-after", "drop-inside"); });
-    document.querySelectorAll("li.tli.dragging").forEach(function (l) { l.classList.remove("dragging"); });
+    document.querySelectorAll("li.tree-node.dragging").forEach(function (l) { l.classList.remove("dragging"); });
   }
   document.addEventListener("dragstart", function (e) {
-    var li = e.target.closest("li.tli[draggable]");
+    var li = e.target.closest("li.tree-node[draggable]");
     if (!li) return;
     dragId = li.dataset.page;
     li.classList.add("dragging");
@@ -306,7 +306,7 @@
   });
   document.addEventListener("dragend", clearZones);
   document.addEventListener("dragover", function (e) {
-    var row = e.target.closest(".pt-row");
+    var row = e.target.closest(".tree-row");
     if (!row || !dragId) return;
     if (row.dataset.row === dragId) return;
     e.preventDefault();
@@ -318,7 +318,7 @@
     row.classList.add("drop-" + pos);
   });
   document.addEventListener("drop", function (e) {
-    var row = e.target.closest(".pt-row");
+    var row = e.target.closest(".tree-row");
     if (!row || !dragId) return;
     e.preventDefault();
     var pos = row.classList.contains("drop-inside") ? "inside"

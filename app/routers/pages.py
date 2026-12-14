@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from ..config import UPLOAD_DIR, UPLOAD_MAX_MB
 from ..db import get_db
-from ..deps import (
+from ..dependencies import (
     ROLE_LABEL,
     ancestors,
     current_user,
@@ -24,12 +24,12 @@ from ..deps import (
     viewable_filter,
 )
 from ..models import (
-    Attachment, Comment, InlineComment, Label, Notif, Page, PageAccess, PageVersion,
+    Attachment, Comment, InlineComment, Label, Notification, Page, PageAccess, PageVersion,
     PageWatch, Space, SpaceMember, SpaceWatch, User, utcnow,
 )
-from ..notify import notify_inline_author, notify_page, notify_space
+from ..notifiers import notify_inline_author, notify_page, notify_space
 from ..templating import templates
-from ..textutil import (
+from ..text_utils import (
     ensure_heading_ids,
     fill_toc,
     html_to_text,
@@ -180,7 +180,7 @@ def page_view(request: Request, page_id: int, db: Session = Depends(get_db), use
     if not cv:
         raise HTTPException(403, detail="제한된 페이지 — 보기가 막혔어.")
     ctx = _page_context(db, page, user)
-    pa_rows = list(db.execute(
+    access_rows = list(db.execute(
         select(PageAccess).where(PageAccess.page_id == page.id)
     ).scalars())
     members = list(db.execute(
@@ -188,7 +188,7 @@ def page_view(request: Request, page_id: int, db: Session = Depends(get_db), use
     ).scalars())
     ctx.update({
         "role_label": ROLE_LABEL, "flashes": pop_flash(request),
-        "can_edit": ce, "pa_rows": pa_rows, "members": members,
+        "can_edit": ce, "access_rows": access_rows, "members": members,
         "watched_page": db.execute(select(PageWatch).where(
             PageWatch.page_id == page.id, PageWatch.user_id == user.id)).scalar_one_or_none() is not None,
     })
@@ -351,7 +351,7 @@ def page_delete(
     # 첨부파일 디스크 정리
     atts = list(db.execute(select(Attachment).where(Attachment.page_id.in_(subtree))).scalars())
     for a in atts:
-        p = UPLOAD_DIR / a.stored_name
+        p = UPLOAD_DIR / a.storage_name
         if p.exists():
             try:
                 os.remove(p)
@@ -430,7 +430,7 @@ def page_diff(
         raise HTTPException(404, detail="버전을 찾을 수 없어.")
     cur = versions[idx]
     prev = versions[idx - 1] if idx > 0 else None
-    from ..textutil import diff_lines
+    from ..text_utils import diff_lines
     ctx = _page_context(db, page, user)
     ctx.update({
         "cur": cur, "prev": prev, "diff_html": diff_lines(prev.body_text if prev else "", cur.body_text),
@@ -654,8 +654,8 @@ def page_copy(
 def inline_comment_add(
     request: Request, page_id: int,
     db: Session = Depends(get_db), user: User = Depends(current_user),
-    anchor_pre: str = Form(""), anchor_post: str = Form(""),
-    anchor_sel: str = Form(""), body: str = Form(""),
+    anchor_before: str = Form(""), anchor_after: str = Form(""),
+    anchor_selected: str = Form(""), body: str = Form(""),
 ):
     page = page_or_404(db, page_id)
     space = page.space
@@ -663,17 +663,17 @@ def inline_comment_add(
     cv, ce = page_access(db, page, user)
     if not cv:
         raise HTTPException(403, detail="제한된 페이지 — 보기가 막혔어.")
-    anchor_sel = anchor_sel.strip()[:400]
+    anchor_selected = anchor_selected.strip()[:400]
     body = body.strip()[:1000]
-    if not anchor_sel or not body:
+    if not anchor_selected or not body:
         return JSONResponse({"detail": "선택 텍스트와 코멘트가 필요해."}, status_code=400)
     ic = InlineComment(page_id=page.id, author_id=user.id,
-                       anchor_pre=anchor_pre[-80:], anchor_post=anchor_post[:80],
-                       anchor_sel=anchor_sel, body=body)
+                       anchor_before=anchor_before[-80:], anchor_after=anchor_after[:80],
+                       anchor_selected=anchor_selected, body=body)
     db.add(ic)
     notify_page(db, page, user, "인라인 코멘트")
     db.commit()
-    return JSONResponse({"id": ic.id, "sel": anchor_sel, "ok": True})
+    return JSONResponse({"id": ic.id, "sel": anchor_selected, "ok": True})
 
 
 @router.post("/inline-comments/{cid}/resolve")
@@ -783,11 +783,11 @@ def notif_read(
     all: str = Form(""),
 ):
     if all == "1" or nid == "all":
-        for n in db.execute(select(Notif).where(
-            Notif.user_id == user.id, Notif.read_at.is_(None))).scalars():
+        for n in db.execute(select(Notification).where(
+            Notification.user_id == user.id, Notification.read_at.is_(None))).scalars():
             n.read_at = utcnow()
     elif nid:
-        n = db.get(Notif, _opt_int(nid))
+        n = db.get(Notification, _opt_int(nid))
         if n is not None and n.user_id == user.id:
             n.read_at = utcnow()
     db.commit()

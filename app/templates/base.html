@@ -1,4 +1,4 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="ko">
 <head>
   <meta charset="utf-8">
@@ -11,31 +11,31 @@
   <script src="/static/js/wiki.js" defer></script>
 </head>
 <body>
-{% set u = state_user(request) %}
+{% set me = state_user(request) %}
 {% set flashes = flashes | default([]) %}
-{% set sc = side_ctx(request) %}
-{% if u %}
+{% set nav = side_ctx(request) %}
+{% if me %}
 <header class="topbar">
-  <button type="button" class="tb-btn" data-side-toggle title="사이드바 접기 ( [ ">⧉</button>
+  <button type="button" class="topbar-btn" data-side-toggle title="사이드바 접기 ( [ ">⧉</button>
   <a class="logo" href="/"><span class="logo-emoji">{{ app_emoji }}</span><span>{{ app_name }}</span></a>
-  <a class="tb-link {{ 'on' if request.url.path == '/' }}" href="/">홈</a>
-  <div class="rowmenu" data-rowmenu>
-    <button type="button" class="tb-switch" data-rowmenu-btn>
-      {% if sc.space %}<span class="tb-switch-ico">{{ sc.space.icon }}</span> {{ sc.space.name }}{% else %}<span class="tb-switch-ico">🗂</span> 스페이스{% endif %}
+  <a class="topbar-link {{ 'on' if request.url.path == '/' }}" href="/">홈</a>
+  <div class="menu-wrap" data-menu-wrap>
+    <button type="button" class="space-switcher" data-menu-wrap-btn>
+      {% if nav.space %}<span class="switcher-ico">{{ nav.space.icon }}</span> {{ nav.space.name }}{% else %}<span class="switcher-ico">🗂</span> 스페이스{% endif %}
       <span class="caret">▾</span>
     </button>
-    <span class="rowmenu-pop">
-      {% for s in sc.spaces %}
-      <a class="{{ 'on' if sc.space and s.id == sc.space.id }}" href="/spaces/{{ s.key }}">{{ s.icon }} {{ s.name }}</a>
+    <span class="menu-pop">
+      {% for s in nav.spaces %}
+      <a class="{{ 'on' if nav.space and s.id == nav.space.id }}" href="/spaces/{{ s.key }}">{{ s.icon }} {{ s.name }}</a>
       {% endfor %}
       <span class="sep"></span>
       <a href="/spaces/new">＋ 새 스페이스</a>
     </span>
   </div>
-  <div class="rowmenu" data-rowmenu>
-    <button type="button" class="tb-btn tb-create" data-rowmenu-btn title="만들기">＋</button>
-    <span class="rowmenu-pop">
-      <a href="{{ '/spaces/' ~ sc.space.key ~ '/pages/new' if sc.space else '/spaces/new' }}">＋ 페이지</a>
+  <div class="menu-wrap" data-menu-wrap>
+    <button type="button" class="topbar-btn topbar-create" data-menu-wrap-btn title="만들기">＋</button>
+    <span class="menu-pop">
+      <a href="{{ '/spaces/' ~ nav.space.key ~ '/pages/new' if nav.space else '/spaces/new' }}">＋ 페이지</a>
       <a href="/spaces/new">＋ 스페이스</a>
     </span>
   </div>
@@ -44,36 +44,36 @@
     <button type="submit" aria-label="검색">⌕</button>
   </form>
   <div class="topbar-right">
-    {% set nb = notif_state(request) %}
-    <div class="rowmenu" data-rowmenu>
-      <button type="button" class="bell" data-rowmenu-btn title="알림">🔔{% if nb.count %}<span class="nb-badge">{{ nb.count }}</span>{% endif %}</button>
-      <span class="rowmenu-pop wide nb-pop">
-        <div class="nb-head"><span>알림</span>
+    {% set notif = notif_state(request) %}
+    <div class="menu-wrap" data-menu-wrap>
+      <button type="button" class="notif-bell" data-menu-wrap-btn title="알림">🔔{% if notif.count %}<span class="notif-badge">{{ notif.count }}</span>{% endif %}</button>
+      <span class="menu-pop wide notif-pop">
+        <div class="notif-head"><span>알림</span>
           <form method="post" action="/notifications/read" class="inline">
             <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
             <input type="hidden" name="all" value="1">
             <button type="submit">모두 읽음</button>
           </form>
         </div>
-        {% for n in nb.rows %}
-        <a class="nb-item {{ '' if n.read else 'unread' }}" href="{{ n.href }}" data-notif="{{ n.id }}">
-          <span class="nb-text"><strong>{{ n.actor }}</strong> {{ n.text }}</span>
-          <span class="nb-time">{{ n.ago }}</span>
+        {% for n in notif.rows %}
+        <a class="notif-item {{ '' if n.read else 'unread' }}" href="{{ n.href }}" data-notif="{{ n.id }}">
+          <span class="notif-text"><strong>{{ n.actor }}</strong> {{ n.text }}</span>
+          <span class="notif-time">{{ n.ago }}</span>
         </a>
         {% else %}
-        <p class="muted nb-empty">새소식 없어.</p>
+        <p class="muted notif-empty">새소식 없어.</p>
         {% endfor %}
       </span>
     </div>
-    <div class="usermenu" data-usermenu>
-      <button type="button" class="userchip" data-usermenu-btn>
-        <span class="avatar" style="background: {{ u.display_name | avatarcolor }}">{{ u.display_name | initial }}</span>
-        <span class="userchip-name">{{ u.display_name }}</span>
+    <div class="user-menu" data-user-menu>
+      <button type="button" class="user-chip" data-user-menu-btn>
+        <span class="avatar" style="background: {{ me.display_name | avatarcolor }}">{{ me.display_name | initial }}</span>
+        <span class="user-chip-name">{{ me.display_name }}</span>
         <span class="caret">▾</span>
       </button>
-      <div class="usermenu-pop" data-usermenu-pop>
-        <div class="usermenu-head">{{ u.display_name }} · {{ u.username }}{% if u.is_admin %} · 관리자{% endif %}</div>
-        {% if u.is_admin %}<a href="/admin/users">👥 사용자 관리</a>{% endif %}
+      <div class="user-menu-pop" data-user-menu-pop>
+        <div class="user-menu-head">{{ me.display_name }} · {{ me.username }}{% if me.is_admin %} · 관리자{% endif %}</div>
+        {% if me.is_admin %}<a href="/admin/users">👥 사용자 관리</a>{% endif %}
         <a href="/logout">⏻ 로그아웃</a>
       </div>
     </div>
@@ -82,74 +82,74 @@
 <div class="shell">
   <aside class="sidebar">
     <div class="side-head">
-      <a class="side-logo" href="/"><span>{{ app_emoji }}</span> {{ app_name }}</a>
-      <button type="button" class="tb-btn" data-side-toggle title="접기 ( [ ">«</button>
+      <a class="side-brand" href="/"><span>{{ app_emoji }}</span> {{ app_name }}</a>
+      <button type="button" class="topbar-btn" data-side-toggle title="접기 ( [ ">«</button>
     </div>
-    {% if sc.space %}
-      <div class="rowmenu side-space-head" data-rowmenu>
-        <button type="button" class="ssh" data-rowmenu-btn>
-          <span class="ssh-ico">{{ sc.space.icon }}</span>
-          <b>{{ sc.space.name }}</b>
+    {% if nav.space %}
+      <div class="menu-wrap space-menu" data-menu-wrap>
+        <button type="button" class="space-menu-btn" data-menu-wrap-btn>
+          <span class="space-menu-ico">{{ nav.space.icon }}</span>
+          <b>{{ nav.space.name }}</b>
           <span class="caret">▾</span>
         </button>
-        <span class="rowmenu-pop">
-          <a href="/spaces/{{ sc.space.key }}">🏠 스페이스 홈</a>
-          {% if sc.role == 'admin' %}
-          <a href="/spaces/{{ sc.space.key }}/members">👥 구성원/권한</a>
+        <span class="menu-pop">
+          <a href="/spaces/{{ nav.space.key }}">🏠 스페이스 홈</a>
+          {% if nav.role == 'admin' %}
+          <a href="/spaces/{{ nav.space.key }}/members">👥 구성원/권한</a>
           {% endif %}
           <span class="sep"></span>
           <form method="post" action="/watch/toggle" class="inline pop-form">
             <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
             <input type="hidden" name="kind" value="space">
-            <input type="hidden" name="target_id" value="{{ sc.space.id }}">
-            <button type="submit">{{ '👁 워치 해제' if sc.watched_space else '👁 워치' }}</button>
+            <input type="hidden" name="target_id" value="{{ nav.space.id }}">
+            <button type="submit">{{ '👁 워치 해제' if nav.watched_space else '👁 워치' }}</button>
           </form>
         </span>
       </div>
-      <div class="side-sec">
+      <div class="side-section">
         <span>페이지</span>
-        <a class="side-sec-link" href="/spaces/{{ sc.space.key }}">Content</a>
-        {% if sc.role in ('editor', 'admin') %}
-        <a class="side-sec-add" href="/spaces/{{ sc.space.key }}/pages/new" title="페이지 만들기">＋</a>
+        <a class="side-sectiontion-link" href="/spaces/{{ nav.space.key }}">Content</a>
+        {% if nav.role in ('editor', 'admin') %}
+        <a class="side-sectiontion-add" href="/spaces/{{ nav.space.key }}/pages/new" title="페이지 만들기">＋</a>
         {% endif %}
       </div>
-      <div class="tree-panel" data-space-key="{{ sc.space.key }}">
+      <div class="sidebar-tree" data-space-key="{{ nav.space.key }}">
         <div class="tree-tools">
           <input class="tree-filter" placeholder="필터" title="트리 필터">
           <button type="button" data-tree="open" title="모두 펼침">펼침</button>
           <button type="button" data-tree="close" title="모두 접기">접기</button>
         </div>
-        {% if sc.pages %}
+        {% if nav.pages %}
         {% from 'partials/tree.html' import tree %}
-        {{ tree(sc.by_parent.get(None, []), 0, sc.current, sc.open_ids, sc.by_parent, sc.role) }}
+        {{ tree(nav.by_parent.get(None, []), 0, nav.current, nav.open_ids, nav.by_parent, nav.role) }}
         {% else %}
         <p class="muted tree-empty">아직 페이지가 없어.</p>
         {% endif %}
       </div>
-      <div class="side-sec"><span>단축키</span></div>
-      {% for p in sc.recent[:4] %}
+      <div class="side-section"><span>단축키</span></div>
+      {% for p in nav.recent[:4] %}
       <a class="side-item side-recent" href="/pages/{{ p.id }}">{{ p.icon }} {{ p.title }}</a>
       {% endfor %}
     {% else %}
       <a class="side-item {{ 'on' if request.url.path == '/' }}" href="/"><span class="side-ico">🏠</span> 대시보드</a>
       <a class="side-item {{ 'on' if request.url.path.startswith('/search') }}" href="/search"><span class="side-ico">⌕</span> 검색</a>
-      <div class="side-sec"><span>최근</span></div>
-      {% for p in sc.recent %}
+      <div class="side-section"><span>최근</span></div>
+      {% for p in nav.recent %}
       <a class="side-item side-recent" href="/pages/{{ p.id }}">{{ p.icon }} {{ p.title }}</a>
       {% endfor %}
-      <div class="side-sec"><span>별</span></div>
-      {% for p in sc.starred %}
+      <div class="side-section"><span>별</span></div>
+      {% for p in nav.starred %}
       <a class="side-item side-recent" href="/pages/{{ p.id }}">{{ p.icon }} {{ p.title }}</a>
       {% else %}
       <p class="muted side-empty">워치한 페이지가 여기 모여.</p>
       {% endfor %}
-      <div class="side-sec"><span>스페이스</span></div>
-      {% for s in sc.spaces %}
+      <div class="side-section"><span>스페이스</span></div>
+      {% for s in nav.spaces %}
       <a class="side-item" href="/spaces/{{ s.key }}"><span class="side-ico">{{ s.icon }}</span> {{ s.name }}</a>
       {% endfor %}
       <a class="side-item side-new" href="/spaces/new"><span class="side-ico">＋</span> 새 스페이스</a>
-      {% if u.is_admin %}
-      <div class="side-sec"><span>관리</span></div>
+      {% if me.is_admin %}
+      <div class="side-section"><span>관리</span></div>
       <a class="side-item" href="/admin/users"><span class="side-ico">👥</span> 사용자 관리</a>
       {% endif %}
     {% endif %}
@@ -162,7 +162,7 @@
     {% block crumbs %}{% endblock %}
     {% block content %}{% endblock %}
   </main>
-{% if u %}
+{% if me %}
 </div>
 {% endif %}
 {% block scripts %}{% endblock %}

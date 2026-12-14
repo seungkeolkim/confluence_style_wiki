@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..db import get_db
-from ..deps import flash, next_url
+from ..dependencies import flash, next_url
 from ..models import User
 from ..security import verify_password
 from ..templating import templates
@@ -39,7 +39,6 @@ def login(
         flash(request, "아이디 또는 비밀번호가 틀렸어.", "error")
         return RedirectResponse(f"/login?next={next or ''}", status_code=303)
     request.session["uid"] = user.id
-    request.session["csrf"] = secrets.token_urlsafe(16)
     flash(request, f"{user.display_name}님, 환영해!", "ok")
     return RedirectResponse(next_url(next or None, "/"), status_code=303)
 

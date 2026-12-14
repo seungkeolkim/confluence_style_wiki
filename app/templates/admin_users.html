@@ -18,7 +18,7 @@
     <label>아이디<input name="username" required maxlength="50" placeholder="소문자/숫자"></label>
     <label>이름<input name="display_name" maxlength="80" placeholder="예: 이서기"></label>
     <label>비밀번호<input name="password" required maxlength="100"></label>
-    <label class="chk"><input type="checkbox" name="is_admin" value="1"> 전역 관리자</label>
+    <label class="check"><input type="checkbox" name="is_admin" value="1"> 전역 관리자</label>
     <div><button class="btn btn-primary" type="submit"> 만들기</button></div>
   </form>
 </section>
@@ -38,7 +38,7 @@
           <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
           <input name="display_name" value="{{ u2.display_name }}" title="이름" style="width:90px">
           <input name="password" placeholder="변경할 때만" title="새 비밀번호" style="width:110px">
-          <label class="chk" title="전역 관리자"><input type="checkbox" name="is_admin" value="1" {{ 'checked' if u2.is_admin }}> 관리</label>
+          <label class="check" title="전역 관리자"><input type="checkbox" name="is_admin" value="1" {{ 'checked' if u2.is_admin }}> 관리</label>
           <button class="btn btn-sm" type="submit">저장</button>
         </form>
       </td>

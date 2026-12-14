@@ -4,10 +4,10 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from ..db import get_db
-from ..deps import current_user, pop_flash, role_of, viewable_filter
+from ..dependencies import current_user, pop_flash, role_of, viewable_filter
 from ..models import Label, Page, Space, SpaceMember, User
 from ..templating import templates
-from ..textutil import snippet
+from ..text_utils import snippet
 
 router = APIRouter()
 

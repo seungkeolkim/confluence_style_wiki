@@ -12,7 +12,7 @@ from starlette.requests import Request as StarletteRequest
 
 from . import config
 from .db import SessionLocal, engine
-from .deps import NeedLogin
+from .dependencies import NeedLogin
 from .models import Base, Space, SpaceMember, User
 from .templating import templates
 from .routers import admin, attachments, auth, pages, search, spaces
@@ -84,14 +84,51 @@ async def lifespan(app: FastAPI):
 
 
 def _migrate_lite() -> None:
-    """컬럼 추가(경량): 구볼륨 호환 — 테이블은 create_all, 컬럼만 여기서."""
+    """경량 마이그레이션 — 테이블/컬럼/컨스트레인 이름 정리 + 구볼륨 호환."""
     from sqlalchemy import text
     adds = {
         "page_versions": {"summary": "text default ''"},
         "pages": {"view_locked": "boolean default false", "edit_locked": "boolean default false"},
         "comments": {"parent_id": "integer"},
     }
+    table_renames = [("notifs", "notifications"),
+                     ("page_watchers", "page_watches"),
+                     ("space_watchers", "space_watches")]
+    column_renames = {
+        "inline_comments": [("anchor_pre", "anchor_before"), ("anchor_post", "anchor_after"),
+                            ("anchor_sel", "anchor_selected")],
+        "attachments": [("stored_name", "storage_name")],
+    }
+    constraint_renames = [("space_members", "uq_space_user", "uq_space_member"),
+                          ("page_watches", "uq_pw", "uq_page_watch"),
+                          ("space_watches", "uq_sw", "uq_space_watch")]
     with engine.begin() as conn:
+        for old, new in table_renames:
+            src = conn.execute(text("select to_regclass(:t)"), {"t": old}).scalar()
+            dst = conn.execute(text("select to_regclass(:t)"), {"t": new}).scalar()
+            if src and not dst:
+                conn.execute(text(f"alter table {old} rename to {new}"))
+            if src and dst:
+                # 구 모델명으로(','?) 만들어진 빈 잔여 테이블 제거
+                conn.execute(text(f"drop table if exists {old}"))
+            # 인덱스명도 정리 (ix_notifs_* → ix_notifications_*)
+            idxs = conn.execute(text(
+                "select relname from pg_class where relkind='i' "
+                "and relnamespace='public'::regnamespace and relname like :p || '_%'"
+            ), {"p": "ix_" + old}).scalars()
+            for ixn in idxs:
+                conn.execute(text(
+                    f"alter index {ixn} rename to ix_{new}_{ixn[len(old) + 1:]}"
+                ))
+            # 구 테이블명이 박힌 컨스트레인도 정리 (notifs_pkey → notifications_pkey)
+            names = conn.execute(text(
+                "select conname from pg_constraint "
+                "where conrelid=cast(:t as regclass) and conname like :p || '_%'"
+            ), {"t": new, "p": old}).scalars()
+            for cn in names:
+                conn.execute(text(
+                    f"alter table {new} rename constraint {cn} to {new}_{cn[len(old) + 1:]}"
+                ))
         for t, spec in adds.items():
             existing = {
                 r[0] for r in conn.execute(text(
@@ -103,6 +140,23 @@ def _migrate_lite() -> None:
             for c, ddl in spec.items():
                 if c not in existing:
                     conn.execute(text(f"alter table {t} add column {c} {ddl}"))
+        for t, items in column_renames.items():
+            existing = {
+                r[0] for r in conn.execute(text(
+                    "select column_name from information_schema.columns where table_name=:t"
+                ), {"t": t})
+            }
+            if not existing:
+                continue
+            for a, b in items:
+                if a in existing and b not in existing:
+                    conn.execute(text(f"alter table {t} rename column {a} to {b}"))
+        for t, a, b in constraint_renames:
+            has = conn.execute(text(
+                "select count(*) from pg_constraint where conname=:n and conrelid=cast(:t as regclass)"
+            ), {"n": a, "t": t}).scalar()
+            if has:
+                conn.execute(text(f"alter table {t} rename constraint {a} to {b}"))
 
 
 app = FastAPI(title=f"{config.APP_EMOJI} {config.APP_NAME}", lifespan=lifespan)
