@@ -1,0 +1,123 @@
+{% extends 'base.html' %}
+{% block title %}{{ space.name }}{% endblock %}
+
+{% macro tree(nodes, depth) %}
+<ul class="ptree">
+  {% for p in nodes %}
+  {% set kids = by_parent.get(p.id, []) %}
+  <li>
+    {% if kids %}
+    <details {{ 'open' if depth < 1 }}>
+      <summary>
+        <span class="pt-row">
+          <span class="pt-caret">{{ '▾' if depth < 1 else '·' }}</span>
+          <a class="pt-title" href="/pages/{{ p.id }}">{{ p.icon }} {{ p.title }}</a>
+          {% if role in ('editor', 'admin') %}
+          <button class="pt-btn" data-child="{{ p.id }}" title="하위 페이지 만들기">＋</button>
+          <button class="pt-btn" data-reorder="{{ p.id }}" data-dir="up" title="위로">▲</button>
+          <button class="pt-btn" data-reorder="{{ p.id }}" data-dir="down" title="아래로">▼</button>
+          {% endif %}
+        </span>
+      </summary>
+      {{ tree(kids, depth + 1) }}
+    </details>
+    {% else %}
+    <div class="pt-row leaf">
+      <span class="pt-caret"></span>
+      <a class="pt-title" href="/pages/{{ p.id }}">{{ p.icon }} {{ p.title }}</a>
+      {% if role in ('editor', 'admin') %}
+      <button class="pt-btn" data-child="{{ p.id }}" title="하위 페이지 만들기">＋</button>
+      <button class="pt-btn" data-reorder="{{ p.id }}" data-dir="up" title="위로">▲</button>
+      <button class="pt-btn" data-reorder="{{ p.id }}" data-dir="down" title="아래로">▼</button>
+      {% endif %}
+    </div>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% endmacro %}
+
+{% block crumbs %}
+<nav class="crumbs">
+  <a href="/">대시보드</a><span>/</span><strong>{{ space.icon }} {{ space.name }}</strong>
+  <span class="crumb-key">{{ space.key }}</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="space-head">
+  <div>
+    <h1>{{ space.icon }} {{ space.name }}</h1>
+    <p class="muted">{{ space.description }}</p>
+  </div>
+  <div class="space-head-actions">
+    {% if role in ('editor', 'admin') %}
+    <a class="btn btn-primary" href="/spaces/{{ space.key }}/pages/new">＋ 새 페이지</a>
+    {% endif %}
+    {% if role == 'admin' %}
+    <a class="btn" href="/spaces/{{ space.key }}/members">구성원/권한</a>
+    {% endif %}
+  </div>
+</div>
+
+<div class="space-layout">
+  <aside class="tree-panel" data-space-key="{{ space.key }}">
+    <div class="tree-head">페이지 트리 <span class="badge">{{ pages|length }}</span></div>
+    {% if pages %}{{ tree(by_parent.get(None, []), 0) }}{% else %}
+    <p class="muted tree-empty">아직 페이지가 없어.<br>
+      {% if role in ('editor', 'admin') %}<a href="/spaces/{{ space.key }}/pages/new">첫 페이지</a>를 만들어봐.{% endif %}
+    </p>
+    {% endif %}
+  </aside>
+
+  <section class="space-main">
+    {% if role == 'admin' %}
+    <details class="settings">
+      <summary>⚙ 스페이스 설정</summary>
+      <form method="post" action="/spaces/{{ space.key }}/settings" class="settings-form">
+        <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
+        <input name="icon" value="{{ space.icon }}" class="icon-input" title="아이콘">
+        <input name="name" value="{{ space.name }}" placeholder="스페이스 이름">
+        <input name="description" value="{{ space.description }}" placeholder="설명">
+        <button class="btn btn-sm" type="submit">저장</button>
+      </form>
+    </details>
+    {% endif %}
+
+    <h2 class="sec-title">최근 수정</h2>
+    <table class="table">
+      <thead><tr><th>페이지</th><th>수정</th><th>시각</th></tr></thead>
+      <tbody>
+      {% for p in recent %}
+        <tr>
+          <td>{{ p.icon }} <a href="/pages/{{ p.id }}">{{ p.title }}</a></td>
+          <td class="muted">v{{ p.versions|length }}</td>
+          <td class="muted">{{ p.updated_at | ago }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="3" class="muted">페이지가 없어.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+
+    <h2 class="sec-title">전체 페이지</h2>
+    <table class="table">
+      <thead><tr><th>페이지</th><th>라벨</th><th>수정</th></tr></thead>
+      <tbody>
+      {% for p in pages %}
+        <tr>
+          <td>
+            {{ p.icon }} <a href="/pages/{{ p.id }}">{{ p.title }}</a>
+            {% if p.parent %}<span class="muted tree-parent">↳ {{ p.parent.title }}</span>{% endif %}
+          </td>
+          <td>
+            {% for lb in p.labels %}<a class="label-chip" href="/search?label={{ lb.name | urlencode }}">#{{ lb.name }}</a>{% endfor %}
+          </td>
+          <td class="muted">{{ p.updated_at | ago }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+</div>
+{% endblock %}

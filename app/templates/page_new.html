@@ -1,0 +1,34 @@
+{% extends 'base.html' %}
+{% block title %}새 페이지{% endblock %}
+{% block crumbs %}
+<nav class="crumbs">
+  <a href="/">대시보드</a><span>/</span>
+  <a href="/spaces/{{ space.key }}">{{ space.icon }} {{ space.name }}</a><span>/</span>
+  <strong>새 페이지</strong>
+</nav>
+{% endblock %}
+{% block content %}
+<h1>새 페이지</h1>
+<p class="muted">만들고 나면 에디터로 바로 보내줘.</p>
+<form class="card grid-form" method="post" action="/spaces/{{ space.key }}/pages/new">
+  <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
+  <label>아이콘
+    <input name="icon" value="📄" maxlength="4">
+  </label>
+  <label style="grid-column: span 2">제목
+    <input name="title" placeholder="예: 회의록 — 12월 1주차" required maxlength="200" autofocus>
+  </label>
+  <label style="grid-column: 1 / -1">상위 페이지
+    <select name="parent_id">
+      <option value="">— 트리 루트 —</option>
+      {% for p in pages %}
+      <option value="{{ p.id }}" {{ 'selected' if parent_id == p.id }}>{{ p.icon }} {{ p.title }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <div style="grid-column: 1 / -1">
+    <button class="btn btn-primary" type="submit"> 만들기 → 에디터</button>
+    <a class="btn" href="/spaces/{{ space.key }}">취소</a>
+  </div>
+</form>
+{% endblock %}

@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.venv/
+node_modules/
+data/uploads/
+data/shots/
+data/tmp/
+.env

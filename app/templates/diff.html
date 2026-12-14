@@ -1,0 +1,37 @@
+{% extends 'base.html' %}
+{% block title %}{{ page.title }} · 비교{% endblock %}
+{% block crumbs %}
+<nav class="crumbs">
+  <a href="/spaces/{{ space.key }}">{{ space.icon }} {{ space.name }}</a><span>/</span>
+  <a href="/pages/{{ page.id }}">{{ page.title }}</a><span>/</span>
+  <a href="/pages/{{ page.id }}/history">히스토리</a><span>/</span>
+  <strong>비교</strong>
+</nav>
+{% endblock %}
+{% block content %}
+<div class="banner">
+  <span>
+    {% if prev %}v{{ prev.number }} → <b>v{{ cur.number }}</b>{% else %}<b>v{{ cur.number }}</b> (최초){% endif %}
+    — 평문 기준 비교 ({{ cur.author.display_name }} · {{ cur.created_at | ago }})
+  </span>
+  <span class="spacer"></span>
+  {% if role in ('editor', 'admin') %}
+  <form method="post" action="/pages/{{ page.id }}/restore/{{ cur.number }}" class="inline"
+        data-confirm="이 버전(v{{ cur.number }})으로 복원할까?">
+    <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
+    <button class="btn btn-sm btn-primary" type="submit">v{{ cur.number }} 으로 복원</button>
+  </form>
+  {% endif %}
+  <a class="btn btn-sm" href="/pages/{{ page.id }}/versions/{{ cur.number }}">버전 보기</a>
+  <a class="btn btn-sm" href="/pages/{{ page.id }}/history">히스토리</a>
+</div>
+
+{% if title_changed %}
+<p class="muted">제목: {% if prev %}{{ prev.title }} → {% endif %}<b>{{ cur.title }}</b></p>
+{% endif %}
+
+<div class="diff-box">
+  <div class="diff-legend"><span class="dl dl-ins"><span>+</span> 추가됨</span> <span class="dl dl-del"><span>-</span> 지워짐</span></div>
+  {{ diff_html | safe }}
+</div>
+{% endblock %}

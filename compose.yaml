@@ -1,0 +1,43 @@
+# 컨플루언스 스타일 위키 — 기존 도커 자산과 완전 격리
+# - postgres: 호스트 포트 9032 (localhost만), 볼륨 confluence-toy_pgdata
+# - web: FastAPI, 호스트 포트 9088 (localhost만)
+name: confluence-toy
+
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: confluence-toy-db
+    environment:
+      POSTGRES_USER: wiki
+      POSTGRES_PASSWORD: wiki
+      POSTGRES_DB: wiki
+    ports:
+      - "127.0.0.1:9032:5432"
+    volumes:
+      - confluence-toy_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U wiki -d wiki"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+
+  web:
+    build: .
+    container_name: confluence-toy-web
+    ports:
+      - "127.0.0.1:9088:9088"
+    environment:
+      DATABASE_URL: postgresql+psycopg://wiki:wiki@db:5432/wiki
+      WIKI_SECRET_KEY: ${WIKI_SECRET_KEY:-8203813f3c8846d081dfc5f510ce75b785f0dc1012584273}
+      UPLOAD_DIR: /app/data/uploads
+      WIKI_PORT: "9088"
+    volumes:
+      - ./data/uploads:/app/data/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  confluence-toy_pgdata:

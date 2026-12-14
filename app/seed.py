@@ -1,0 +1,166 @@
+"""데모 시드 — 관리자/편집자/구경꾼, 스페이스 2개, 표·이미지·코드 데모 페이지.
+
+빈 DB(사용자 0명)일 때만 동작. 업로드 디렉터리에 샘플 파일도 생성.
+"""
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from .config import UPLOAD_DIR
+from .models import Attachment, Comment, Label, Page, PageVersion, Space, SpaceMember, User
+from .security import hash_password
+from .textutil import html_to_text, sanitize_html
+
+_SVG = """<svg xmlns="http://www.w3.org/2000/svg" width="320" height="160" viewBox="0 0 320 160">
+<rect width="320" height="160" rx="10" fill="#e9f2ff"/>
+<rect x="16" y="16" width="288" height="128" rx="8" fill="#fff" stroke="#dfe1e6"/>
+<circle cx="70" cy="66" r="22" fill="#0052cc"/>
+<text x="70" y="73" font-family="sans-serif" font-size="18" fill="#fff" text-anchor="middle">W</text>
+<text x="112" y="60" font-family="sans-serif" font-size="17" font-weight="700" fill="#172b4d">위키 데모 이미지</text>
+<text x="112" y="84" font-family="sans-serif" font-size="13" fill="#626f86">TinyMCE로 올린 첨부파일처럼 동작</text>
+<rect x="16" y="112" width="288" height="32" rx="6" fill="#f4f5f7"/>
+<text x="30" y="133" font-family="sans-serif" font-size="12" fill="#44546f">img src="/attachments/.../raw" — 인라인 서빙</text>
+</svg>"""
+
+_TXT = """메모 파일 데모
+==============
+컨플루언스처럼 페이지에 첨부파일을 걸어두는 걸 시연하는 텍스트 파일.
+
+- 패널에서 업로드
+- 목록에서 다운로드
+- 업로더/스페이스 관리자만 삭제
+"""
+
+_START_BODY = """<h2>인트로</h2>
+<p>이건 <strong>컨플루언스 스타위 위키</strong> 장난감 서비스야. <span style="color:#0052cc;font-weight:700">스페이스 → 페이지 트리 → 본문</span> 구조로 되어 있고, 버전 히스토리와 코멘트, 라벨, 첨부파일을 지원해.</p>
+<ul><li>왼쪽 트리에서 페이지를 골라줘</li><li>상단 검색창으로 제목/본문을 찾아줘</li><li><span style="font-size:20px">큰 글자</span>도 <span style="color:#de350b">색상</span>도 <code>인라인 코드</code>도 가능해</li></ul>
+<blockquote> tip — 페이지 우측 위 '편집' 버튼으로 들어간 뒤 표·이미지·코드블록도 넣어봐. </blockquote>
+<h2>페이지 트리</h2>
+<p>하위 페이지는 트리에서 <mark>＋</mark> 버튼으로 만들 수 있어. <a href="/pages/{meeting_id}">회의록 템플릿</a>이 하위 페이지 예시야.</p>"""
+
+_TABLE_BODY = """<h2>표 (Table)</h2>
+<p>컨플루언스 에디터처럼 표를 넣고 편집할 수 있어.</p>
+<table><thead><tr><th>기능</th><th>계정</th><th>권한</th></tr></thead>
+<tbody>
+<tr><td>관리</td><td>admin / admin123</td><td>스페이스 관리 + 사용자 관리</td></tr>
+<tr><td>편집</td><td>editor / editor123</td><td>페이지 쓰기·첨부·코멘트</td></tr>
+<tr><td>구경</td><td>viewer / viewer123</td><td>보기·코멘트</td></tr>
+</tbody></table>
+<h2>폰트·색상</h2>
+<p><span style="font-size:26px;font-weight:700">26pt 굵게</span> · <span style="color:#ff5630">주황색</span> · <span style="background-color:#fff0b3">노란 밑줄?</span> · <em>기울임</em> · <s>취소선</s></p>
+<h2>코드 블록</h2>
+<pre><code class="language-python">def wiki(page):
+    return page.tree + page.history  # 재밌게 만들어보자</code></pre>
+<h2>이미지 (첨부파일)</h2>
+<figure class="image"><img src="/attachments/{img_id}/raw" alt="데모 이미지"><figcaption>아래 첨부파일 패널에도 same 파일로 걸려 있어</figcaption></figure>"""
+
+_MEETING_BODY = """<h2>회의록</h2>
+<p><strong>일시</strong>: 2026-12-14 14:00 · <strong>참석</strong>: 김관리자, 박편집</p>
+<h3>안건</h3>
+<ol><li>위키 시연</li><li>다음 스프린트</li></ol>
+<h3>논의</h3>
+<p>표·이미지·코멘트 확인. 다음 시간에는 <span style="color:#36b37e">권한 시연</span>.</p>
+<h3>결정사항</h3>
+<ul><li>매주 월요일 기록</li><li>라벨은 소문자</li></ul>"""
+
+_PERM_BODY = """<h2>권한 시연</h2>
+<p>스페이스마다 역할이 달라. <strong>viewer</strong>(최구경)로 로그인하면 이 페이지에서 '편집' 버튼이 안 보여.</p>
+<table><thead><tr><th>역할</th><th>보기</th><th>쓰기/첨부</th><th>구성원 관리</th></tr></thead>
+<tbody>
+<tr><td>구경꾼</td><td>⭕</td><td>—</td><td>—</td></tr>
+<tr><td>편집자</td><td>⭕</td><td>⭕</td><td>—</td></tr>
+<tr><td>관리자</td><td>⭕</td><td>⭕</td><td>⭕</td></tr>
+</tbody></table>
+<p>전역 관리자(admin)는 모든 스페이스를 보고 <code>/admin/users</code>에서 계정을 관리해.</p>"""
+
+_TEAM_BODY = """<h2>팀 규칙</h2>
+<ul><li>문서 트리 루트는 <strong>시작하기</strong></li><li>회의록은 <a href="/pages/{meeting_id}">회의록 템플릿</a> 복제</li><li>라벨: <code>규칙</code>, <code>가이드</code></li></ul>
+<h2>온보딩</h2>
+<ol><li>계정 받기 (관리자 → 사용자 관리)</li><li>스페이스 초대 받기 (구성원/권한)</li><li>첫 페이지 만들기</li></ol>"""
+
+
+def _mk_page(db: Session, space: Space, title: str, body: str, icon: str,
+             parent: Page | None, author: User, rank: int) -> Page:
+    clean = sanitize_html(body)
+    page = Page(space_id=space.id, parent_id=parent.id if parent else None,
+                title=title, icon=icon, body_html=clean, body_text=html_to_text(clean),
+                rank=rank, created_by=author.id)
+    db.add(page)
+    db.flush()
+    db.add(PageVersion(page_id=page.id, number=1, title=title, body_html=clean,
+                       body_text=html_to_text(clean), action="create", author_id=author.id))
+    return page
+
+
+def seed(db: Session) -> None:
+    if db.execute(select(func.count(User.id))).scalar_one():
+        return
+    UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+
+    admin_u = User(username="admin", display_name="김관리자", password_hash=hash_password("admin123"), is_admin=True)
+    editor_u = User(username="editor", display_name="박편집", password_hash=hash_password("editor123"))
+    viewer_u = User(username="viewer", display_name="최구경", password_hash=hash_password("viewer123"))
+    db.add_all([admin_u, editor_u, viewer_u])
+    db.flush()
+
+    dev = Space(key="DEV", name="개발 노트", icon="🛠️",
+                description="위키 장난감 데모 스페이스. 표·이미지·히스토리·권한 시연용.",
+                created_by=admin_u.id)
+    team = Space(key="TEAM", name="팀 위키", icon="📖",
+                 description="규칙과 온보딩. 구경꾼도 들어와서 코멘트 달아봐.",
+                 created_by=admin_u.id)
+    db.add_all([dev, team])
+    db.flush()
+    db.add_all([
+        SpaceMember(space_id=dev.id, user_id=admin_u.id, role="admin"),
+        SpaceMember(space_id=dev.id, user_id=editor_u.id, role="editor"),
+        SpaceMember(space_id=dev.id, user_id=viewer_u.id, role="viewer"),
+        SpaceMember(space_id=team.id, user_id=admin_u.id, role="admin"),
+        SpaceMember(space_id=team.id, user_id=viewer_u.id, role="viewer"),
+    ])
+
+    # 첨부파일: svg 이미지 + txt 메모
+    svg_stored, txt_stored = "seed-demo.svg", "seed-memo.txt"
+    (UPLOAD_DIR / svg_stored).write_text(_SVG, encoding="utf-8")
+    (UPLOAD_DIR / txt_stored).write_text(_TXT, encoding="utf-8")
+    start = _mk_page(db, dev, "시작하기", _START_BODY.replace("{meeting_id}", "0"), "🚀", None, admin_u, 1)
+    tablep = _mk_page(db, dev, "표와 이미지", _TABLE_BODY.replace("{img_id}", "0"), "📊", None, editor_u, 2)
+    meeting = _mk_page(db, dev, "회의록 템플릿", _MEETING_BODY, "📝", start, editor_u, 1)
+    permp = _mk_page(db, dev, "권한 시연", _PERM_BODY, "🔐", None, admin_u, 3)
+    team1 = _mk_page(db, team, "팀 규칙", _TEAM_BODY.replace("{meeting_id}", str(meeting.id)), "📏", None, admin_u, 1)
+    db.flush()
+
+    # 트리 안테나: 시작하기 본문의 링크/버전 채우기 (v1은 placeholder, v2가 실제 링크)
+    start.body_html = _START_BODY.replace("{meeting_id}", str(meeting.id))
+    start.body_text = html_to_text(start.body_html)
+    img_att = Attachment(page_id=tablep.id, filename="위키-데모.svg", stored_name=svg_stored,
+                         size=len(_SVG.encode()), content_type="image/svg+xml",
+                         uploaded_by=editor_u.id)
+    txt_att = Attachment(page_id=tablep.id, filename="메모.txt", stored_name=txt_stored,
+                         size=len(_TXT.encode()), content_type="text/plain",
+                         uploaded_by=editor_u.id)
+    db.add_all([img_att, txt_att])
+    db.flush()
+    tablep.body_html = _TABLE_BODY.replace("{img_id}", str(img_att.id))
+    tablep.body_text = html_to_text(tablep.body_html)
+    # 두 번째 버전 — 히스토리/diff 시연
+    v2 = tablep.body_html.replace("<h2>코드 블록</h2>", "<h2>코드 블록</h2>\n<p>버전 2에서 문단 추가.</p>")
+    db.add(PageVersion(page_id=tablep.id, number=2, title=tablep.title, body_html=sanitize_html(v2),
+                       body_text=html_to_text(v2), action="update", author_id=editor_u.id))
+    tablep.body_html = sanitize_html(v2)
+    tablep.body_text = html_to_text(tablep.body_html)
+    db.add(PageVersion(page_id=start.id, number=2, title="시작하기",
+                       body_html=start.body_html, body_text=start.body_text,
+                       action="update", author_id=admin_u.id))
+
+    db.add_all([
+        Label(page_id=start.id, name="가이드"),
+        Label(page_id=tablep.id, name="데모"),
+        Label(page_id=tablep.id, name="표"),
+        Label(page_id=meeting.id, name="템플릿"),
+        Label(page_id=team1.id, name="규칙"),
+        Comment(page_id=start.id, author_id=admin_u.id,
+                body="트리가 잘 보이지? 좌측 ＋ 버튼으로 하위 페이지 만들어봐.\n표·이미지는 '표와 이미지' 페이지 참고."),
+        Comment(page_id=tablep.id, author_id=viewer_u.id,
+                body="구경꾼으로도 코멘트 달리는 중 — 편집 버튼만 없다!"),
+    ])
+    db.commit()

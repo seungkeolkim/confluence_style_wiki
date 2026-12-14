@@ -1,0 +1,54 @@
+{% extends 'base.html' %}
+{% block title %}{{ page.title }} · 히스토리{% endblock %}
+{% block crumbs %}
+<nav class="crumbs">
+  <a href="/spaces/{{ space.key }}">{{ space.icon }} {{ space.name }}</a><span>/</span>
+  <a href="/pages/{{ page.id }}">{{ page.title }}</a><span>/</span>
+  <strong>히스토리</strong>
+</nav>
+{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>{{ page.icon }} {{ page.title }}</h1>
+    <p class="page-meta">버전 {{ versions|length }}개 — 저장할 때마다 스냅샷이 쌓여.</p>
+  </div>
+  <div class="page-actions">
+    <a class="btn" href="/pages/{{ page.id }}">뷰로</a>
+    {% if role in ('editor', 'admin') %}<a class="btn btn-primary" href="/pages/{{ page.id }}/edit">편집</a>{% endif %}
+  </div>
+</div>
+
+<table class="table version-table">
+  <thead><tr><th>버전</th><th>제목</th><th>행위</th><th>작업자</th><th>시각</th><th></th></tr></thead>
+  <tbody>
+  {% for v in versions %}
+    <tr>
+      <td><span class="badge">v{{ v.number }}</span></td>
+      <td>{{ v.title }}</td>
+      <td>
+        {% if v.action == 'create' %}만듦
+        {% elif v.action == 'restore' %}복원
+        {% else %}수정{% endif %}
+      </td>
+      <td>
+        <span class="avatar sm" style="background: {{ v.author.display_name | avatarcolor }}">{{ v.author.display_name | initial }}</span>
+        {{ v.author.display_name }}
+      </td>
+      <td class="muted">{{ v.created_at | ago }}</td>
+      <td class="ver-actions">
+        <a class="btn btn-sm" href="/pages/{{ page.id }}/diff/{{ v.number }}">이전과 비교</a>
+        <a class="btn btn-sm" href="/pages/{{ page.id }}/versions/{{ v.number }}">보기</a>
+        {% if role in ('editor', 'admin') %}
+        <form method="post" action="/pages/{{ page.id }}/restore/{{ v.number }}" class="inline"
+              data-confirm="v{{ v.number }} 내용으로 복원할까? (새 버전으로 저장 돼)">
+          <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
+          <button class="btn btn-sm" type="submit">복원</button>
+        </form>
+        {% endif %}
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

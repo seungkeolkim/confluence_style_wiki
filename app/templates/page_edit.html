@@ -1,0 +1,62 @@
+{% extends 'base.html' %}
+{% block title %}편집 — {{ page.title }}{% endblock %}
+{% block crumbs %}
+<nav class="crumbs">
+  <a href="/spaces/{{ space.key }}">{{ space.icon }} {{ space.name }}</a>
+  <span>/</span> <a href="/pages/{{ page.id }}">{{ page.title }}</a>
+  <span>/</span> <strong>편집</strong>
+</nav>
+{% endblock %}
+
+{% block content %}
+<form method="post" action="/pages/{{ page.id }}/edit" id="editor-form" data-page-id="{{ page.id }}">
+  <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
+  <div class="page-head">
+    <div class="editor-title-wrap">
+      <span class="page-icon">{{ page.icon }}</span>
+      <input class="title-input" name="title" value="{{ page.title }}" required maxlength="200">
+    </div>
+    <div class="page-actions">
+      <button class="btn btn-primary" type="submit">저장</button>
+      <a class="btn" href="/pages/{{ page.id }}">미리보기</a>
+    </div>
+  </div>
+
+  <div class="editor-row">
+    <input name="icon" value="{{ page.icon }}" class="icon-input" maxlength="4" title="페이지 아이콘 (이모지)">
+    <select name="parent_id" title="상위 페이지">
+      <option value="">— 트리 루트 —</option>
+      {% for p, depth in parent_choices %}
+      <option value="{{ p.id }}" {{ 'selected' if page.parent_id == p.id }}>{{ '— ' * depth }}{{ p.icon }} {{ p.title }}</option>
+      {% endfor %}
+    </select>
+    <input name="labels" value="{{ label_names }}" class="labels-input" placeholder="라벨 (쉼표로 구분)">
+    <span class="muted editor-vercount">현재 버전 {{ version_count }}</span>
+  </div>
+
+  <textarea id="body" name="body_html">{{ page.body_html }}</textarea>
+
+  <div class="editor-actions">
+    <button class="btn btn-primary" type="submit">저장</button>
+    <a class="btn" href="/pages/{{ page.id }}">취소</a>
+  </div>
+</form>
+
+{% if role in ('editor', 'admin') %}
+<form method="post" action="/pages/{{ page.id }}/delete" class="inline"
+      data-confirm="페이지와 하위 페이지·버전·코멘트·첨부를 다 지워. 갈까?">
+  <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
+  <button class="btn btn-danger-ghost" type="submit">🗑 페이지 삭제</button>
+</form>
+{% endif %}
+
+<p class="editor-hint">
+  💡 이미지는 에디터 <b>이미지</b> 버튼(또는 붙여넣기)으로 업로드 — 이 페이지 첨부파일로 저장되고 인라인 표시 돼.
+  표는 <b>표</b> 버튼, 폰트 크기/색상은 <b>fontsize·forecolor</b>. 저장하면 새 버전이 생겨요.
+</p>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/tinymce/tinymce.min.js"></script>
+<script src="/static/js/editor.js"></script>
+{% endblock %}

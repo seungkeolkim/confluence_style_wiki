@@ -1,0 +1,62 @@
+{% extends 'base.html' %}
+{% block title %}대시보드{% endblock %}
+{% block content %}
+<div class="dash-head">
+  <h1>대시보드</h1>
+  <a class="btn btn-primary" href="/spaces/new">＋ 새 스페이스</a>
+</div>
+<p class="muted">{{ user.display_name }}님, 오늘도 문서 남겨봐.</p>
+<div class="dash-grid">
+  <section>
+    <h2 class="sec-title">내 스페이스 <span class="badge">{{ spaces|length }}</span></h2>
+    {% if spaces %}
+    <div class="space-cards">
+      {% for s in spaces %}
+      <a class="space-card" href="/spaces/{{ s.key }}">
+        <div class="space-card-top">
+          <span class="space-card-icon">{{ s.icon }}</span>
+          <div>
+            <div class="space-card-name">{{ s.name }}</div>
+            <div class="space-card-key">{{ s.key }} · 내 권한: {{ role_label.get(roles[s.id], '구경꾼') }}</div>
+          </div>
+        </div>
+        <p class="space-card-desc">{{ s.description or '설명 없음' }}</p>
+        <div class="space-card-stats">페이지 {{ stats[s.id][0] }} · 구성원 {{ stats[s.id][1] }}</div>
+      </a>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="empty">아직 속한 스페이스가 없어.<br>새 스페이스를 만들거나 관리자에게 초대 받아봐.</p>
+    {% endif %}
+  </section>
+  <section>
+    <h2 class="sec-title">최근 활동</h2>
+    <ul class="activity">
+      {% for a in activity %}
+      <li>
+        <span class="avatar sm" style="background: {{ a.user.display_name | avatarcolor }}">{{ a.user.display_name | initial }}</span>
+        <span class="activity-text">
+          <strong>{{ a.user.display_name }}</strong>
+          {% if a.kind == 'version' %}
+            {% if a.action == 'create' %}
+            <a href="/pages/{{ a.page.id }}">{{ a.page.title }}</a> 페이지를 만들었어
+            {% elif a.action == 'restore' %}
+            <a href="/pages/{{ a.page.id }}">{{ a.page.title }}</a> 를 복원했어
+            {% else %}
+            <a href="/pages/{{ a.page.id }}">{{ a.page.title }}</a> 를 수정했어
+            {% endif %}
+          {% elif a.kind == 'comment' %}
+          <a href="/pages/{{ a.page.id }}#comments">{{ a.page.title }}</a> 에 코멘트
+          {% else %}
+          <a href="/pages/{{ a.page.id }}#attachments">{{ a.page.title }}</a> 에 첨부파일
+          {% endif %}
+        </span>
+        <span class="activity-time" title="{{ a.at.strftime('%Y-%m-%d %H:%M') }}">{{ a.at | ago }}</span>
+      </li>
+      {% else %}
+      <li class="muted">활동이 아직 없어.</li>
+      {% endfor %}
+    </ul>
+  </section>
+</div>
+{% endblock %}

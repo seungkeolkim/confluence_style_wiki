@@ -1,0 +1,49 @@
+{% extends 'base.html' %}
+{% block title %}사용자 관리{% endblock %}
+{% block crumbs %}
+<nav class="crumbs"><a href="/">대시보드</a><span>/</span><strong>사용자 관리</strong></nav>
+{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>👥 사용자 관리</h1>
+    <p class="muted">전역 관리자 계정/비밀번호/관리자 권한을 여기서 관리해.</p>
+  </div>
+</div>
+
+<section class="panel">
+  <h3>＋ 사용자 만들기</h3>
+  <form method="post" action="/admin/users" class="grid-form">
+    <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
+    <label>아이디<input name="username" required maxlength="50" placeholder="소문자/숫자"></label>
+    <label>이름<input name="display_name" maxlength="80" placeholder="예: 이서기"></label>
+    <label>비밀번호<input name="password" required maxlength="100"></label>
+    <label class="chk"><input type="checkbox" name="is_admin" value="1"> 전역 관리자</label>
+    <div><button class="btn btn-primary" type="submit"> 만들기</button></div>
+  </form>
+</section>
+
+<table class="table">
+  <thead><tr><th>사용자</th><th>아이디</th><th>활동</th><th>생성</th><th>수정</th></tr></thead>
+  <tbody>
+  {% for u2 in users %}
+    <tr>
+      <td><span class="avatar sm" style="background: {{ u2.display_name | avatarcolor }}">{{ u2.display_name | initial }}</span>
+          {{ u2.display_name }} {% if u2.is_admin %}<span class="badge">관리자</span>{% endif %}</td>
+      <td class="muted">{{ u2.username }}</td>
+      <td class="muted">페이지 {{ counts[u2.id][0] }} · 스페이스 {{ counts[u2.id][1] }}</td>
+      <td class="muted">{{ u2.created_at | ago }}</td>
+      <td>
+        <form method="post" action="/admin/users/{{ u2.id }}" class="user-edit">
+          <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
+          <input name="display_name" value="{{ u2.display_name }}" title="이름" style="width:90px">
+          <input name="password" placeholder="변경할 때만" title="새 비밀번호" style="width:110px">
+          <label class="chk" title="전역 관리자"><input type="checkbox" name="is_admin" value="1" {{ 'checked' if u2.is_admin }}> 관리</label>
+          <button class="btn btn-sm" type="submit">저장</button>
+        </form>
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

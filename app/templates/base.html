@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ request.session.get('csrf') or '' }}">
+  <title>{% block title %}{{ app_name }}{% endblock %} · {{ app_name }}</title>
+  <link rel="stylesheet" href="/static/css/wiki.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>{{ app_emoji }}</text></svg>">
+  <script src="/static/js/wiki.js" defer></script>
+</head>
+<body>
+{% set u = state_user(request) %}
+{% set flashes = flashes | default([]) %}
+{% if u %}
+<header class="topbar">
+  <a class="logo" href="/"><span class="logo-emoji">{{ app_emoji }}</span><span>{{ app_name }}</span></a>
+  <nav class="topbar-mid">
+    <select class="space-switch" data-space-switch aria-label="스페이스 이동">
+      <option value="">— 스페이스 —</option>
+      {% for s in side_spaces(request) %}
+      <option value="/spaces/{{ s.key }}">{{ s.icon }} {{ s.name }}</option>
+      {% endfor %}
+    </select>
+    <form class="topsearch" action="/search" method="get" role="search">
+      <input type="search" name="q" placeholder="제목·본문 검색" value="{{ request.query_params.get('q', '') }}">
+      <button type="submit" aria-label="검색">⌕</button>
+    </form>
+  </nav>
+  <div class="topbar-right">
+    <a class="btn btn-sm" href="/spaces/new">＋ 새 스페이스</a>
+    <div class="usermenu" data-usermenu>
+      <button type="button" class="userchip" data-usermenu-btn>
+        <span class="avatar" style="background: {{ u.display_name | avatarcolor }}">{{ u.display_name | initial }}</span>
+        <span class="userchip-name">{{ u.display_name }}</span>
+        <span class="caret">▾</span>
+      </button>
+      <div class="usermenu-pop" data-usermenu-pop>
+        <div class="usermenu-head">{{ u.display_name }} · {{ u.username }}{% if u.is_admin %} · 관리자{% endif %}</div>
+        {% if u.is_admin %}<a href="/admin/users">👥 사용자 관리</a>{% endif %}
+        <a href="/logout">⏻ 로그아웃</a>
+      </div>
+    </div>
+  </div>
+</header>
+<div class="shell">
+  <aside class="sidebar">
+    <a class="side-item {{ 'active' if request.url.path == '/' }}" href="/"><span class="side-ico">🏠</span> 대시보드</a>
+    <a class="side-item {{ 'active' if request.url.path.startswith('/search') }}" href="/search"><span class="side-ico">⌕</span> 검색</a>
+    <div class="side-head">스페이스</div>
+    {% for s in side_spaces(request) %}
+    <a class="side-item side-space {{ 'active' if request.url.path == '/spaces/' ~ s.key }}" href="/spaces/{{ s.key }}">
+      <span class="side-ico">{{ s.icon }}</span> {{ s.name }}
+    </a>
+    {% endfor %}
+    <a class="side-item side-new" href="/spaces/new"><span class="side-ico">＋</span> 새 스페이스</a>
+    {% if u.is_admin %}
+    <div class="side-head">관리</div>
+    <a class="side-item {{ 'active' if request.url.path.startswith('/admin') }}" href="/admin/users"><span class="side-ico">👥</span> 사용자 관리</a>
+    {% endif %}
+  </aside>
+{% endif %}
+  <main class="content">
+    {% for kind, msg in flashes %}
+    <div class="flash flash-{{ kind }}" data-flash>{{ msg }}</div>
+    {% endfor %}
+    {% block crumbs %}{% endblock %}
+    {% block content %}{% endblock %}
+  </main>
+{% if u %}
+</div>
+{% endif %}
+{% block scripts %}{% endblock %}
+</body>
+</html>

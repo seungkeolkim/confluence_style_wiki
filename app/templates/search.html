@@ -1,0 +1,43 @@
+{% extends 'base.html' %}
+{% block title %}검색{% endblock %}
+{% block crumbs %}
+<nav class="crumbs"><a href="/">대시보드</a><span>/</span><strong>검색</strong></nav>
+{% endblock %}
+{% block content %}
+<h1>검색</h1>
+<form class="search-form" method="get" action="/search">
+  <input type="search" name="q" value="{{ q }}" placeholder="제목·본문 키워드" autofocus>
+  <select name="space">
+    <option value="">모든 스페이스</option>
+    {% for s in my_spaces %}
+    <option value="{{ s.key }}" {{ 'selected' if space == s.key }}>{{ s.icon }} {{ s.name }}</option>
+    {% endfor %}
+  </select>
+  <input type="search" name="label" value="{{ label }}" placeholder="라벨" style="max-width:120px">
+  <button class="btn btn-primary" type="submit">검색</button>
+</form>
+
+{% if q or label %}
+<p class="muted">결과 <b>{{ rows|length }}</b>건{% if q %} — “{{ q }}”{% endif %}{% if label %} — 라벨 “{{ label }}”{% endif %}</p>
+{% for p in rows %}
+<div class="result">
+  <div class="result-title">
+    {{ p.icon }} <a href="/pages/{{ p.id }}">{{ p.title | mark(q) }}</a>
+    <span class="badge">{{ p.space.key }}</span>
+    {% for lb in p.labels %}<a class="label-chip" href="/search?label={{ lb.name | urlencode }}">#{{ lb.name }}</a>{% endfor %}
+  </div>
+  <div class="result-snip">{{ snippet_of(p) | safe }}</div>
+  <div class="result-meta">
+    <span class="avatar sm" style="background: {{ p.creator.display_name | avatarcolor }}">{{ p.creator.display_name | initial }}</span>
+    {{ p.creator.display_name }} · {{ p.updated_at | ago }} 수정
+  </div>
+</div>
+{% else %}
+<p class="empty">
+  {% if q or label %} 매칭되는 페이지가 없어. 다른 키워드나 라벨로 찾아봐.
+  {% else %} 검색창에 넣거나 라벨/스페이스로 골라봐. 제목이든 본문이든 다 돼.
+  {% endif %}
+</p>
+{% endfor %}
+{% endif %}
+{% endblock %}

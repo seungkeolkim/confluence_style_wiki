@@ -1,0 +1,115 @@
+"""앱 엔트리 — 미들웨어(세션/CSRF), 예외 페이지, 시드."""
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
+from sqlalchemy import func, select
+from starlette.middleware.sessions import SessionMiddleware
+from starlette.requests import Request as StarletteRequest
+
+from . import config
+from .db import SessionLocal, engine
+from .deps import NeedLogin
+from .models import Base, Space, SpaceMember, User
+from .templating import templates
+from .routers import admin, attachments, auth, pages, search, spaces
+
+BASE_DIR = Path(__file__).resolve().parent
+
+
+class CsrfMiddleware:
+    """모든 POST에 csrf 검증 — 헤더 X-CSRF-Token 또는 폼 필드 csrf.
+
+    토큰은 세션에 매 요청 생성(게트 페이지의 hidden input이 그것을 그림).
+    SessionMiddleware 바깥이 아니라 안쪽에서 돌아야 scope['session']을
+    읽을 수 있음 → main()의 add_middleware 순서 주의 (Csrf 먼저 추가).
+    """
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http":
+            request = StarletteRequest(scope, receive)
+            session = request.session
+            if "csrf" not in session:
+                session["csrf"] = __import__("secrets").token_urlsafe(16)
+            if scope["method"] == "POST":
+                token = request.headers.get("x-csrf-token")
+                if not token:
+                    form = await request.form()
+                    token = form.get("csrf")
+                if not token or token != session.get("csrf"):
+                    resp = HTMLResponse(
+                        '<meta charset="utf-8"><body style="font-family:sans-serif;padding:40px">'
+                        "<h2>403 — CSRF 토큰 불일치</h2>"
+                        '<p><a href="/">홈으로</a> <a href="javascript:history.back()">뒤로</a></p></body>',
+                        status_code=403,
+                    )
+                    await resp(scope, receive, send)
+                    return
+        await self.app(scope, receive, send)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    config.UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+    Base.metadata.create_all(engine)
+    if config.SEED:
+        with SessionLocal() as db:
+            from .seed import seed
+            seed(db)
+    yield
+
+
+app = FastAPI(title=f"{config.APP_EMOJI} {config.APP_NAME}", lifespan=lifespan)
+
+# 추가 순서: Csrf 먼저 → Session이 바깥, Csrf가 안쪽 (scope['session'] 선설정)
+app.add_middleware(CsrfMiddleware)
+app.add_middleware(
+    SessionMiddleware,
+    secret_key=config.SECRET_KEY,
+    session_cookie="wiki_session",
+    max_age=config.SESSION_MAX_AGE,
+    same_site="lax",
+)
+
+app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
+
+app.include_router(auth.router)
+app.include_router(spaces.router)
+app.include_router(pages.router)
+app.include_router(attachments.router)
+app.include_router(search.router)
+app.include_router(admin.router)
+
+
+@app.exception_handler(NeedLogin)
+async def need_login_handler(request: Request, exc: NeedLogin):
+    return RedirectResponse(exc.target, status_code=303)
+
+
+@app.exception_handler(HTTPException)
+async def http_exception_handler(request: Request, exc: HTTPException):
+    if exc.status_code in (403, 404, 413):
+        user = None
+        uid = request.session.get("uid")
+        if uid:
+            with SessionLocal() as db:
+                user = db.get(User, uid)
+        return templates.TemplateResponse(
+            request,
+            f"{exc.status_code}.html",
+            {"detail": exc.detail, "user": user, "flashes": []},
+            status_code=exc.status_code,
+        )
+    return HTMLResponse(str(exc.detail), status_code=exc.status_code)
+
+
+@app.get("/healthz")
+def healthz():
+    with SessionLocal() as db:
+        users = db.execute(select(func.count(User.id))).scalar_one()
+    return {"ok": True, "users": users}

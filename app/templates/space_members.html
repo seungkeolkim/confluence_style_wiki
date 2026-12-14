@@ -1,0 +1,69 @@
+{% extends 'base.html' %}
+{% block title %}{{ space.name }} · 구성원{% endblock %}
+{% block crumbs %}
+<nav class="crumbs">
+  <a href="/">대시보드</a><span>/</span>
+  <a href="/spaces/{{ space.key }}">{{ space.icon }} {{ space.name }}</a><span>/</span>
+  <strong>구성원/권한</strong>
+</nav>
+{% endblock %}
+{% block content %}
+<h1>구성원/권한</h1>
+<p class="muted">역할 — <b>구경꾼</b>: 보기+코멘트 · <b>편집자</b>: 페이지 쓰기/첨부/라벨 · <b>관리자</b>: 구성원/설정까지</p>
+
+<section class="panel">
+  <h3>구성원 <span class="badge">{{ members|length }}</span></h3>
+  <table class="table">
+    <thead><tr><th>사용자</th><th>아이디</th><th>역할</th><th></th></tr></thead>
+    <tbody>
+    {% for m in members %}
+      <tr>
+        <td><span class="avatar sm" style="background: {{ m.user.display_name | avatarcolor }}">{{ m.user.display_name | initial }}</span> {{ m.user.display_name }}{% if m.user.is_admin %} <span class="badge">전역관리자</span>{% endif %}</td>
+        <td class="muted">{{ m.user.username }}</td>
+        <td>
+          <form method="post" action="/spaces/{{ space.key }}/members" class="form-row">
+            <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
+            <input type="hidden" name="user_id" value="{{ m.user_id }}">
+            <select name="role">
+              {% for r in roles %}
+              <option value="{{ r }}" {{ 'selected' if m.role == r }}>{{ role_label[r] }}</option>
+              {% endfor %}
+            </select>
+            <button class="btn btn-sm" type="submit">저장</button>
+          </form>
+        </td>
+        <td>
+          {% if not m.user.is_admin %}
+          <form method="post" action="/spaces/{{ space.key }}/members/{{ m.user_id }}/remove" class="inline"
+                data-confirm="{{ m.user.display_name }} 님을 내보낼까?">
+            <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
+            <button class="btn btn-sm btn-danger-ghost" type="submit">제외</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="panel">
+  <h3>초대</h3>
+  {% if outsiders %}
+  <form method="post" action="/spaces/{{ space.key }}/members" class="form-row">
+    <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
+    <select name="user_id">
+      {% for ou in outsiders %}
+      <option value="{{ ou.id }}">{{ ou.display_name }} ({{ ou.username }})</option>
+      {% endfor %}
+    </select>
+    <select name="role">
+      {% for r in roles %}<option value="{{ r }}">{{ role_label[r] }}</option>{% endfor %}
+    </select>
+    <button class="btn btn-primary btn-sm" type="submit">＋ 구성원 추가</button>
+  </form>
+  {% else %}
+  <p class="muted">모두 이미 구성원이야.</p>
+  {% endif %}
+</section>
+{% endblock %}

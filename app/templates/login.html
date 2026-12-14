@@ -1,0 +1,25 @@
+{% extends 'base.html' %}
+{% block title %}로그인{% endblock %}
+{% block content %}
+<div class="login-wrap">
+  <form class="login-card" method="post" action="/login">
+    <div class="login-logo">{{ app_emoji }} {{ app_name }}</div>
+    <p class="login-sub">컨플루언스 스타일 위키 — 문서화·협업 장난감</p>
+    <label>아이디
+      <input name="username" autofocus autocomplete="username" required>
+    </label>
+    <label>비밀번호
+      <input type="password" name="password" autocomplete="current-password" required>
+    </label>
+    <input type="hidden" name="next" value="{{ next or '' }}">
+    <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
+    <button class="btn btn-primary btn-block" type="submit">로그인</button>
+    <div class="login-hint">
+      데모 계정<br>
+      <b>admin</b>/admin123 · 관리자 (전역)<br>
+      <b>editor</b>/editor123 · 박편집 (편집자)<br>
+      <b>viewer</b>/viewer123 · 최구경 (구경꾼)
+    </div>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,10 @@
+{% extends 'base.html' %}
+{% block title %}{{ detail }}{% endblock %}
+{% block content %}
+<div class="err-page">
+  <div class="err-emoji">📦</div>
+  <h1>{{ detail }}</h1>
+  <p class="muted">좀 작은 파일로 다시 보내줘.</p>
+  <a class="btn" href="javascript:history.back()">뒤로</a>
+</div>
+{% endblock %}

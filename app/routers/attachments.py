@@ -1,0 +1,150 @@
+"""첨부파일 — 패널 업로드, TinyMCE 이미지 업로드 API, 다운로드/인라인/삭제."""
+import os
+import re
+import secrets
+import unicodedata
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from ..config import UPLOAD_DIR, UPLOAD_MAX_MB
+from ..db import get_db
+from ..deps import current_user, ensure_role, flash, page_or_404, pop_flash, role_of
+from ..models import Attachment, Page, User
+from ..templating import templates
+from ..textutil import human_size
+
+router = APIRouter()
+
+_MAX_BYTES = UPLOAD_MAX_MB * 1024 * 1024
+_INLINE_TYPES = ("image/", "application/pdf", "text/")
+
+
+def _safe_filename(name: str) -> str:
+    name = unicodedata.normalize("NFC", os.path.basename(name or "file")).strip()
+    name = re.sub(r"[\\/:*?\"<>|\x00-\x1f]", "_", name)
+    return name[:200] or "file"
+
+
+def _store(file: UploadFile, page_id: int, uploader_id: int) -> Attachment:
+    data = file.file.read(_MAX_BYTES + 1)
+    if len(data) > _MAX_BYTES:
+        raise HTTPException(413, detail=f"파일 크기는 {UPLOAD_MAX_MB}MB 이하야.")
+    filename = _safe_filename(file.filename or "")
+    ext = os.path.splitext(filename)[1].lower()
+    stored = secrets.token_hex(12) + (ext[:10] if ext else "")
+    path = UPLOAD_DIR / stored
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(data)
+    att = Attachment(
+        page_id=page_id, filename=filename, stored_name=stored,
+        size=len(data), content_type=(file.content_type or "application/octet-stream")[:120],
+        uploaded_by=uploader_id,
+    )
+    return att
+
+
+@router.post("/pages/{page_id}/attachments")
+def upload_attachments(
+    request: Request,
+    page_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(current_user),
+    files: list[UploadFile] = File(default=[]),
+):
+    page = page_or_404(db, page_id)
+    ensure_role(db, user, page.space, "editor")
+    saved = 0
+    for f in files:
+        if f.filename:
+            db.add(_store(f, page.id, user.id))
+            saved += 1
+    db.commit()
+    flash(request, f"첨부파일 {saved}개를 올렸어." if saved else "고른 파일이 없었어.", "ok" if saved else "info")
+    return RedirectResponse(f"/pages/{page_id}#attachments", status_code=303)
+
+
+@router.post("/api/attachments/upload")
+def api_upload(
+    page_id: int = Form(...),
+    csrf: str = Form(""),
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    user: User = Depends(current_user),
+):
+    """TinyMCE images_upload_handler 가 호출 — JSON {location} 반환."""
+    page = page_or_404(db, page_id)
+    ensure_role(db, user, page.space, "editor")
+    att = _store(file, page.id, user.id)
+    db.add(att)
+    db.commit()
+    return JSONResponse({
+        "location": f"/attachments/{att.id}/raw",
+        "filename": att.filename,
+        "id": att.id,
+    })
+
+
+@router.get("/attachments/{aid}")
+def download(aid: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    att = db.get(Attachment, aid)
+    if att is None:
+        raise HTTPException(404, detail="첨부파일을 찾을 수 없어.")
+    page = att.page
+    if role_of(db, user, page.space) is None:
+        raise HTTPException(403, detail="구성원만 받을 수 있어.")
+    path = UPLOAD_DIR / att.stored_name
+    if not path.exists():
+        raise HTTPException(404, detail="파일 손실.")
+    quoted = "".join(f"%{b:02x}" for b in att.filename.encode())  # 대충 RFC5987
+    return FileResponse(
+        path, media_type=att.content_type,
+        headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quoted}"},
+    )
+
+
+@router.get("/attachments/{aid}/raw")
+def raw(aid: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    """이미지/PDF/텍스트는 인라인(페이지 안 <img> 용), 그 외는 다운로드."""
+    att = db.get(Attachment, aid)
+    if att is None:
+        raise HTTPException(404, detail="첨부파일을 찾을 수 없어.")
+    page = att.page
+    if role_of(db, user, page.space) is None:
+        raise HTTPException(403, detail="구성원만 볼 수 있어.")
+    path = UPLOAD_DIR / att.stored_name
+    if not path.exists():
+        raise HTTPException(404, detail="파일 손실.")
+    ct = att.content_type
+    disposition = "inline" if ct.startswith(_INLINE_TYPES) else "attachment"
+    return FileResponse(path, media_type=ct, headers={"Content-Disposition": disposition})
+
+
+@router.post("/attachments/{aid}/delete")
+def delete_attachment(
+    request: Request,
+    aid: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(current_user),
+):
+    att = db.get(Attachment, aid)
+    if att is None:
+        raise HTTPException(404, detail="첨부파일을 찾을 수 없어.")
+    page = att.page
+    role = role_of(db, user, page.space)
+    if role is None:
+        raise HTTPException(403, detail="구성원만 지울 수 있어.")
+    if att.uploaded_by != user.id and role != "admin":
+        raise HTTPException(403, detail="올린 사람(또는 스페이스 관리자)만 지울 수 있어.")
+    path = UPLOAD_DIR / att.stored_name
+    db.delete(att)
+    db.commit()
+    if path.exists():
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+    flash(request, "첨부파일을 지웠어.", "ok")
+    return RedirectResponse(f"/pages/{page.id}#attachments", status_code=303)

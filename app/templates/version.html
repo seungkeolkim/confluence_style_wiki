@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+{% block title %}{{ page.title }} · 버전 {{ version.number }}{% endblock %}
+{% block crumbs %}
+<nav class="crumbs">
+  <a href="/spaces/{{ space.key }}">{{ space.icon }} {{ space.name }}</a><span>/</span>
+  <a href="/pages/{{ page.id }}">{{ page.title }}</a><span>/</span>
+  <a href="/pages/{{ page.id }}/history">히스토리</a><span>/</span>
+  <strong>v{{ version.number }}</strong>
+</nav>
+{% endblock %}
+{% block content %}
+<div class="banner">
+  <span>🕰 <b>버전 {{ version.number }}</b> — {{ version.author.display_name }} · {{ version.created_at | ago }}
+  ({{ '만듦' if version.action == 'create' else ('복원' if version.action == 'restore' else '수정') }})</span>
+  <span class="spacer"></span>
+  <a class="btn btn-sm" href="/pages/{{ page.id }}/diff/{{ version.number }}">이전과 비교</a>
+  {% if role in ('editor', 'admin') %}
+  <form method="post" action="/pages/{{ page.id }}/restore/{{ version.number }}" class="inline"
+        data-confirm="v{{ version.number }} 내용으로 복원할까?">
+    <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
+    <button class="btn btn-sm btn-primary" type="submit">이 버전으로 복원</button>
+  </form>
+  {% endif %}
+  <a class="btn btn-sm" href="/pages/{{ page.id }}/history">히스토리</a>
+</div>
+<h1>{{ version.icon if version.icon else page.icon }} {{ version.title }}</h1>
+<article class="wiki-content">{{ version.body_html | safe }}</article>
+{% endblock %}
