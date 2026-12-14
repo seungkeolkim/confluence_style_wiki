@@ -30,6 +30,27 @@
   </nav>
   <div class="topbar-right">
     <a class="btn btn-sm" href="/spaces/new">＋ 새 스페이스</a>
+    {% set nb = notif_state(request) %}
+    <div class="rowmenu" data-rowmenu>
+      <button type="button" class="bell" data-rowmenu-btn title="알림">🔔{% if nb.count %}<span class="nb-badge">{{ nb.count }}</span>{% endif %}</button>
+      <span class="rowmenu-pop wide nb-pop">
+        <div class="nb-head"><span>알림</span>
+          <form method="post" action="/notifications/read" class="inline">
+            <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
+            <input type="hidden" name="all" value="1">
+            <button type="submit">모두 읽음</button>
+          </form>
+        </div>
+        {% for n in nb.items %}
+        <a class="nb-item {{ '' if n.read else 'unread' }}" href="{{ n.href }}" data-notif="{{ n.id }}">
+          <span class="nb-text"><strong>{{ n.actor }}</strong> {{ n.text }}</span>
+          <span class="nb-time">{{ n.ago }}</span>
+        </a>
+        {% else %}
+        <p class="muted nb-empty">새소식 없어.</p>
+        {% endfor %}
+      </span>
+    </div>
     <div class="usermenu" data-usermenu>
       <button type="button" class="userchip" data-usermenu-btn>
         <span class="avatar" style="background: {{ u.display_name | avatarcolor }}">{{ u.display_name | initial }}</span>

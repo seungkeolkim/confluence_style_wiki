@@ -6,7 +6,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from .config import UPLOAD_DIR
-from .models import Attachment, Comment, InlineComment, Label, Page, PageAccess, PageVersion, Space, SpaceMember, User
+from .models import Attachment, Comment, InlineComment, Label, Page, PageAccess, PageVersion, PageWatch, Space, SpaceMember, SpaceWatch, User
 from .security import hash_password
 from .textutil import html_to_text, sanitize_html
 
@@ -184,6 +184,8 @@ def seed(db: Session) -> None:
     db.add(InlineComment(page_id=tablep.id, author_id=viewer_u.id,
                          anchor_pre=" · ", anchor_post=" · ", anchor_sel="주황색",
                          body="이 색 시연 — 본문 글자 선택으로 단 코멘트!"))
+    db.add(PageWatch(page_id=tablep.id, user_id=admin_u.id))
+    db.add(SpaceWatch(space_id=dev.id, user_id=admin_u.id))
 
     db.add_all([
         Label(page_id=start.id, name="가이드"),

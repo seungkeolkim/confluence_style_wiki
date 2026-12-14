@@ -48,3 +48,36 @@ def _side_spaces(request: Request):
 
 
 templates.env.globals["side_spaces"] = _side_spaces
+
+
+def _notif_state(request: Request):
+    """상단 벨 — 읽지 않은 수 + 최근 항목."""
+    from .models import Notif, Page, Space
+    uid = request.session.get("uid")
+    if not uid:
+        return {"count": 0, "items": []}
+    with SessionLocal() as db:
+        count = db.execute(
+            select(func.count(Notif.id)).where(Notif.user_id == uid, Notif.read_at.is_(None))
+        ).scalar_one()
+        rows = db.execute(
+            select(Notif).where(Notif.user_id == uid).order_by(Notif.created_at.desc()).limit(12)
+        ).scalars()
+        items = []
+        for n in rows:
+            href = "/"
+            if n.page_id:
+                p = db.get(Page, n.page_id)
+                href = f"/pages/{p.id}" if p else "/"
+            elif n.space_id:
+                s = db.get(Space, n.space_id)
+                href = f"/spaces/{s.key}" if s else "/"
+            items.append({
+                "id": n.id, "text": n.text, "href": href,
+                "read": bool(n.read_at), "ago": ago(n.created_at),
+                "actor": n.actor.display_name if n.actor else "?",
+            })
+        return {"count": count, "items": items}
+
+
+templates.env.globals["notif_state"] = _notif_state

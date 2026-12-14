@@ -11,6 +11,31 @@
 
 {% block content %}
 <div class="space-layout">
+  {% macro comment_row(c, depth) %}
+  <div class="comment {{ 'reply' if depth else '' }}">
+    <span class="avatar" style="background: {{ c.author.display_name | avatarcolor }}">{{ c.author.display_name | initial }}</span>
+    <div class="comment-body">
+      <div class="comment-head"><strong>{{ c.author.display_name }}</strong> · {{ c.created_at | ago }}</div>
+      <div>{{ c.body | autolink }}</div>
+      <form method="post" action="/pages/{{ c.page_id }}/comments" class="reply-form" hidden>
+        <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
+        <input type="hidden" name="parent_id" value="{{ c.id }}">
+        <textarea name="body" rows="2" placeholder="대답"></textarea>
+        <div class="comment-box-actions"><button class="btn btn-sm" type="submit">등록</button></div>
+      </form>
+    </div>
+    <span class="ic-ops">
+      <button type="button" class="btn btn-sm" data-reply-for="{{ c.id }}">대답</button>
+      {% if role == 'admin' or c.author_id == user.id %}
+      <form method="post" action="/comments/{{ c.id }}/delete" class="inline" data-confirm="코멘트(대답 포함)를 지울까?">
+        <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
+        <button class="btn btn-sm btn-danger-ghost" type="submit">삭제</button>
+      </form>
+      {% endif %}
+    </span>
+    {% for rc in c.children %}{{ comment_row(rc, depth + 1) }}{% endfor %}
+  </div>
+  {% endmacro %}
   <aside class="tree-panel" data-space-key="{{ space.key }}">
     <div class="tree-head">
       <span>페이지 트리 <span class="badge">{{ pages|length }}</span></span>
@@ -53,6 +78,12 @@
             <button type="button" data-copy="{{ page.id }}">⧉ 복사</button>
             <button type="button" data-restrict>🔒 제한</button>
             {% endif %}
+            <form method="post" action="/watch/toggle" class="inline pop-form">
+              <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
+              <input type="hidden" name="kind" value="page">
+              <input type="hidden" name="target_id" value="{{ page.id }}">
+              <button type="submit">{{ '👁 워치 해제' if watched_page else '👁 워치' }}</button>
+            </form>
             <a href="/pages/{{ page.id }}/history">🕘 버전 히스토리</a>
             {% if role in ('editor', 'admin') %}
             <span class="sep"></span>
@@ -169,24 +200,11 @@
     </section>
 
     <section class="panel" id="comments">
-      <h3>💬 코멘트 <span class="badge">{{ comments|length }}</span></h3>
-      {% for c in comments %}
-      <div class="comment">
-        <span class="avatar" style="background: {{ c.author.display_name | avatarcolor }}">{{ c.author.display_name | initial }}</span>
-        <div class="comment-body">
-          <div class="comment-head"><strong>{{ c.author.display_name }}</strong> · {{ c.created_at | ago }}</div>
-          <div>{{ c.body | autolink }}</div>
-        </div>
-        {% if role == 'admin' or c.author_id == user.id %}
-        <form method="post" action="/comments/{{ c.id }}/delete" class="inline" data-confirm="코멘트를 지울까?">
-          <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
-          <button class="btn btn-sm btn-danger-ghost" type="submit">삭제</button>
-        </form>
-        {% endif %}
-      </div>
-      {% else %}
+      <h3>💬 코멘트 <span class="badge">{{ comment_total }}</span></h3>
+      {% for c in comments %}{{ comment_row(c, 0) }}{% endfor %}
+      {% if not comments %}
       <p class="muted">첫 코멘트를 달아봐.</p>
-      {% endfor %}
+      {% endif %}
       <form method="post" action="/pages/{{ page.id }}/comments" class="comment-box">
         <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
         <textarea name="body" rows="3" placeholder="코멘트 — 링크는 저절로 링크가 돼요"></textarea>

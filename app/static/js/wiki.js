@@ -218,6 +218,27 @@
         "페이지와 하위 페이지·버전·코멘트·첨부를 다 지워. 갈까?");
       return;
     }
+    var nb = e.target.closest(".nb-item");
+    if (nb) {
+      try {
+        var sp = new URLSearchParams({ nid: nb.dataset.notif, csrf: CSRF });
+        navigator.sendBeacon(
+          "/notifications/read",
+          new Blob([sp.toString()], { type: "application/x-www-form-urlencoded" })
+        );
+      } catch (e2) {}
+      return;
+    }
+    var rb = e.target.closest("[data-reply-for]");
+    if (rb) {
+      var cm = rb.closest(".comment");
+      var rf = cm && cm.querySelector(":scope > .comment-body > .reply-form");
+      if (rf) {
+        rf.hidden = !rf.hidden;
+        if (!rf.hidden) rf.querySelector("textarea").focus();
+      }
+      return;
+    }
     var ji = e.target.closest("[data-jump-ic]");
     if (ji) {
       var span = document.querySelector('.ic[data-ic="' + ji.dataset.jumpIc + '"], .ic[data-ic="' + ji.getAttribute("data-jump-ic") + '"]');

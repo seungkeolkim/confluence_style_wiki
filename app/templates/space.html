@@ -22,6 +22,12 @@
     {% if role == 'admin' %}
     <a class="btn" href="/spaces/{{ space.key }}/members">구성원/권한</a>
     {% endif %}
+    <form method="post" action="/watch/toggle" class="inline">
+      <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
+      <input type="hidden" name="kind" value="space">
+      <input type="hidden" name="target_id" value="{{ space.id }}">
+      <button class="btn" type="submit">{{ '👁 워치 해제' if watched_space else '👁 워치' }}</button>
+    </form>
   </div>
 </div>
 

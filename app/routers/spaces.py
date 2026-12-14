@@ -19,7 +19,7 @@ from ..deps import (
     space_or_404,
     viewable_filter,
 )
-from ..models import Attachment, Comment, Page, PageVersion, Space, SpaceMember, User
+from ..models import Attachment, Comment, Page, PageVersion, Space, SpaceMember, SpaceWatch, User
 from ..templating import templates
 
 router = APIRouter()
@@ -153,6 +153,8 @@ def space_view(
             "pages": pages, "by_parent": by_parent, "recent": recent,
             "ancestors_of": lambda p: ancestors(db, p),
             "flashes": pop_flash(request),
+            "watched_space": db.execute(select(SpaceWatch).where(
+                SpaceWatch.space_id == space.id, SpaceWatch.user_id == user.id)).scalar_one_or_none() is not None,
         },
     )
 

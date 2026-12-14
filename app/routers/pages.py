@@ -24,9 +24,10 @@ from ..deps import (
     viewable_filter,
 )
 from ..models import (
-    Attachment, Comment, InlineComment, Label, Page, PageAccess, PageVersion,
-    Space, SpaceMember, User,
+    Attachment, Comment, InlineComment, Label, Notif, Page, PageAccess, PageVersion,
+    PageWatch, Space, SpaceMember, SpaceWatch, User, utcnow,
 )
+from ..notify import notify_inline_author, notify_page, notify_space
 from ..templating import templates
 from ..textutil import (
     ensure_heading_ids,
@@ -72,9 +73,11 @@ def _page_context(db: Session, page: Page, user: User) -> dict:
     attachments = list(db.execute(
         select(Attachment).where(Attachment.page_id == page.id).order_by(Attachment.created_at.desc())
     ).scalars())
-    comments = list(db.execute(
+    comments_all = list(db.execute(
         select(Comment).where(Comment.page_id == page.id).order_by(Comment.created_at)
     ).scalars())
+    comments = [c for c in comments_all if c.parent_id is None]
+    comment_total = sum(1 + len(c.children) for c in comments)
     versions = db.execute(
         select(func.count(PageVersion.id)).where(PageVersion.page_id == page.id)
     ).scalar_one()
@@ -96,6 +99,7 @@ def _page_context(db: Session, page: Page, user: User) -> dict:
         "user": user, "page": page, "space": space, "role": role,
         "chain": chain, "children": children, "labels": labels,
         "attachments": attachments, "comments": comments, "version_count": versions,
+        "comment_total": comment_total,
         "last_editor": last_v.author if last_v else None,
         "inline_comments": ics,
         "open_ics": sum(1 for c in ics if not c.resolved),
@@ -185,6 +189,8 @@ def page_view(request: Request, page_id: int, db: Session = Depends(get_db), use
     ctx.update({
         "role_label": ROLE_LABEL, "flashes": pop_flash(request),
         "can_edit": ce, "pa_rows": pa_rows, "members": members,
+        "watched_page": db.execute(select(PageWatch).where(
+            PageWatch.page_id == page.id, PageWatch.user_id == user.id)).scalar_one_or_none() is not None,
     })
     return templates.TemplateResponse(request, "page_view.html", ctx)
 
@@ -281,6 +287,8 @@ async def page_edit_save(
     if old_parent != page.parent_id:
         # 형제 사이 위치 갱신 (바뀐 형제 끝으로)
         page.rank = _next_rank(db, space.id, page.parent_id)
+    if changed:
+        notify_page(db, page, user, "페이지 수정")
 
     # 라벨 교체
     wanted = {x.strip()[:50] for x in labels.split(",") if x.strip()}
@@ -456,6 +464,7 @@ def page_restore(
     summary = comment.strip() or f"v{number} 복원"
     db.add(PageVersion(page_id=page.id, number=num + 1, title=v.title, body_html=v.body_html,
                        body_text=v.body_text, summary=summary, action="restore", author_id=user.id))
+    notify_page(db, page, user, "버전 복원")
     db.commit()
     flash(request, f"버전 {number} 을(를) 복원했어.", "ok")
     return RedirectResponse(f"/pages/{page_id}", status_code=303)
@@ -529,6 +538,9 @@ def page_move_to(
     db.add(PageVersion(page_id=page.id, number=num + 1, title=page.title,
                        body_html=page.body_html, body_text=page.body_text,
                        summary=summary, action="move", author_id=user.id))
+    notify_page(db, page, user, "페이지 이동")
+    if dst.id != old_space:
+        notify_space(db, dst, user, f"페이지 이동: {page.title}")
     db.commit()
     flash(request, f"‘{page.title}’ 을(를) {where}(으)로 이동했어.", "ok")
     return RedirectResponse(f"/pages/{page.id}", status_code=303)
@@ -605,6 +617,7 @@ def page_rename(
         db.add(PageVersion(page_id=page.id, number=num + 1, title=title,
                            body_html=page.body_html, body_text=page.body_text,
                            summary=f"제목 ({old_title} →)", action="update", author_id=user.id))
+        notify_page(db, page, user, "이름 변경")
         db.commit()
         flash(request, "이름을 바꿨어.", "ok")
     return RedirectResponse(request.headers.get("referer") or f"/pages/{page_id}", status_code=303)
@@ -658,6 +671,7 @@ def inline_comment_add(
                        anchor_pre=anchor_pre[-80:], anchor_post=anchor_post[:80],
                        anchor_sel=anchor_sel, body=body)
     db.add(ic)
+    notify_page(db, page, user, "인라인 코멘트")
     db.commit()
     return JSONResponse({"id": ic.id, "sel": anchor_sel, "ok": True})
 
@@ -677,6 +691,8 @@ def inline_comment_resolve(
     if ic.author_id != user.id and role != "admin":
         raise HTTPException(403, detail="단 사람(또는 관리자)만.")
     ic.resolved = not ic.resolved
+    db.commit()
+    notify_inline_author(db, ic, user)
     db.commit()
     return RedirectResponse(f"/pages/{page.id}#inline", status_code=303)
 
@@ -732,10 +748,56 @@ async def page_restrict(
     return RedirectResponse(f"/pages/{page_id}", status_code=303)
 
 
+@router.post("/watch/toggle")
+def watch_toggle(
+    request: Request,
+    db: Session = Depends(get_db),
+    user: User = Depends(current_user),
+    kind: str = Form(""),
+    target_id: int = Form(...),
+):
+    if kind == "page":
+        w = db.execute(select(PageWatch).where(
+            PageWatch.page_id == target_id, PageWatch.user_id == user.id)).scalar_one_or_none()
+        if w:
+            db.delete(w)
+        else:
+            db.add(PageWatch(page_id=target_id, user_id=user.id))
+    elif kind == "space":
+        w = db.execute(select(SpaceWatch).where(
+            SpaceWatch.space_id == target_id, SpaceWatch.user_id == user.id)).scalar_one_or_none()
+        if w:
+            db.delete(w)
+        else:
+            db.add(SpaceWatch(space_id=target_id, user_id=user.id))
+    db.commit()
+    return RedirectResponse(request.headers.get("referer") or "/", status_code=303)
+
+
+@router.post("/notifications/read")
+def notif_read(
+    request: Request,
+    db: Session = Depends(get_db),
+    user: User = Depends(current_user),
+    nid: str = Form(""),
+    all: str = Form(""),
+):
+    if all == "1" or nid == "all":
+        for n in db.execute(select(Notif).where(
+            Notif.user_id == user.id, Notif.read_at.is_(None))).scalars():
+            n.read_at = utcnow()
+    elif nid:
+        n = db.get(Notif, _opt_int(nid))
+        if n is not None and n.user_id == user.id:
+            n.read_at = utcnow()
+    db.commit()
+    return RedirectResponse(request.headers.get("referer") or "/", status_code=303)
+
+
 @router.post("/pages/{page_id}/comments")
 def add_comment(
     request: Request, page_id: int, db: Session = Depends(get_db),
-    user: User = Depends(current_user), body: str = Form(""),
+    user: User = Depends(current_user), body: str = Form(""), parent_id: str = Form(""),
 ):
     page = page_or_404(db, page_id)
     space = page.space
@@ -745,9 +807,15 @@ def add_comment(
         raise HTTPException(403, detail="제한된 페이지 — 보기가 막혔어.")
     body = body.strip()[:2000]
     if body:
-        db.add(Comment(page_id=page.id, author_id=user.id, body=body))
+        pid = _opt_int(parent_id)
+        parent = db.get(Comment, pid) if pid else None
+        if parent is not None and parent.page_id != page.id:
+            parent = None
+        db.add(Comment(page_id=page.id, author_id=user.id, body=body,
+                       parent_id=parent.id if parent else None))
+        notify_page(db, page, user, "코멘트" if not parent else "코멘트 대답")
         db.commit()
-        flash(request, "코멘트를 달았어.", "ok")
+        flash(request, "대답을 달았어." if parent else "코멘트를 달았어.", "ok")
     return RedirectResponse(f"/pages/{page_id}#comments", status_code=303)
 
 

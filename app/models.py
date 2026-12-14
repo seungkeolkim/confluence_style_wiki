@@ -154,17 +154,59 @@ class InlineComment(Base):
     author: Mapped[User] = relationship()
 
 
+class PageWatch(Base):
+    __tablename__ = "page_watchers"
+    __table_args__ = (UniqueConstraint("page_id", "user_id", name="uq_pw"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    page_id: Mapped[int] = mapped_column(ForeignKey("pages.id"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+
+
+class SpaceWatch(Base):
+    __tablename__ = "space_watchers"
+    __table_args__ = (UniqueConstraint("space_id", "user_id", name="uq_sw"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    space_id: Mapped[int] = mapped_column(ForeignKey("spaces.id"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+
+
+class Notif(Base):
+    __tablename__ = "notifs"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    actor_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    kind: Mapped[str] = mapped_column(String(10), default="page")
+    page_id: Mapped[int | None] = mapped_column(ForeignKey("pages.id"), default=None)
+    space_id: Mapped[int | None] = mapped_column(ForeignKey("spaces.id"), default=None)
+    text: Mapped[str] = mapped_column(String(120), default="")
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+    read_at: Mapped[datetime | None] = mapped_column(default=None)
+
+    user: Mapped[User] = relationship(foreign_keys="Notif.user_id")
+    actor: Mapped[User] = relationship(foreign_keys="Notif.actor_id")
+
+
 class Comment(Base):
     __tablename__ = "comments"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     page_id: Mapped[int] = mapped_column(ForeignKey("pages.id"), index=True)
+    parent_id: Mapped[int | None] = mapped_column(ForeignKey("comments.id"), default=None)
     author_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
     body: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
 
     page: Mapped[Page] = relationship(back_populates="comments")
     author: Mapped[User] = relationship()
+    parent: Mapped["Comment | None"] = relationship(remote_side="Comment.id")
+    children: Mapped[list["Comment"]] = relationship(
+        order_by="Comment.created_at", cascade="all, delete-orphan"
+    )
 
 
 class Label(Base):

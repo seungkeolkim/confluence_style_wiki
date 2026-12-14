@@ -11,8 +11,9 @@ from sqlalchemy.orm import Session
 
 from ..config import UPLOAD_DIR, UPLOAD_MAX_MB
 from ..db import get_db
-from ..deps import current_user, ensure_role, flash, page_or_404, pop_flash, role_of
+from ..deps import current_user, ensure_role, flash, page_access, page_or_404, pop_flash, role_of
 from ..models import Attachment, Page, User
+from ..notify import notify_page
 from ..templating import templates
 from ..textutil import human_size
 
@@ -64,6 +65,8 @@ def upload_attachments(
         if f.filename:
             db.add(_store(f, page.id, user.id))
             saved += 1
+    if saved:
+        notify_page(db, page, user, "첨부파일")
     db.commit()
     flash(request, f"첨부파일 {saved}개를 올렸어." if saved else "고른 파일이 없었어.", "ok" if saved else "info")
     return RedirectResponse(f"/pages/{page_id}#attachments", status_code=303)
