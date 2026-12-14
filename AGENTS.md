@@ -71,3 +71,15 @@ docker exec confluence-toy-db psql -U wiki -d wiki -c '\dt'
 - **검증 문구 함정**: '권한 시연'은 스페이스 설명문에도 → 트리 체크는 `.tree-panel` 텍스트. 트리는 사이드바(`base.html`+`_side_ctx`), 접기=`body.side-collapsed`+`[`.
 - **PageWatch/SpaceWatch에 `page`/`space` 관계 필수**(사이드바 '별'). **page_edit 컨텍스트에 `role` 필수**(삭제 버튼).
 - **대시보드 `_activity`**: 드래프트 첨부(`page_id NULL`)가 `a.page.space_id`를 때림 → `a.page and`/`c.page and` 가드 유지.
+
+## TODO (개발 후 지울 메모)
+
+1. **한 글자 변수명 + 약자 → 풀네임** — 길어져도 상관 없으니 읽히는 이름으로.
+   - 타깃: `app/static/js/editor.js`·`wiki.js`·`verify.mjs`의 지역변수 — `ed`→`editor`, `ta`→`textarea`, `fd`→`formdata`, `fr`→`frameRect`, `cont`→`containerRect`, `cv`→`coverCell`, `ri/ci`→`rowIdx/colIdx`, `rr/dc/cs/rs`→`rowOffset/colDelta/colSpan/rowSpan`, `tr/td/tb`→`tableRow/tableCell/tableBody`, `dt`→`draftTime`, `nn`→`isNullable`, `sw`→`swatch`, `mv/up`→`moveHandler/upHandler`, `umenu`→`mentionMenu`, `pop`→`bubblePop` 등.
+   - Python: `main.py`의 `nn`, `has`, `cn`, `ixn` → `nullableNow/constraintName/indexName`. 라우터 `request`·`db`는 유지.
+   - 주의: 치환 스크립트 함정(위 네이밍 절) — `u.`/`sc.` 중간 타격, 매크로 이름, 헤더 키 `X-CSRF-Token`. 바꾼 뒤 `node verify.mjs` 125체크로 회수 확인.
+2. **TinyMCE 교체 (GPL → MIT/Apache)** — 오픈소스 TinyMCE는 GPL이라 상용 배포 시 귀찮아질 수 있음.
+   - 후보: **TipTap/ProseMirror(MIT)** 또는 **Lexical(MIT)** — 슬래시 메뉴·표 존/셀 바·펼침 위젯이 전부 커스텀 오버레이라 새 편집기 위로 재배선이 핵심.
+   - 갈아탈 때 건드릴 곳: `editor.js`(init 설정·`images_upload_handler`·툴바·플러그인·quickbars·`content_css`), `app/static/tinymce/` 벤더링(`tools/fetch-tinymce.{ps1,sh}` 폐기), `editor.css`의 `body`→`#tox` 셀렉터, `page_edit.html` script 태그, **`verify.mjs` 셀렉터**(`.tox-edit-area__iframe`·`.tox-tbtn`·`.tox-collection__item`·`.tox-insert-table-picker`·`translate('Bold')`), 오버레이 좌표계(`ed.container`/iframe rect 앵커).
+   - 유지할 것: 한국어(`ko_KR`), 업로드 API(`X-CSRF-Token`), `convert_urls:false` 효과(상대경로), 표 셀 병합 rect 알고리즘(`cellGrid`/`mergeCells`/`splitCells`는 편집기 비의존 — 그대로 이식).
+   - 교체 전 준비: 위 오버레이 3종(핸들/바/버블/존)을 편집기 비의존 함수로 분리해 두기 — `cellGrid`·`selFromRect`·`frameXY`가 그 시작점.
