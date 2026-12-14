@@ -152,7 +152,14 @@
     },
 
     setup: function (ed) {
-      ed.on("Init", function () { ta.style.visibility = "hidden"; });
+      ed.on("Init", function () {
+        ta.style.visibility = "hidden";
+        /* iframe 스크롤하면 오버레이 좌표가 어긋남 → 다시 그리기 */
+        ed.getDoc().addEventListener("scroll", function () {
+          drawHandles();
+          killBar();
+        });
+      });
       ed.on("Submit", function () { ed.save(); });
       ed.on("submit", function () { ed.save(); });
       ed.on("Change", function () {
@@ -277,7 +284,8 @@
         }
         var q = query.toLowerCase();
         var rows = ITEMS.filter(function (it) {
-          return !q || it.k.toLowerCase().indexOf(q) === 0 || it.d.toLowerCase().indexOf(q) >= 0;
+          return !q || it.k.toLowerCase().indexOf(q) === 0 || it.k.toLowerCase().indexOf(q) >= 0
+            || it.d.toLowerCase().indexOf(q) >= 0;
         }).slice(0, 9);
         if (!rows.length) { closeMenu(); return; }
         menu.innerHTML = "";
@@ -314,7 +322,7 @@
           if (ke === "Enter" || ke === "Tab") {
             var q = query.toLowerCase();
             var rows = ITEMS.filter(function (it) {
-              return !q || it.k.toLowerCase().indexOf(q) === 0 || it.d.toLowerCase().indexOf(q) >= 0;
+              return !q || it.k.toLowerCase().indexOf(q) >= 0 || it.d.toLowerCase().indexOf(q) >= 0;
             }).slice(0, 9);
             if (rows[activeI]) { e.preventDefault(); var run = rows[activeI].run; closeMenu(); run(); }
             return;
@@ -429,16 +437,19 @@
           var rect = sel.getBoundingClientRect();
           if (!rect || !rect.width) { hideBubble(); return; }
           var cont = ed.container.getBoundingClientRect();
+          var frE = document.querySelector(".tox-edit-area__iframe");
+          var frB = frE ? frE.getBoundingClientRect() : { x: 0, y: 0 };
           if (!bubble) {
             bubble = document.createElement("button");
             bubble.type = "button";
             bubble.className = "icbubble";
             bubble.textContent = "💬";
             bubble.title = "인라인 코멘트";
+            bubble.style.position = "absolute";
             ed.container.appendChild(bubble);
           }
-          bubble.style.left = rect.right - cont.left + 8 + "px";
-          bubble.style.top = rect.bottom - cont.top - 6 + "px";
+          bubble.style.left = frB.x + rect.right - cont.left + 8 + "px";
+          bubble.style.top = frB.y + rect.bottom - cont.top - 6 + "px";
           bubble.onclick = function () {
             if (pop) { pop.remove(); pop = null; return; }
             var info = selRanges();
@@ -450,7 +461,8 @@
               "<div><button type=\"button\" class=\"iccancel\">취소</button>" +
               "<button type=\"button\" class=\"icok\">등록</button></div>";
             pop.style.left = bubble.style.left;
-            pop.style.top = rect.bottom - cont.top + 10 + "px";
+            pop.style.position = "absolute";
+            pop.style.top = frB.y + rect.bottom - cont.top + 10 + "px";
             ed.container.appendChild(pop);
             var ta2 = pop.querySelector("textarea");
             ta2.focus();
@@ -498,10 +510,13 @@
         var r = img.getBoundingClientRect();
         if (!r.width) return;
         var cont = ed.container.getBoundingClientRect();
+        var frEl = document.querySelector(".tox-edit-area__iframe");
+        var fr = frEl ? frEl.getBoundingClientRect() : { x: 0, y: 0 };
         hWrap = document.createElement("div");
         hWrap.className = "img-handles";
-        hWrap.style.left = r.left - cont.left + "px";
-        hWrap.style.top = r.top - cont.top + "px";
+        hWrap.style.position = "absolute";
+        hWrap.style.left = fr.x + r.left - cont.left + "px";
+        hWrap.style.top = fr.y + r.top - cont.top + "px";
         hWrap.style.width = r.width + "px";
         hWrap.style.height = r.height + "px";
         var chip = document.createElement("div");
@@ -523,25 +538,33 @@
             me.stopPropagation();
             var w0 = img.width || r.width, h0 = img.height || r.height;
             var sx = me.clientX, sy = me.clientY;
+            /* 마우스가 iframe 위로 가면 호스트 document가 못 받음 → 양쪽 다 리슨 */
+            var docs = [document];
+            try { docs.push(ed.getDoc()); } catch (e) {}
             function mv(mo) {
+              window.__mv = (window.__mv || 0) + 1;
               var nw = Math.max(40, w0 + (mo.clientX - sx));
               var nh = Math.max(30, h0 + (mo.clientY - sy));
               if (s[0] === "e") nh = h0;
               else if (s[0] === "s") nw = Math.round(nh * (w0 / h0));
-              else nh = Math.round(nw * (h0 / w0));
+              else nh = Math.round(nw * (h0 / h0 === 0 ? 1 : w0 / h0 ? h0 / w0 : 1));
               if (s[0] === "nw" || s[0] === "sw" || s[0] === "ne" || s[0] === "se") nh = Math.round(nw * (h0 / w0));
               ed.dom.setAttrib(img, "width", Math.round(nw) + "px");
               ed.dom.setAttrib(img, "height", Math.round(nh) + "px");
               chip.textContent = Math.round(nw) + "×" + Math.round(nh);
             }
             function up() {
-              document.removeEventListener("mousemove", mv);
-              document.removeEventListener("mouseup", up);
+              docs.forEach(function (d) {
+                d.removeEventListener("mousemove", mv);
+                d.removeEventListener("mouseup", up);
+              });
               ed.nodeChanged();
               drawHandles();
             }
-            document.addEventListener("mousemove", mv);
-            document.addEventListener("mouseup", up);
+            docs.forEach(function (d) {
+              d.addEventListener("mousemove", mv);
+              d.addEventListener("mouseup", up);
+            });
           });
           hWrap.appendChild(h);
         });
@@ -653,6 +676,7 @@
       }
       function showBar() {
         var sc = selCells();
+        window.__lastSc = sc ? { covered: sc.covered.length, c0: sc.c0, c1: sc.c1 } : null;
         killBar();
         if (!sc || !sc.first) return;
         var c = parseInt(sc.first.getAttribute("colspan") || "1", 10);
@@ -662,10 +686,13 @@
         if (!canMerge && !canSplit) return;
         var r = sc.first.getBoundingClientRect();
         var cont = ed.container.getBoundingClientRect();
+        var frEl = document.querySelector(".tox-edit-area__iframe");
+        var fr = frEl ? frEl.getBoundingClientRect() : { x: 0, y: 0 };
         tbar = document.createElement("div");
         tbar.className = "tbar";
-        tbar.style.left = Math.max(4, r.left - cont.left) + "px";
-        tbar.style.top = Math.max(4, r.top - cont.top - 30) + "px";
+        tbar.style.position = "absolute";
+        tbar.style.left = Math.max(4, fr.x + r.left - cont.left) + "px";
+        tbar.style.top = Math.max(4, fr.y + r.top - cont.top - 30) + "px";
         if (canMerge) {
           var bm = document.createElement("button");
           bm.type = "button";
@@ -688,6 +715,7 @@
         clearTimeout(showBar.timer);
         showBar.timer = setTimeout(showBar, 260);
       });
+      window.__showBar = showBar;
       ed.on("NodeChange", function () {
         clearTimeout(showBar.timer);
         showBar.timer = setTimeout(showBar, 260);

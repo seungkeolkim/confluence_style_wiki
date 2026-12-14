@@ -41,7 +41,7 @@
             <button type="submit">모두 읽음</button>
           </form>
         </div>
-        {% for n in nb.items %}
+        {% for n in nb.rows %}
         <a class="nb-item {{ '' if n.read else 'unread' }}" href="{{ n.href }}" data-notif="{{ n.id }}">
           <span class="nb-text"><strong>{{ n.actor }}</strong> {{ n.text }}</span>
           <span class="nb-time">{{ n.ago }}</span>

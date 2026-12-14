@@ -533,6 +533,147 @@ try {
   check("버전 삭제 — 재번등", n3 === n2 - 1, `${n2}→${n3}`);
   await shot("23-history");
 
+  /* ── 16.6 포커스/컬럼/핸들/병합/스레드/제한 ── */
+  await goto("/pages/2/edit");
+  await page.waitForSelector(".tox-edit-area__iframe", { timeout: 9000 });
+  await page.waitForFunction(() => window.tinymce && tinymce.get("body").initialized);
+  await page.click(".page-head [data-focus]");
+  await new Promise((r) => setTimeout(r, 300));
+  check("포커스 — body.focus", await page.evaluate(() => document.body.classList.contains("focus")));
+  await shot("24-focus");
+  await page.click(".focus-exit");
+  await new Promise((r) => setTimeout(r, 300));
+  check("포커스 — 해제", await page.evaluate(() => !document.body.classList.contains("focus")));
+
+  /* 슬래시 컬럼 */
+  await page.evaluate(() => { tinymce.get("body").focus(); });
+  await page.keyboard.press("End");
+  await page.keyboard.type("/");
+  await page.waitForSelector(".slashmenu .srow", { timeout: 2500 });
+  await page.keyboard.type("컬럼");
+  await new Promise((r) => setTimeout(r, 200));
+  await page.keyboard.press("Enter");
+  await new Promise((r) => setTimeout(r, 300));
+  check("슬래시 — 컬럼", await page.evaluate(() => tinymce.get("body").getContent().includes("wiki-columns")));
+  await clickNav("#editor-form .page-actions button[type=submit]");
+  await goto("/pages/2");
+  const colGeo = await page.evaluate(() => {
+    const w = document.querySelector(".wiki-columns");
+    if (!w) return null;
+    const cs = w.querySelectorAll(".wiki-col");
+    if (cs.length < 2) return null;
+    const a = cs[0].getBoundingClientRect(), b = cs[1].getBoundingClientRect();
+    return { x1: a.x, x2: b.x, w: a.width };
+  });
+  check("뷰 — 컬럼 나란히", colGeo && colGeo.x2 > colGeo.x1 + colGeo.w * 0.5, JSON.stringify(colGeo));
+
+  /* 이미지 핸들 드래그 */
+  await goto("/pages/2/edit");
+  await page.waitForSelector(".tox-edit-area__iframe", { timeout: 9000 });
+  await page.waitForFunction(() => window.tinymce && tinymce.get("body").initialized);
+  const edb2 = await (await page.$(".tox-edit-area__iframe")).boundingBox();
+  const ib2 = await page.evaluate(() => {
+    const ed = tinymce.get("body");
+    const n = ed.dom.select("img", ed.getBody())[0];
+    if (!n) return null;
+    n.scrollIntoView({ block: "center" });
+    const r = n.getBoundingClientRect();
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+  });
+  await new Promise((r) => setTimeout(r, 250));
+  const ib3 = await page.evaluate(() => {
+    const ed = tinymce.get("body");
+    const n = ed.dom.select("img", ed.getBody())[0];
+    const r = n.getBoundingClientRect();
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+  });
+  await page.mouse.click(edb2.x + ib3.x, edb2.y + ib3.y);
+  await page.waitForSelector(".img-handles", { timeout: 2500 });
+  check("핸들 — 표시", !!(await page.$(".img-handles")));
+  const w0 = await page.evaluate(() => tinymce.get("body").dom.select("img", tinymce.get("body").getBody())[0].width);
+  const hb2 = await (await page.$(".imgh-se")).boundingBox();
+  await page.mouse.move(hb2.x + hb2.width / 2, hb2.y + hb2.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(hb2.x + 60, hb2.y + 40, { steps: 6 });
+  await page.mouse.up();
+  await new Promise((r) => setTimeout(r, 300));
+  const w1 = await page.evaluate(() => tinymce.get("body").dom.select("img", tinymce.get("body").getBody())[0].width);
+  check("핸들 — 드래그 크기", w1 !== w0, `${w0}→${w1}`);
+
+  /* 셀 병합/분할 — 선택은 API로 (헤드리스 드래그는 한 칸으로 수렴) */
+  const waitBar = async () => {
+    const ok = await page.waitForSelector(".tbar", { timeout: 2500 }).then(() => true).catch(() => false);
+    if (!ok) {
+      const d = await page.evaluate(() => ({
+        sc: window.__lastSc,
+        s: tinymce.get("body").selection.getRng().startContainer.nodeName,
+        e: tinymce.get("body").selection.getRng().endContainer.nodeName,
+      }));
+      console.log("   TBAR-DBG", JSON.stringify(d));
+    }
+    return ok;
+  };
+  await page.evaluate(() => {
+    const ed = tinymce.get("body");
+    const tds = ed.dom.select("table td", ed.getBody());
+    const a = tds[0], b = tds[1] || tds[0];
+    const rng = ed.dom.createRng();
+    rng.setStart(a, 0);
+    const bEnd = b.childNodes[b.childNodes.length - 1] || b;
+    if (bEnd.nodeType === 3) rng.setEnd(bEnd, bEnd.length);
+    else rng.setEnd(b, b.childNodes.length);
+    ed.selection.setRng(rng);
+  });
+  check("병합 — 컨텍스트 바", await waitBar());
+  await page.click(".tbar button");
+  await new Promise((r) => setTimeout(r, 400));
+  const colspan = await page.evaluate(() => {
+    const ed = tinymce.get("body");
+    const c = ed.dom.select("td,th", ed.getBody()).find((t) => parseInt(t.getAttribute("colspan") || "1") > 1);
+    return c ? c.getAttribute("colspan") : null;
+  });
+  check("병합 — colspan", colspan === "2", String(colspan));
+  await page.evaluate(() => {
+    const ed = tinymce.get("body");
+    const c = ed.dom.select("td,th", ed.getBody())
+      .find((t) => parseInt(t.getAttribute("colspan") || "1") > 1);
+    const rng = ed.dom.createRng();
+    rng.setStart(c, 0);
+    rng.setEnd(c, c.childNodes.length);
+    ed.selection.setRng(rng);
+  });
+  check("분할 — 바", await waitBar());
+  await page.click(".tbar button:last-child");
+  await new Promise((r) => setTimeout(r, 400));
+  const tdsAfter = await page.evaluate(() => tinymce.get("body").dom.select("table td", tinymce.get("body").getBody()).length);
+  check("분할 — 칸 부활", tdsAfter >= 2, String(tdsAfter));
+  await shot("25-merge");
+
+  /* 코멘트 스레드 */
+  await goto("/pages/1");
+  await page.click(".comment [data-reply-for]");
+  await page.waitForSelector(".comment .reply-form:not([hidden])", { timeout: 2000 });
+  await page.type(".comment .reply-form:not([hidden]) textarea", "대답 시연");
+  await page.click(".comment .reply-form:not([hidden]) button[type=submit]");
+  await page.waitForNavigation({ waitUntil: "domcontentloaded" });
+  txt = await bodyText();
+  check("스레드 — 대답", txt.includes("대답 시연"));
+  check("스레드 — 중첩", (await page.$$eval(".comment.reply", (r) => r.length)) >= 1);
+  await shot("26-thread");
+
+  /* 제한 모달 (시드: 권한 시연 = 페이지 4) */
+  await goto("/pages/4");
+  txt = await bodyText();
+  check("제한 — 배지", txt.includes("제한"));
+  await page.click(".page-head [data-rowmenu-btn]");
+  await page.click("[data-restrict]");
+  await page.waitForSelector('.modal[data-modal="restrict"]:not([hidden])', { timeout: 2000 });
+  const rTxt = await page.$eval('.modal[data-modal="restrict"]', (m) => m.textContent);
+  check("제한 모달", rTxt.includes("보기 제한") && rTxt.includes("편집 제한"));
+  check("제한 모달 — 시드 허용", await page.$eval('input[name="role_view_editor"]', (i) => i.checked));
+  await page.click('.modal[data-modal="restrict"] [data-modal-close]');
+  await shot("27-restrict-modal");
+
   /* ── 17. 뷰어 권한 ── */
   await loginAs("viewer", "viewer123");
   await goto("/pages/2");
@@ -549,6 +690,13 @@ try {
   await clickNav(".comment-box button[type=submit]");
   txt = await bodyText();
   check("뷰어 — 코멘트 가능", txt.includes("구경꾼 코멘트"));
+  await goto("/spaces/DEV");
+  const treeTxt = await page.$eval(".tree-panel", (m) => m.textContent);
+  check("뷰어 — 트리에서 제한 페이지 숨김", !treeTxt.includes("권한 시연"), treeTxt.slice(0, 60));
+  await goto("/pages/4");
+  txt = await bodyText();
+  check("뷰어 — 제한 페이지 403", txt.includes("막혔어") || txt.includes("제한"));
+  await shot("28-restrict-viewer");
 
   /* ── 18. 편집자 계정 ── */
   await loginAs("editor", "editor123");
@@ -559,6 +707,8 @@ try {
   txt = await bodyText();
   check("편집자 — 제목 수정", txt.includes("시작하기 ✎"));
   await shot("14-editor-user");
+  await goto("/pages/4");
+  check("편집자 — 제한 페이지 열림", (await bodyText()).includes("편집"));
 
   /* ── 19. 첨부 다운로드 헤더 ── */
   await goto("/pages/2");
@@ -580,6 +730,17 @@ try {
 
   /* ── 20. 관리자 — 사용자 관리 ── */
   await loginAs("admin", "admin123");
+  const badge1 = await page.$eval(".nb-badge", (b) => b.textContent).catch(() => null);
+  check("벨 — 배지", badge1 && parseInt(badge1) >= 1, badge1);
+  await page.click(".bell").catch(() => page.$eval(".bell", (b) => b.click()));
+  await page.waitForSelector(".nb-pop", { timeout: 2000 });
+  const popTxt = await page.$eval(".nb-pop", (m) => m.textContent);
+  check("벨 — 목록", popTxt.includes("코멘트") || popTxt.includes("수정"));
+  await page.click(".nb-pop .nb-head button")
+    .catch(() => page.$eval(".nb-pop .nb-head button", (b) => b.form.requestSubmit()));
+  await page.waitForNavigation({ waitUntil: "domcontentloaded" });
+  await goto("/");
+  check("벨 — 모두 읽음", (await page.$(".nb-badge")) === null);
   await goto("/admin/users");
   await setVal('input[name="username"]', "testuser");
   await setVal('input[name="display_name"]', "이서기");
@@ -599,14 +760,17 @@ try {
   await shot("16-dashboard-final");
   check("페이지 에러 없음", pageErrors.length === 0, pageErrors.slice(0, 3).join(" | "));
 } catch (e) {
-  check("스크립트 예외", false, String(e).slice(0, 220));
-  await shot("99-crash");
+  let u = "?";
+  try { u = await page.url(); } catch (e2) {}
+  console.log("CATCH:", u, "|", String(e && e.stack || e).slice(0, 300));
+  check("스크립트 예외", false, u + " | " + String(e.stack || e).slice(0, 1600));
+  try { await shot("99-crash"); } catch (e3) {}
 } finally {
   console.log("\n─── 스크린샷:", SHOTS);
   const pass = results.filter((r) => r.ok).length;
   console.log(`─── ${pass}/${results.length} PASS · 실패 ${failures}`);
   if (pageErrors.length) console.log("─── pageErrors:", pageErrors.slice(0, 5));
-  await browser.close();
   process.exitCode = failures ? 1 : 0;
+  try { await browser.close(); } catch (e4) {}
 }
 

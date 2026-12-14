@@ -8,7 +8,7 @@ from pathlib import Path
 from fastapi import Request
 from fastapi.templating import Jinja2Templates
 from markupsafe import Markup
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from . import config
 from .db import SessionLocal
@@ -77,7 +77,7 @@ def _notif_state(request: Request):
                 "read": bool(n.read_at), "ago": ago(n.created_at),
                 "actor": n.actor.display_name if n.actor else "?",
             })
-        return {"count": count, "items": items}
+        return {"count": count, "rows": items}
 
 
 templates.env.globals["notif_state"] = _notif_state
