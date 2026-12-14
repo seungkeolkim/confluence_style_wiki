@@ -176,6 +176,12 @@
       if (mi) mi.hidden = false;
       return;
     }
+    var rs = e.target.closest("[data-restrict]");
+    if (rs) {
+      var mr = document.querySelector('.modal[data-modal="restrict"]');
+      if (mr) mr.hidden = false;
+      return;
+    }
     var mv = e.target.closest("[data-move]");
     if (mv) {
       var mm = document.querySelector('.modal[data-modal="move"]');

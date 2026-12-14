@@ -56,6 +56,9 @@ def upload_attachments(
 ):
     page = page_or_404(db, page_id)
     ensure_role(db, user, page.space, "editor")
+    cv, ce = page_access(db, page, user)
+    if not ce:
+        raise HTTPException(403, detail="편집이 막힌 페이지야.")
     saved = 0
     for f in files:
         if f.filename:
@@ -136,6 +139,9 @@ def delete_attachment(
     role = role_of(db, user, page.space)
     if role is None:
         raise HTTPException(403, detail="구성원만 지울 수 있어.")
+    cv, ce = page_access(db, page, user)
+    if not ce:
+        raise HTTPException(403, detail="편집이 막힌 페이지야.")
     if att.uploaded_by != user.id and role != "admin":
         raise HTTPException(403, detail="올린 사람(또는 스페이스 관리자)만 지울 수 있어.")
     path = UPLOAD_DIR / att.stored_name

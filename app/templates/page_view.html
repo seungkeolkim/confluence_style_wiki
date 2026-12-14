@@ -26,7 +26,11 @@
   <section class="space-main">
     <div class="page-head">
       <div>
-        <h1>{{ page.icon }} {{ page.title }}</h1>
+        <h1>{{ page.icon }} {{ page.title }}
+          {% if page.view_locked or page.edit_locked %}
+          <span class="badge lock-badge" title="제한된 페이지">🔒 제한</span>
+          {% endif %}
+        </h1>
         <p class="page-meta">
           {{ page.creator.display_name }} 이 만들음 {{ page.created_at | ago }}
           · 마지막 수정 {{ page.updated_at | ago }}{% if last_editor and last_editor.id != page.creator.id %} — {{ last_editor.display_name }}{% endif %}
@@ -47,6 +51,7 @@
             {% if role in ('editor', 'admin') %}
             <button type="button" data-move="{{ page.id }}">⇄ 이동</button>
             <button type="button" data-copy="{{ page.id }}">⧉ 복사</button>
+            <button type="button" data-restrict>🔒 제한</button>
             {% endif %}
             <a href="/pages/{{ page.id }}/history">🕘 버전 히스토리</a>
             {% if role in ('editor', 'admin') %}
@@ -234,6 +239,45 @@
       <div class="modal-actions">
         <button class="btn" type="button" data-modal-close>취소</button>
         <button class="btn btn-primary" type="submit">이동</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
+
+{#- 제한 모달 -#}
+{% if role in ('editor', 'admin') %}
+<div class="modal" data-modal="restrict" hidden>
+  <div class="modal-card">
+    <div class="modal-head"><strong>🔒 페이지 제한</strong>
+      <button type="button" class="modal-x" data-modal-close>×</button></div>
+    {% set rv_set = pa_rows | selectattr('role') | selectattr('can_view') | map(attribute='role') | list %}
+    {% set re_set = pa_rows | selectattr('role') | selectattr('can_edit') | map(attribute='role') | list %}
+    {% set uv_set = pa_rows | selectattr('user_id') | selectattr('can_view') | map(attribute='user_id') | list %}
+    {% set ue_set = pa_rows | selectattr('user_id') | selectattr('can_edit') | map(attribute='user_id') | list %}
+    <form method="post" action="/pages/{{ page.id }}/restrictions" class="restrict-form">
+      <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
+      <div class="chk-row">
+        <label><input type="checkbox" name="view_locked" value="1" {{ 'checked' if page.view_locked }}> <b>보기 제한</b></label>
+        <label><input type="checkbox" name="edit_locked" value="1" {{ 'checked' if page.edit_locked }}> <b>편집 제한</b></label>
+      </div>
+      <p class="muted restrict-hint">잠그면 아래 허용 목록만 지나간다. 체크 없는 잠금 = 아무도 못 지나감(관리자 제외).</p>
+      <div class="chk-grid">
+        <span class="chk-head">역할</span><span>보기</span><span>편집</span>
+        {% for r in ('viewer', 'editor', 'admin') %}
+        <span>{{ role_label[r] }}</span>
+        <label><input type="checkbox" name="role_view_{{ r }}" value="1" {{ 'checked' if r in rv_set }}></label>
+        <label><input type="checkbox" name="role_edit_{{ r }}" value="1" {{ 'checked' if r in re_set }}></label>
+        {% endfor %}
+        {% for m in members %}
+        <span>{{ m.user.display_name }}</span>
+        <label><input type="checkbox" name="user_view_{{ m.user_id }}" value="1" {{ 'checked' if m.user_id in uv_set }}></label>
+        <label><input type="checkbox" name="user_edit_{{ m.user_id }}" value="1" {{ 'checked' if m.user_id in ue_set }}></label>
+        {% endfor %}
+      </div>
+      <div class="modal-actions">
+        <button class="btn" type="button" data-modal-close>취소</button>
+        <button class="btn btn-primary" type="submit">저장</button>
       </div>
     </form>
   </div>

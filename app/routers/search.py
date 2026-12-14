@@ -4,7 +4,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from ..db import get_db
-from ..deps import current_user, pop_flash, role_of
+from ..deps import current_user, pop_flash, role_of, viewable_filter
 from ..models import Label, Page, Space, SpaceMember, User
 from ..templating import templates
 from ..textutil import snippet
@@ -42,7 +42,7 @@ def search(
             like = f"%{q}%"
             stmt = stmt.where(or_(Page.title.ilike(like), Page.body_text.ilike(like)))
         stmt = stmt.order_by(Page.updated_at.desc()).limit(50)
-        rows = list(db.execute(stmt).scalars())
+        rows = viewable_filter(db, list(db.execute(stmt).scalars()), user)
     return templates.TemplateResponse(
         request,
         "search.html",

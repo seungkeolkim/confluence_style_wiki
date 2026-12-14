@@ -84,6 +84,8 @@ class Page(Base):
     space: Mapped[Space] = relationship(back_populates="pages")
     creator: Mapped[User] = relationship()
     parent: Mapped["Page | None"] = relationship(remote_side="Page.id")
+    view_locked: Mapped[bool] = mapped_column(Boolean, default=False)
+    edit_locked: Mapped[bool] = mapped_column(Boolean, default=False)
     children: Mapped[list["Page"]] = relationship(
         order_by="Page.rank", cascade="all, delete-orphan", overlaps="parent"
     )
@@ -99,6 +101,19 @@ class Page(Base):
     attachments: Mapped[list["Attachment"]] = relationship(
         back_populates="page", cascade="all, delete-orphan", order_by="Attachment.created_at.desc()"
     )
+
+
+class PageAccess(Base):
+    """페이지 단위 제한 — 사용자별 또는 역할별 (보기/편집)."""
+
+    __tablename__ = "page_access"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    page_id: Mapped[int] = mapped_column(ForeignKey("pages.id"), index=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), default=None)
+    role: Mapped[str | None] = mapped_column(String(10), default=None)
+    can_view: Mapped[bool] = mapped_column(Boolean, default=False)
+    can_edit: Mapped[bool] = mapped_column(Boolean, default=False)
 
 
 class PageVersion(Base):

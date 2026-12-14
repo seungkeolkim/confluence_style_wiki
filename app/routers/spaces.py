@@ -12,10 +12,12 @@ from ..deps import (
     descendant_ids,
     ensure_role,
     flash,
+    page_access,
     page_or_404,
     pop_flash,
     role_of,
     space_or_404,
+    viewable_filter,
 )
 from ..models import Attachment, Comment, Page, PageVersion, Space, SpaceMember, User
 from ..templating import templates
@@ -138,6 +140,7 @@ def space_view(
     pages = list(
         db.execute(select(Page).where(Page.space_id == space.id).order_by(Page.rank, Page.id)).scalars()
     )
+    pages = viewable_filter(db, pages, user)
     by_parent: dict[int | None, list[Page]] = {}
     for p in pages:
         by_parent.setdefault(p.parent_id, []).append(p)

@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .db import get_db
-from .models import Page, Space, SpaceMember, User
+from .models import Page, PageAccess, Space, SpaceMember, User
 
 ROLE_RANK = {"viewer": 1, "editor": 2, "admin": 3}
 ROLE_LABEL = {"viewer": "구경꾼", "editor": "편집자", "admin": "관리자"}
@@ -117,3 +117,61 @@ def next_url(next_param: str | None, default: str) -> str:
     if next_param and next_param.startswith("/") and not next_param.startswith("//"):
         return next_param
     return default
+
+
+def page_access(db: Session, page: Page, user: User) -> tuple[bool, bool]:
+    """(볼 수 있나, 편집할 수 있나) — 잠금+행매칭, 전역관리자 통짜 통과."""
+    if user.is_admin:
+        return True, True
+    role = role_of(db, user, page.space)
+    if role is None:
+        return False, False
+    rank = ROLE_RANK.get(role, 0)
+    rows = list(db.execute(select(PageAccess).where(PageAccess.page_id == page.id)).scalars())
+
+    def match(rw) -> bool:
+        if rw.user_id == user.id:
+            return True
+        return bool(rw.role) and ROLE_RANK.get(rw.role, 0) <= rank
+
+    can_view = True
+    if page.view_locked:
+        can_view = any(rw.can_view and match(rw) for rw in rows)
+    can_edit = rank >= 2
+    if can_edit and page.edit_locked:
+        can_edit = any(rw.can_edit and match(rw) for rw in rows)
+    return can_view, can_edit
+
+
+def viewable_filter(db: Session, pages, user: User):
+    """트리/목록/검색용 — 보기 가능한 페이지만 (스페이스별 역할 캐시)."""
+    pages = list(pages)
+    if user.is_admin:
+        return pages
+    ranks: dict[int, int] = {}
+
+    def rank_of(space: Space) -> int:
+        if space.id not in ranks:
+            ranks[space.id] = ROLE_RANK.get(role_of(db, user, space) or "", 0)
+        return ranks[space.id]
+
+    ids = [p.id for p in pages]
+    rows_by: dict[int, list] = {}
+    if ids:
+        for rw in db.execute(select(PageAccess).where(PageAccess.page_id.in_(ids))).scalars():
+            rows_by.setdefault(rw.page_id, []).append(rw)
+    out = []
+    for p in pages:
+        if not p.view_locked and not p.edit_locked:
+            out.append(p)
+            continue
+        rank = rank_of(p.space)
+        rws = rows_by.get(p.id, [])
+        ok = any(
+            rw.can_view
+            and (rw.user_id == user.id or (bool(rw.role) and ROLE_RANK.get(rw.role, 0) <= rank))
+            for rw in rws
+        )
+        if ok:
+            out.append(p)
+    return out

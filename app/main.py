@@ -84,18 +84,25 @@ async def lifespan(app: FastAPI):
 
 
 def _migrate_lite() -> None:
-    """컬럼 추가(경량): page_versions.summary — 구볼륨 호환."""
+    """컬럼 추가(경량): 구볼륨 호환 — 테이블은 create_all, 컬럼만 여기서."""
     from sqlalchemy import text
+    adds = {
+        "page_versions": {"summary": "text default ''"},
+        "pages": {"view_locked": "boolean default false", "edit_locked": "boolean default false"},
+        "comments": {"parent_id": "integer"},
+    }
     with engine.begin() as conn:
-        cols = {
-            r[0]
-            for r in conn.execute(text(
-                "select column_name from information_schema.columns "
-                "where table_name='page_versions'"
-            ))
-        }
-        if cols and "summary" not in cols:
-            conn.execute(text("alter table page_versions add column summary text default ''"))
+        for t, spec in adds.items():
+            existing = {
+                r[0] for r in conn.execute(text(
+                    "select column_name from information_schema.columns where table_name=:t"
+                ), {"t": t})
+            }
+            if not existing:
+                continue
+            for c, ddl in spec.items():
+                if c not in existing:
+                    conn.execute(text(f"alter table {t} add column {c} {ddl}"))
 
 
 app = FastAPI(title=f"{config.APP_EMOJI} {config.APP_NAME}", lifespan=lifespan)

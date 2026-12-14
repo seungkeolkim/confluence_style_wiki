@@ -6,7 +6,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from .config import UPLOAD_DIR
-from .models import Attachment, Comment, InlineComment, Label, Page, PageVersion, Space, SpaceMember, User
+from .models import Attachment, Comment, InlineComment, Label, Page, PageAccess, PageVersion, Space, SpaceMember, User
 from .security import hash_password
 from .textutil import html_to_text, sanitize_html
 
@@ -70,7 +70,8 @@ _PERM_BODY = """<h2>권한 시연</h2>
 <tr><td>편집자</td><td>⭕</td><td>⭕</td><td>—</td></tr>
 <tr><td>관리자</td><td>⭕</td><td>⭕</td><td>⭕</td></tr>
 </tbody></table>
-<p>전역 관리자(admin)는 모든 스페이스를 보고 <code>/admin/users</code>에서 계정을 관리해.</p>"""
+<p>전역 관리자(admin)는 모든 스페이스를 보고 <code>/admin/users</code>에서 계정을 관리해.</p>
+<p>이 페이지는 <b>보기/편집 제한</b> 시연용 — 편집자·관리자만 들어와. 구경꾼은 403.</p>"""
 
 _TEAM_BODY = """<h2>팀 규칙</h2>
 <ul><li>문서 트리 루트는 <strong>시작하기</strong></li><li>회의록은 <a href="/pages/{meeting_id}">회의록 템플릿</a> 복제</li><li>라벨: <code>규칙</code>, <code>가이드</code></li></ul>
@@ -127,6 +128,12 @@ def seed(db: Session) -> None:
     tablep = _mk_page(db, dev, "표와 이미지", _TABLE_BODY.replace("{img_id}", "0"), "📊", None, editor_u, 2)
     meeting = _mk_page(db, dev, "회의록 템플릿", _MEETING_BODY, "📝", start, editor_u, 1)
     permp = _mk_page(db, dev, "권한 시연", _PERM_BODY, "🔐", None, admin_u, 3)
+    permp.view_locked = True
+    permp.edit_locked = True
+    db.add_all([
+        PageAccess(page_id=permp.id, role="editor", can_view=True, can_edit=True),
+        PageAccess(page_id=permp.id, role="admin", can_view=True, can_edit=True),
+    ])
     team1 = _mk_page(db, team, "팀 규칙", _TEAM_BODY.replace("{meeting_id}", "0"), "📏", None, admin_u, 1)
     db.flush()
 
