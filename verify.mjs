@@ -102,6 +102,23 @@ try {
   check("대시보드 — 스페이스 카드", txt.includes("개발 노트") && txt.includes("팀 위키"));
   check("대시보드 — 최근 활동", txt.includes("최근 활동"));
   check("사이드바", txt.includes("대시보드") && txt.includes("사용자 관리"));
+  check("톱바 — 토글/스위처/만들기",
+    !!(await page.$("[data-side-toggle]")) && !!(await page.$(".tb-switch")) && !!(await page.$(".tb-create")));
+  await page.click("[data-side-toggle]");
+  await new Promise((r) => setTimeout(r, 150));
+  check("톱바 — 접기", await page.evaluate(() => document.body.classList.contains("side-collapsed")));
+  await page.keyboard.press("[");
+  await new Promise((r) => setTimeout(r, 150));
+  check("톱바 — [ 키 복원", await page.evaluate(() => !document.body.classList.contains("side-collapsed")));
+  await page.click(".tb-switch");
+  await new Promise((r) => setTimeout(r, 200));
+  const swTxt = await page.evaluate(() => (document.querySelector(".tb-switch")?.parentElement?.textContent) || "");
+  check("톱바 — 스페이스 스위처", swTxt.includes("개발 노트"), swTxt.slice(0, 40));
+  await page.click(".tb-create");
+  await new Promise((r) => setTimeout(r, 200));
+  const crTxt = await page.evaluate(() => (document.querySelector(".tb-create")?.parentElement?.textContent) || "");
+  check("톱바 — 만들기 메뉴", crTxt.includes("페이지") && crTxt.includes("스페이스"));
+  await page.keyboard.press("Escape");
   await shot("02-dashboard");
 
   /* ── 3. 스페이스 뷰 — 트리 ── */
@@ -110,6 +127,10 @@ try {
   check("스페이스 — 트리 페이지들", txt.includes("시작하기") && txt.includes("표와 이미지") && txt.includes("권한 시연"));
   check("스페이스 — 정렬 버튼", !!(await page.$("[data-reorder]")));
   check("스페이스 — 하위만들기 버튼", !!(await page.$("[data-child]")));
+  check("사이드바 — 스페이스 트리", !!(await page.$(".sidebar .tree-panel")));
+  check("뷰 본문 — 트리 없음", (await page.$(".content .tree-panel")) === null);
+  const sshTxt = await page.$eval(".ssh", (m) => m.textContent);
+  check("사이드바 — 스페이스 헤더", sshTxt.includes("개발 노트"), sshTxt.slice(0, 30));
   await shot("03-space");
 
   /* ── 4. 페이지 뷰 — 표/이미지/라벨/첨부/코멘트 ── */
@@ -131,6 +152,8 @@ try {
   await goto("/pages/1");
   txt = await bodyText();
   check("코멘트(관리자, 페이지1)", txt.includes("트리가 잘"));
+  check("사이드바 — 현재 페이지 강조", (await page.$(".sidebar li.tli.cur")) !== null);
+  check("페이지 — 워치 버튼", (await bodyText()).includes("워치"));
   await goto("/pages/2");
   await shot("04-page-view");
 
@@ -330,10 +353,14 @@ try {
   check("트리 —details 서브트리", detailsOpen >= 1);
   await shot("12-newspace");
 
-  /* ── 14. 스페이스 셀렉터 전환 ── */
+  /* ── 14. 스페이스 스위처 전환 ── */
   await goto("/");
-  await page.select("[data-space-switch]", "/spaces/" + KEY);
-  await page.waitForNavigation({ waitUntil: "domcontentloaded" });
+  await page.click(".tb-switch");
+  await page.waitForSelector(".rowmenu.open .rowmenu-pop a[href='/spaces/" + KEY + "']", { timeout: 2000 });
+  await Promise.all([
+    page.waitForNavigation({ waitUntil: "domcontentloaded" }),
+    page.click(".rowmenu.open .rowmenu-pop a[href='/spaces/" + KEY + "']"),
+  ]);
   txt = await bodyText();
   check("셀렉터 전환", txt.includes("테스트 스페이스"));
 
@@ -362,8 +389,8 @@ try {
   await clickNav("form[data-confirm] button[type=submit]");
   await goto(`/spaces/${KEY}`);
   const liLeft = await page.$$eval(".tree-panel .ptree li", (l) => l.length);
-  txt = await bodyText();
-  check("삭제 — 트리에서 사라짐", liLeft === 0 && !txt.includes("하위 페이지"), `li=${liLeft}`);
+  const delTree = await page.$eval(".tree-panel", (m) => m.textContent);
+  check("삭제 — 트리에서 사라짐", liLeft === 0 && !delTree.includes("하위 페이지"), `li=${liLeft}`);
 
   /* ── 16.5 컨플루언스 갭: 슬래시/목차/펼침/패널/인라인/이동/트리dnd/이름/정보/버전 ── */
   await goto("/pages/2/edit");

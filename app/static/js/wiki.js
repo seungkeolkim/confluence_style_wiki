@@ -147,6 +147,19 @@
     });
   }
 
+  /* ── 포커스/사이드바 토글 ── */
+  document.addEventListener("click", function (e) {
+    if (e.target.closest("[data-side-toggle]")) {
+      document.body.classList.toggle("side-collapsed");
+    }
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "[" || e.metaKey || e.ctrlKey || e.altKey) return;
+    var t = e.target;
+    if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+    document.body.classList.toggle("side-collapsed");
+  });
+
   document.addEventListener("click", function (e) {
     var fb = e.target.closest("[data-focus]");
     if (fb) {

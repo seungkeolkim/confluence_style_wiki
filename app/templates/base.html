@@ -13,23 +13,37 @@
 <body>
 {% set u = state_user(request) %}
 {% set flashes = flashes | default([]) %}
+{% set sc = side_ctx(request) %}
 {% if u %}
 <header class="topbar">
+  <button type="button" class="tb-btn" data-side-toggle title="사이드바 접기 ( [ ">⧉</button>
   <a class="logo" href="/"><span class="logo-emoji">{{ app_emoji }}</span><span>{{ app_name }}</span></a>
-  <nav class="topbar-mid">
-    <select class="space-switch" data-space-switch aria-label="스페이스 이동">
-      <option value="">— 스페이스 —</option>
-      {% for s in side_spaces(request) %}
-      <option value="/spaces/{{ s.key }}">{{ s.icon }} {{ s.name }}</option>
+  <a class="tb-link {{ 'on' if request.url.path == '/' }}" href="/">홈</a>
+  <div class="rowmenu" data-rowmenu>
+    <button type="button" class="tb-switch" data-rowmenu-btn>
+      {% if sc.space %}<span class="tb-switch-ico">{{ sc.space.icon }}</span> {{ sc.space.name }}{% else %}<span class="tb-switch-ico">🗂</span> 스페이스{% endif %}
+      <span class="caret">▾</span>
+    </button>
+    <span class="rowmenu-pop">
+      {% for s in sc.spaces %}
+      <a class="{{ 'on' if sc.space and s.id == sc.space.id }}" href="/spaces/{{ s.key }}">{{ s.icon }} {{ s.name }}</a>
       {% endfor %}
-    </select>
-    <form class="topsearch" action="/search" method="get" role="search">
-      <input type="search" name="q" placeholder="제목·본문 검색" value="{{ request.query_params.get('q', '') }}">
-      <button type="submit" aria-label="검색">⌕</button>
-    </form>
-  </nav>
+      <span class="sep"></span>
+      <a href="/spaces/new">＋ 새 스페이스</a>
+    </span>
+  </div>
+  <div class="rowmenu" data-rowmenu>
+    <button type="button" class="tb-btn tb-create" data-rowmenu-btn title="만들기">＋</button>
+    <span class="rowmenu-pop">
+      <a href="{{ '/spaces/' ~ sc.space.key ~ '/pages/new' if sc.space else '/spaces/new' }}">＋ 페이지</a>
+      <a href="/spaces/new">＋ 스페이스</a>
+    </span>
+  </div>
+  <form class="topsearch" action="/search" method="get" role="search">
+    <input type="search" name="q" placeholder="제목·본문 검색" value="{{ request.query_params.get('q', '') }}">
+    <button type="submit" aria-label="검색">⌕</button>
+  </form>
   <div class="topbar-right">
-    <a class="btn btn-sm" href="/spaces/new">＋ 새 스페이스</a>
     {% set nb = notif_state(request) %}
     <div class="rowmenu" data-rowmenu>
       <button type="button" class="bell" data-rowmenu-btn title="알림">🔔{% if nb.count %}<span class="nb-badge">{{ nb.count }}</span>{% endif %}</button>
@@ -67,18 +81,77 @@
 </header>
 <div class="shell">
   <aside class="sidebar">
-    <a class="side-item {{ 'active' if request.url.path == '/' }}" href="/"><span class="side-ico">🏠</span> 대시보드</a>
-    <a class="side-item {{ 'active' if request.url.path.startswith('/search') }}" href="/search"><span class="side-ico">⌕</span> 검색</a>
-    <div class="side-head">스페이스</div>
-    {% for s in side_spaces(request) %}
-    <a class="side-item side-space {{ 'active' if request.url.path == '/spaces/' ~ s.key }}" href="/spaces/{{ s.key }}">
-      <span class="side-ico">{{ s.icon }}</span> {{ s.name }}
-    </a>
-    {% endfor %}
-    <a class="side-item side-new" href="/spaces/new"><span class="side-ico">＋</span> 새 스페이스</a>
-    {% if u.is_admin %}
-    <div class="side-head">관리</div>
-    <a class="side-item {{ 'active' if request.url.path.startswith('/admin') }}" href="/admin/users"><span class="side-ico">👥</span> 사용자 관리</a>
+    <div class="side-head">
+      <a class="side-logo" href="/"><span>{{ app_emoji }}</span> {{ app_name }}</a>
+      <button type="button" class="tb-btn" data-side-toggle title="접기 ( [ ">«</button>
+    </div>
+    {% if sc.space %}
+      <div class="rowmenu side-space-head" data-rowmenu>
+        <button type="button" class="ssh" data-rowmenu-btn>
+          <span class="ssh-ico">{{ sc.space.icon }}</span>
+          <b>{{ sc.space.name }}</b>
+          <span class="caret">▾</span>
+        </button>
+        <span class="rowmenu-pop">
+          <a href="/spaces/{{ sc.space.key }}">🏠 스페이스 홈</a>
+          {% if sc.role == 'admin' %}
+          <a href="/spaces/{{ sc.space.key }}/members">👥 구성원/권한</a>
+          {% endif %}
+          <span class="sep"></span>
+          <form method="post" action="/watch/toggle" class="inline pop-form">
+            <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
+            <input type="hidden" name="kind" value="space">
+            <input type="hidden" name="target_id" value="{{ sc.space.id }}">
+            <button type="submit">{{ '👁 워치 해제' if sc.watched_space else '👁 워치' }}</button>
+          </form>
+        </span>
+      </div>
+      <div class="side-sec">
+        <span>페이지</span>
+        <a class="side-sec-link" href="/spaces/{{ sc.space.key }}">Content</a>
+        {% if sc.role in ('editor', 'admin') %}
+        <a class="side-sec-add" href="/spaces/{{ sc.space.key }}/pages/new" title="페이지 만들기">＋</a>
+        {% endif %}
+      </div>
+      <div class="tree-panel" data-space-key="{{ sc.space.key }}">
+        <div class="tree-tools">
+          <input class="tree-filter" placeholder="필터" title="트리 필터">
+          <button type="button" data-tree="open" title="모두 펼침">펼침</button>
+          <button type="button" data-tree="close" title="모두 접기">접기</button>
+        </div>
+        {% if sc.pages %}
+        {% from 'partials/tree.html' import tree %}
+        {{ tree(sc.by_parent.get(None, []), 0, sc.current, sc.open_ids, sc.by_parent, sc.role) }}
+        {% else %}
+        <p class="muted tree-empty">아직 페이지가 없어.</p>
+        {% endif %}
+      </div>
+      <div class="side-sec"><span>단축키</span></div>
+      {% for p in sc.recent[:4] %}
+      <a class="side-item side-recent" href="/pages/{{ p.id }}">{{ p.icon }} {{ p.title }}</a>
+      {% endfor %}
+    {% else %}
+      <a class="side-item {{ 'on' if request.url.path == '/' }}" href="/"><span class="side-ico">🏠</span> 대시보드</a>
+      <a class="side-item {{ 'on' if request.url.path.startswith('/search') }}" href="/search"><span class="side-ico">⌕</span> 검색</a>
+      <div class="side-sec"><span>최근</span></div>
+      {% for p in sc.recent %}
+      <a class="side-item side-recent" href="/pages/{{ p.id }}">{{ p.icon }} {{ p.title }}</a>
+      {% endfor %}
+      <div class="side-sec"><span>별</span></div>
+      {% for p in sc.starred %}
+      <a class="side-item side-recent" href="/pages/{{ p.id }}">{{ p.icon }} {{ p.title }}</a>
+      {% else %}
+      <p class="muted side-empty">워치한 페이지가 여기 모여.</p>
+      {% endfor %}
+      <div class="side-sec"><span>스페이스</span></div>
+      {% for s in sc.spaces %}
+      <a class="side-item" href="/spaces/{{ s.key }}"><span class="side-ico">{{ s.icon }}</span> {{ s.name }}</a>
+      {% endfor %}
+      <a class="side-item side-new" href="/spaces/new"><span class="side-ico">＋</span> 새 스페이스</a>
+      {% if u.is_admin %}
+      <div class="side-sec"><span>관리</span></div>
+      <a class="side-item" href="/admin/users"><span class="side-ico">👥</span> 사용자 관리</a>
+      {% endif %}
     {% endif %}
   </aside>
 {% endif %}

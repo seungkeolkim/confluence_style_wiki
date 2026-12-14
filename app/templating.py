@@ -50,6 +50,65 @@ def _side_spaces(request: Request):
 templates.env.globals["side_spaces"] = _side_spaces
 
 
+def _side_ctx(request: Request):
+    """사이드바 컨텍스트 — 스페이스 안이면 스페이스 헤더+트리, 밖이면 홈 메뉴.
+
+    컨플루언스: 스페이스 안에서는 페이지 트리 전체가 좌측 네비게이션에 산다.
+    """
+    from .deps import ancestors, role_of, viewable_filter
+    from .models import Page, PageWatch, Space, SpaceMember, SpaceWatch, User
+
+    uid = request.session.get("uid")
+    empty = {"space": None, "role": None, "by_parent": {}, "current": None,
+             "open_ids": set(), "pages": [], "spaces": [], "starred": [],
+             "recent": [], "watched_space": False}
+    if not uid:
+        return empty
+    path = request.url.path
+    with SessionLocal() as db:
+        user = db.get(User, uid)
+        if user is None:
+            return empty
+        space = current = None
+        open_ids = set()
+        if path.startswith("/spaces/"):
+            key = path[len("/spaces/"):].split("/")[0]
+            space = db.execute(select(Space).where(Space.key == key)).scalar_one_or_none()
+        elif path.startswith("/pages/"):
+            pid = path[len("/pages/"):].split("/")[0]
+            if pid.isdigit():
+                page = db.get(Page, int(pid))
+                if page is not None:
+                    space = page.space
+                    current = page
+                    open_ids = {a.id for a in ancestors(db, page)} | {page.id}
+        spaces = _side_spaces(request)
+        starred = [w.page for w in db.execute(
+            select(PageWatch).where(PageWatch.user_id == uid)).scalars() if w.page]
+        sids = [s.id for s in spaces]
+        recent = []
+        if sids:
+            recent = list(db.execute(
+                select(Page).where(Page.space_id.in_(sids))
+                .order_by(Page.updated_at.desc()).limit(6)).scalars())
+        role = role_of(db, user, space) if space else None
+        pages = viewable_filter(
+            db, list(db.execute(
+                select(Page).where(Page.space_id == space.id)
+                .order_by(Page.rank, Page.id)).scalars()), user) if space else []
+        by_parent = {}
+        for p in pages:
+            by_parent.setdefault(p.parent_id, []).append(p)
+        watched_space = bool(space and db.execute(select(SpaceWatch).where(
+            SpaceWatch.space_id == space.id, SpaceWatch.user_id == uid)).scalar_one_or_none())
+        return {"space": space, "role": role, "by_parent": by_parent, "current": current,
+                "open_ids": open_ids, "pages": pages, "spaces": spaces, "starred": starred,
+                "recent": recent, "watched_space": watched_space}
+
+
+templates.env.globals["side_ctx"] = _side_ctx
+
+
 def _notif_state(request: Request):
     """상단 벨 — 읽지 않은 수 + 최근 항목."""
     from .models import Notif, Page, Space

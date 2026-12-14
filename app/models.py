@@ -163,6 +163,8 @@ class PageWatch(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
 
+    page: Mapped[Page] = relationship()
+
 
 class SpaceWatch(Base):
     __tablename__ = "space_watchers"
@@ -172,6 +174,8 @@ class SpaceWatch(Base):
     space_id: Mapped[int] = mapped_column(ForeignKey("spaces.id"), index=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
+
+    space: Mapped[Space] = relationship()
 
 
 class Notif(Base):

@@ -1,5 +1,4 @@
 {% extends 'base.html' %}
-{% from 'partials/tree.html' import tree %}
 {% block title %}{{ page.title }}{% endblock %}
 {% block crumbs %}
 <nav class="crumbs">
@@ -10,8 +9,7 @@
 {% endblock %}
 
 {% block content %}
-<div class="space-layout">
-  {% macro comment_row(c, depth) %}
+{% macro comment_row(c, depth) %}
   <div class="comment {{ 'reply' if depth else '' }}">
     <span class="avatar" style="background: {{ c.author.display_name | avatarcolor }}">{{ c.author.display_name | initial }}</span>
     <div class="comment-body">
@@ -38,18 +36,6 @@
     {% endif %}
   </div>
   {% endmacro %}
-  <aside class="tree-panel" data-space-key="{{ space.key }}">
-    <div class="tree-head">
-      <span>페이지 트리 <span class="badge">{{ pages|length }}</span></span>
-      <span class="tree-tools">
-        <input class="tree-filter" placeholder="필터" title="트리 필터">
-        <button type="button" data-tree="open" title="모두 펼침">펼침</button>
-        <button type="button" data-tree="close" title="모두 접기">접기</button>
-      </span>
-    </div>
-    {{ tree(by_parent.get(None, []), 0, page, open_ids, by_parent, role) }}
-  </aside>
-
   <section class="space-main">
     <div class="page-head">
       <div>
@@ -70,6 +56,12 @@
         <a class="btn" href="/spaces/{{ space.key }}/pages/new?parent={{ page.id }}">＋ 하위</a>
         {% endif %}
         <a class="btn" href="/pages/{{ page.id }}/history">히스토리</a>
+        <form method="post" action="/watch/toggle" class="inline">
+          <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
+          <input type="hidden" name="kind" value="page">
+          <input type="hidden" name="target_id" value="{{ page.id }}">
+          <button class="btn" type="submit">{{ '👁 워치 해제' if watched_page else '👁 워치' }}</button>
+        </form>
         <span class="rowmenu" data-rowmenu>
           <button type="button" class="btn" data-rowmenu-btn title="더보기">⋯</button>
           <span class="rowmenu-pop wide">
@@ -214,9 +206,8 @@
           <button class="btn btn-primary btn-sm" type="submit">등록</button>
         </div>
       </form>
-    </section>
+     </section>
   </section>
-</div>
 
 {#- 페이지 정보 모달 -#}
 <div class="modal" data-modal="info" hidden>

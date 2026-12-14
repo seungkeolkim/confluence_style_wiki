@@ -1,5 +1,4 @@
 {% extends 'base.html' %}
-{% from 'partials/tree.html' import tree %}
 {% block title %}{{ space.name }}{% endblock %}
 
 {% block crumbs %}
@@ -31,24 +30,7 @@
   </div>
 </div>
 
-<div class="space-layout">
-  <aside class="tree-panel" data-space-key="{{ space.key }}">
-    <div class="tree-head">
-      <span>페이지 트리 <span class="badge">{{ pages|length }}</span></span>
-      <span class="tree-tools">
-        <input class="tree-filter" placeholder="필터" title="트리 필터">
-        <button type="button" data-tree="open" title="모두 펼침">펼침</button>
-        <button type="button" data-tree="close" title="모두 접기">접기</button>
-      </span>
-    </div>
-    {% if pages %}{{ tree(by_parent.get(None, []), 0, None, None, by_parent, role) }}{% else %}
-    <p class="muted tree-empty">아직 페이지가 없어.<br>
-      {% if role in ('editor', 'admin') %}<a href="/spaces/{{ space.key }}/pages/new">새 페이지</a>를 만들어봐.{% endif %}
-    </p>
-    {% endif %}
-  </aside>
-
-  <section class="space-main">
+<div class="space-main">
     {% if role == 'admin' %}
     <details class="settings">
       <summary>⚙ 스페이스 설정</summary>
@@ -96,6 +78,5 @@
       {% endfor %}
       </tbody>
     </table>
-  </section>
 </div>
 {% endblock %}

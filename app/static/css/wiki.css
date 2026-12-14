@@ -638,3 +638,35 @@ body.focus .tox-tinymce { min-height: 66vh; }
 /* ── 코멘트 스레드 래퍼 ── */
 .comment .replies { flex-basis: 100%; min-width: 0; }
 .comment .replies .comment { border-top: 1px dashed var(--border-2); }
+
+/* ── 컨플루언스 내비: 톱바 / 컨텍스트 사이드바 ── */
+.tb-btn { border: 0; background: none; cursor: pointer; font-size: 15px; padding: 5px 8px; border-radius: 4px; color: var(--text-2); }
+.tb-btn:hover { background: var(--side-bg); color: var(--text); }
+.tb-link { color: var(--text-2); text-decoration: none; font-size: 13px; padding: 5px 9px; border-radius: 5px; }
+.tb-link:hover, .tb-link.on { background: var(--side-bg); color: var(--text); }
+.tb-switch { display: flex; gap: 6px; align-items: center; border: 1px solid transparent; background: none; cursor: pointer;
+  font: inherit; font-size: 13px; font-weight: 600; color: var(--text); padding: 5px 9px; border-radius: 5px; }
+.tb-switch:hover { background: var(--side-bg); }
+.tb-switch-ico { font-size: 15px; }
+.tb-create { font-size: 16px; }
+.rowmenu-pop a.on { background: var(--primary-soft); color: var(--primary); }
+.side-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 0 6px 8px; }
+.side-logo { display: flex; gap: 6px; align-items: center; font-weight: 800; font-size: 14.5px; color: var(--text); text-decoration: none; }
+.side-space-head { margin: 0 0 4px; }
+.ssh { display: flex; width: 100%; gap: 7px; align-items: center; border: 0; background: none; cursor: pointer;
+  font: inherit; font-size: 13.5px; padding: 6px 8px; border-radius: 5px; color: var(--text); }
+.ssh:hover { background: var(--side-bg); }
+.ssh-ico { font-size: 16px; }
+.side-space-head .rowmenu-pop { left: 0; right: auto; }
+.side-sec { display: flex; align-items: center; gap: 6px; font-size: 10.5px; font-weight: 700;
+  color: var(--muted); letter-spacing: .05em; margin: 12px 8px 4px; }
+.side-sec-link { margin-left: auto; color: var(--muted); text-decoration: none; font-weight: 600; }
+.side-sec-link:hover, .side-sec-add:hover { color: var(--primary); }
+.side-sec-add { color: var(--muted); text-decoration: none; font-size: 12px; }
+.side-recent { font-size: 12.5px; }
+.side-empty { font-size: 11.5px; margin: 2px 8px 6px; }
+.sidebar { width: 272px; }
+.sidebar .tree-panel { border: 0; background: none; padding: 0 4px; position: static; box-shadow: none; }
+.sidebar .tree-tools { display: flex; gap: 4px; padding: 0 6px 6px; }
+body.side-collapsed .sidebar { display: none; }
+.space-main { max-width: 1100px; }
