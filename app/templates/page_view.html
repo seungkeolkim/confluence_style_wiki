@@ -62,6 +62,8 @@
           <input type="hidden" name="target_id" value="{{ page.id }}">
           <button class="btn" type="submit">{{ '👁 워치 해제' if watched_page else '👁 워치' }}</button>
         </form>
+        <button class="btn" type="button" data-expand="open" title="펼침 전체 펼치기">펼치기</button>
+        <button class="btn" type="button" data-expand="close" title="펼침 전체 접기">접기</button>
         <span class="menu-wrap" data-menu-wrap>
           <button type="button" class="btn" data-menu-wrap-btn title="더보기">⋯</button>
           <span class="menu-pop wide">

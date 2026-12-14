@@ -32,7 +32,7 @@ _CSS = CSSSanitizer(
 )
 
 _ALLOWED_ATTRS = {
-    "*": ["class", "style", "title", "id", "dir", "data-mark", "data-toc"],
+    "*": ["class", "style", "title", "id", "dir", "data-mark", "data-toc", "data-parent"],
     "a": ["href", "target", "rel", "name", "id"],
     "img": ["src", "alt", "width", "height", "loading"],
     "td": ["colspan", "rowspan", "width", "height", "valign"],

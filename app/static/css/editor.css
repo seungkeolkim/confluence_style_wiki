@@ -91,3 +91,8 @@ span.inline-mark-done { background: #e9f2ff; opacity: .55; }
 /* ── 컬럼 레이아웃(에디터 내부) ── */
 #tox .wiki-columns { display: flex; gap: 12px; margin: .7em 0; }
 #tox .wiki-col { flex: 1; min-width: 0; border: 1px dashed #c1c7d0; border-radius: 4px; padding: 2px 8px; }
+/* ── 표 안 위젯/펼침 — 셀 안에 펼쳐도 깨지지 않게 ── */
+#tox td details, #tox th details { margin: 4px 0; }
+#tox td details summary, #tox th details summary { cursor: pointer; font-weight: 600; }
+#tox td .wiki-children, #tox th .wiki-children { background: #f7f8f9; }
+#tox .table-bar { z-index: 40; }

@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from ..config import UPLOAD_DIR, UPLOAD_MAX_MB
 from ..db import get_db
-from ..dependencies import current_user, ensure_role, flash, page_access, page_or_404, pop_flash, role_of
+from ..dependencies import current_user, ensure_role, flash, page_access, page_or_404, pop_flash, role_of, space_or_404
 from ..models import Attachment, Page, User
 from ..notifiers import notify_page
 from ..templating import templates
@@ -29,7 +29,7 @@ def _safe_filename(name: str) -> str:
     return name[:200] or "file"
 
 
-def _store(file: UploadFile, page_id: int, uploader_id: int) -> Attachment:
+def _store(file: UploadFile, page_id: int | None, uploader_id: int) -> Attachment:
     data = file.file.read(_MAX_BYTES + 1)
     if len(data) > _MAX_BYTES:
         raise HTTPException(413, detail=f"파일 크기는 {UPLOAD_MAX_MB}MB 이하예요.")
@@ -74,16 +74,25 @@ def upload_attachments(
 
 @router.post("/api/attachments/upload")
 def api_upload(
-    page_id: int = Form(...),
+    page_id: int = Form(0),
+    space_key: str = Form(""),
     csrf: str = Form(""),
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
     user: User = Depends(current_user),
 ):
-    """TinyMCE images_upload_handler 가 호출 — JSON {location} 반환."""
-    page = page_or_404(db, page_id)
-    ensure_role(db, user, page.space, "editor")
-    att = _store(file, page.id, user.id)
+    """TinyMCE images_upload_handler 가 호출 — JSON {location} 반환.
+
+    page_id=0 이면 드래프트(새 페이지 작성 중) — 첨부만 만들어두고
+    저장할 때 페이지로 걸린다(페이지 저장 전에는 본문에도 안 남음).
+    """
+    page = page_or_404(db, page_id) if page_id else None
+    if page is not None:
+        ensure_role(db, user, page.space, "editor")
+    else:
+        space = space_or_404(db, space_key)
+        ensure_role(db, user, space, "editor")
+    att = _store(file, page.id if page else None, user.id)
     db.add(att)
     db.commit()
     return JSONResponse({
@@ -99,7 +108,9 @@ def download(aid: int, db: Session = Depends(get_db), user: User = Depends(curre
     if att is None:
         raise HTTPException(404, detail="첨부파일을 찾을 수 없어요.")
     page = att.page
-    if role_of(db, user, page.space) is None:
+    if page is not None and role_of(db, user, page.space) is None:
+        raise HTTPException(403, detail="구성원만 받을 수 있어요.")
+    if page is None and att.uploaded_by != user.id and not user.is_admin:
         raise HTTPException(403, detail="구성원만 받을 수 있어요.")
     path = UPLOAD_DIR / att.storage_name
     if not path.exists():
@@ -118,7 +129,9 @@ def raw(aid: int, db: Session = Depends(get_db), user: User = Depends(current_us
     if att is None:
         raise HTTPException(404, detail="첨부파일을 찾을 수 없어요.")
     page = att.page
-    if role_of(db, user, page.space) is None:
+    if page is not None and role_of(db, user, page.space) is None:
+        raise HTTPException(403, detail="구성원만 볼 수 있어요.")
+    if page is None and att.uploaded_by != user.id and not user.is_admin:
         raise HTTPException(403, detail="구성원만 볼 수 있어요.")
     path = UPLOAD_DIR / att.storage_name
     if not path.exists():
@@ -139,12 +152,13 @@ def delete_attachment(
     if att is None:
         raise HTTPException(404, detail="첨부파일을 찾을 수 없어요.")
     page = att.page
-    role = role_of(db, user, page.space)
+    role = role_of(db, user, page.space) if page is not None else ("admin" if user.is_admin else None)
     if role is None:
         raise HTTPException(403, detail="구성원만 지울 수 있어요.")
-    cv, ce = page_access(db, page, user)
-    if not ce:
-        raise HTTPException(403, detail="편집이 막힌 페이지예요.")
+    if page is not None:
+        cv, ce = page_access(db, page, user)
+        if not ce:
+            raise HTTPException(403, detail="편집이 막힌 페이지예요.")
     if att.uploaded_by != user.id and role != "admin":
         raise HTTPException(403, detail="올린 사람(또는 스페이스 관리자)만 지울 수 있어요.")
     path = UPLOAD_DIR / att.storage_name
@@ -156,4 +170,4 @@ def delete_attachment(
         except OSError:
             pass
     flash(request, "첨부파일을 지웠어요.", "ok")
-    return RedirectResponse(f"/pages/{page.id}#attachments", status_code=303)
+    return RedirectResponse(f"/pages/{page.id}#attachments" if page else "/", status_code=303)

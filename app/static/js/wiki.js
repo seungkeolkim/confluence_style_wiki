@@ -328,4 +328,48 @@
     postForm("/pages/" + dragId + "/reorder-to", { sibling_id: sib, pos: pos });
     dragId = null;
   });
+
+  /* ── 위젯: 하위 페이지 목록 (뷰 + 에디터 iframe) ── */
+  function fillChildrenIn(root) {
+    root.querySelectorAll(".wiki-children").forEach(function (el) {
+      if (el.dataset.filled) return;
+      el.dataset.filled = "1";
+      var pid = el.dataset.parent;
+      if (!pid || pid === "0") {
+        el.innerHTML = "<span class=\"muted\">저장하면 하위 페이지가 목록으로 나와요.</span>";
+        return;
+      }
+      fetch("/pages/" + pid + "/children.json", { credentials: "same-origin" })
+        .then(function (r) { return r.ok ? r.json() : []; })
+        .then(function (rows) {
+          if (!rows.length) { el.innerHTML = "<span class=\"muted\">하위 페이지가 없어요.</span>"; return; }
+          el.innerHTML = "<b class=\"wc-title\">🌿 하위 페이지</b><ul>" + rows.map(function (p) {
+            return "<li>" + p.icon + " <a href=\"/pages/" + p.id + "\">" + p.title + "</a></li>";
+          }).join("") + "</ul>";
+        })
+        .catch(function () {});
+    });
+  }
+  function fillChildren() {
+    fillChildrenIn(document);
+    var fr = document.querySelector(".tox-edit-area__iframe");
+    if (fr && fr.contentDocument) fillChildrenIn(fr.contentDocument);
+  }
+  /* ── 전체 펼침/접기 ── */
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-expand]");
+    if (!b) return;
+    var open = b.dataset.expand === "open";
+    document.querySelectorAll("details").forEach(function (d) { d.open = open; });
+    var fr = document.querySelector(".tox-edit-area__iframe");
+    if (fr && fr.contentDocument) {
+      fr.contentDocument.querySelectorAll("details").forEach(function (d) { d.open = open; });
+    }
+  });
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", fillChildren);
+  else fillChildren();
+  var edPoll = setInterval(function () {
+    if (window.tinymce && tinymce.get && tinymce.get("body")) { fillChildren(); }
+  }, 900);
+  setTimeout(function () { clearInterval(edPoll); }, 15000);
 })();

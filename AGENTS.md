@@ -3,7 +3,7 @@
 컨플루언스 흉내 위키/협업툴 장난감 서비스. 파이썬(FastAPI+Jinja2), 도커 구동.
 
 ## 상태
-- **구현 완료 + 브라우저 검증 105/105 PASS** (2026-12-14). `docker compose up -d` → <http://127.0.0.1:9088>.
+- **구현 완료 + 브라우저 검증 118/118 PASS** (2026-12-14). `docker compose up -d` → <http://127.0.0.1:9088>.
 - 컨플루언스 갭 1차: 슬래시(`/`), `@` 멘션, 인라인 코멘트(버블→마커→해결), 목차/펼침/패널/상태/파일 칩, 트리 DnD+필터+행 메뉴, 이동 모달(스페이스×상위), 복사, 이름 인라인, 히스토리 메모+복원 메모+버전 삭제(재번등), 페이지 정보 모달, 뷰 좌측 트리.
 - 컨플루언스 갭 2차: **포커스 모드, 컬럼 레이아웃(2/3), 이미지 리사이즈 핸들(6방향+칩), 셀 병합/분할 컨텍스트 바, 코멘트 스레드(대답), 워치+벨 알림(배지/모두읽음), 페이지 단위 제한(보기/편집×역할/구성원, 트리·검색 필터)**.
 - 컨플루언스 내비 정렬(3차): **톱바** `⧉토글/[키·로고·홈·스페이스 스위처·＋만들기·검색·벨·프로필` + **좌측 컨텍스트 사이드바** — 스페이스 안에서는 **스페이스 헤더(••=홈/구성원/워치)+페이지 트리 전체+단축키**, 밖에서는 대시보드/검색/최근/별(워치)/스페이스/관리. 콘텐츠는 풀폭(트리 패널 제거).
@@ -68,7 +68,10 @@ docker exec confluence-toy-db psql -U wiki -d wiki -c '\dt'
 - **이름 바꾸기 함정**(치환 스크립트로 훑을 때): `u.`가 `menu.`/`state.` 중간을 노림 · 매크로 이름(`rowmenu`)은 대시 금지 · 지역변수 `sc.`·`sc ?`·`(sc)` 형태 누락 주의 · 헤더 키 `X-CSRF-Token` 중간 `CSRF` · `__tablename__` 문자열은 클래스 치환과 별개
 
 ## 검증 체크리스트 (바꿀 때 돌릴 것)
-- 라우터/모델 수정 → `node verify.mjs` (105체크, 스크린샷 `data/shots/`)
+- 라우터/모델 수정 → `node verify.mjs` (118체크, 스크린샷 `data/shots/`)
+- **에디터 헤드리스 함정**: 슬래시 오픈은 `ed.dispatch("KeyDown", {key:"/"...})`(preventDefault/isImmediatePropagationStopped 스텁 필수) + 쿼리는 `InputEvent("input",{data})` — 실제 타입은 프레임 포커스 퀴크로 새는 경우 다수. 표 바/존 클릭도 `evaluate(...click())` (quickbar 선택 툴바가 오버레이로 가림). 발행은 `form.requestSubmit()`.
+- **표 존/바**: 호버는 `mousemove`(entry 1건은 BODY일 수 있음), 존은 호스트 오버레이 — 바 버튼 클릭 시 포커스가 호스트로 가므로 슬래시 재오픈 전 `ed.focus()+setRng` 필수.
+- **드래프트 생성**: `GET /spaces/{key}/pages/new` = 에디터(폼 아님), `POST` 시 본문+라벨+`draft_ts`로 저장·`page_id` NULL 첨부 재연결 — 저장 전에는 페이지 행 없음.
 - sanitize/템플릿 수정 → 시드 페이지 '표와 이미지'(/pages/2)의 표·색상·이미지가 뷰에서 살아있는지
 - 시드 수정 → 볼륨 삭제 후 재시작으로 재현
 - **verify.mjs 헤드리스 퀴크**: `page.type`은 키 입력이 새서 → `setVal`(입력 후 값 검증+세팅 폴백), `loginAs`는 값 evaluate-세팅. `clickNav`는 클릭 유실(플래시 페이드 레이아웃 시프트) 대비 재시도+`form.requestSubmit()` 폴백. 표 삽입은 대화상자/`insertTable` API가 아니라 **툴바 `테이블` → 계층메뉴(`.tox-collection__item`) → hover → `.tox-insert-table-picker` 그리드**(셀 `aria-label="N columns, M rows"`). 에디터 iframe은 `.tox-edit-area__iframe`, 한국어 확인은 `tinymce.get('body').translate('Bold')==='굵게'`.

@@ -1,10 +1,12 @@
 """페이지 — 생성/조회/편집/삭제/정렬 + 히스토리/diff/복원 + 코멘트 + 라벨."""
 import os
 from pathlib import Path
+from types import SimpleNamespace
+from datetime import datetime
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import JSONResponse, RedirectResponse
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from ..config import UPLOAD_DIR, UPLOAD_MAX_MB
@@ -50,6 +52,16 @@ def _opt_int(v) -> int | None:
     try:
         return int(v) if v not in (None, "") else None
     except (TypeError, ValueError):
+        return None
+
+
+def _iso_or_none(v: str) -> datetime | None:
+    v = (v or "").strip()
+    if not v:
+        return None
+    try:
+        return datetime.fromisoformat(v)
+    except ValueError:
         return None
 
 
@@ -119,19 +131,33 @@ def new_page_form(
     db: Session = Depends(get_db),
     user: User = Depends(current_user),
 ):
+    """드래프트 에디터 — 저장 전에는 페이지가 생기지 않는다 (컨플루언스식)."""
     space = space_or_404(db, key)
-    ensure_role(db, user, space, "editor")
+    role = ensure_role(db, user, space, "editor")
     pages = list(
         db.execute(select(Page).where(Page.space_id == space.id).order_by(Page.rank, Page.id)).scalars()
     )
     raw_parent = (request.query_params.get("parent") or "").strip()
+    parent_id = _opt_int(raw_parent)
+    parent_choices = [(p, len(ancestors(db, p))) for p in pages]
+    draft = SimpleNamespace(
+        id=0, title="", icon="📄", parent_id=parent_id, body_html="",
+    )
     return templates.TemplateResponse(
         request,
-        "page_new.html",
+        "page_edit.html",
         {
-            "user": user, "space": space, "pages": pages,
-            "parent_id": _opt_int(raw_parent),
+            "user": user, "page": draft, "space": space, "role": role,
+            "parent_choices": parent_choices, "label_names": "",
+            "members": [
+                {"id": m.user.id, "name": m.user.display_name}
+                for m in db.execute(
+                    select(SpaceMember).where(SpaceMember.space_id == space.id)
+                ).scalars()
+            ],
             "role_label": ROLE_LABEL, "flashes": pop_flash(request),
+            "version_count": 0, "draft": True,
+            "draft_ts": utcnow().isoformat(),
         },
     )
 
@@ -145,6 +171,9 @@ def new_page(
     title: str = Form(""),
     parent_id: str = Form(""),
     icon: str = Form("📄"),
+    body_html: str = Form(""),
+    labels: str = Form(""),
+    draft_ts: str = Form(""),
 ):
     space = space_or_404(db, key)
     ensure_role(db, user, space, "editor")
@@ -155,18 +184,55 @@ def new_page(
     parent = db.get(Page, _opt_int(parent_id)) if _opt_int(parent_id) else None
     if parent is not None and parent.space_id != space.id:
         parent = None
+    clean = fill_toc(ensure_heading_ids(sanitize_html(body_html)))
+    text = html_to_text(clean)
     page = Page(
         space_id=space.id, parent_id=parent.id if parent else None,
         title=title, icon=icon.strip()[:16] or "📄",
+        body_html=clean, body_text=text,
         rank=_next_rank(db, space.id, parent.id if parent else None),
         created_by=user.id,
     )
     db.add(page)
     db.flush()
-    db.add(PageVersion(page_id=page.id, number=1, title=title, body_html="", body_text="",
+    db.add(PageVersion(page_id=page.id, number=1, title=title, body_html=clean, body_text=text,
                        action="create", author_id=user.id))
+    for name in (n.strip() for n in labels.split(",")):
+        if name:
+            db.add(Label(page_id=page.id, name=name[:40]))
+    # 드래프트 중 올린 첨부(page_id 없음)를 새 페이지로 걸기
+    dt = _iso_or_none(draft_ts)
+    if dt is not None:
+        db.execute(
+            update(Attachment)
+            .where(
+                Attachment.page_id.is_(None),
+                Attachment.uploaded_by == user.id,
+                Attachment.created_at >= dt,
+            )
+            .values(page_id=page.id)
+        )
     db.commit()
-    return RedirectResponse(f"/pages/{page.id}/edit", status_code=303)
+    return RedirectResponse(f"/pages/{page.id}", status_code=303)
+
+
+@router.get("/pages/{page_id}/children.json")
+def page_children_json(
+    page_id: int, db: Session = Depends(get_db), user: User = Depends(current_user),
+):
+    """위젯 '하위 페이지' — 자식 목록 JSON."""
+    page = page_or_404(db, page_id)
+    space = page.space
+    if role_of(db, user, space) is None:
+        raise HTTPException(403, detail="구성원만 볼 수 있는 스페이스예요.")
+    kids = list(
+        db.execute(
+            select(Page).where(Page.parent_id == page_id).order_by(Page.rank, Page.id)
+        ).scalars()
+    )
+    return JSONResponse([
+        {"id": p.id, "title": p.title, "icon": p.icon} for p in kids
+    ])
 
 
 @router.get("/pages/{page_id}")

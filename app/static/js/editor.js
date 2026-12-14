@@ -6,6 +6,7 @@
   if (!form || !window.tinymce) return;
 
   var PAGE_ID = form.dataset.pageId;
+  var SPACE_KEY = form.dataset.spaceKey || "";
   var CSRF_TOKEN = (document.querySelector('meta[name="csrf-token"]') || {}).content || "";
   var ta = document.getElementById("body");
   if (ta) ta.style.visibility = "visible";
@@ -49,6 +50,7 @@
     var fd = new FormData();
     fd.append("file", file, file.name);
     fd.append("page_id", PAGE_ID);
+    fd.append("space_key", SPACE_KEY);
     fd.append("csrf", CSRF_TOKEN);
     var xhr = new XMLHttpRequest();
     xhr.withCredentials = true;
@@ -205,6 +207,9 @@
         { k: "주간 보고", d: "템플릿", ico: "📊", run: function () { ed.insertContent(TEMPLATES[1].content); } },
         { k: "빈 표 (3×3)", d: "템플릿", ico: "⊞", run: function () { ed.insertContent(TEMPLATES[2].content); focusFirstCell(); } },
         { k: "구분선", d: "가로 줄", ico: "—", run: function () { ed.insertContent("<hr>"); } },
+        { k: "하위 페이지", d: "자식 페이지 목록 위젯", ico: "🌿", run: function () {
+            ed.insertContent("<div class=\"wiki-children\" data-parent=\"" + PAGE_ID + "\"></div><p><br data-mce-bogus=\"1\"/></p>");
+          } },
         { k: "2컬럼 레이아웃", d: "좌우 2칸", ico: "▥", run: function () { cols(2); } },
         { k: "3컬럼 레이아웃", d: "좌우 3칸", ico: "▦", run: function () { cols(3); } },
       ];
@@ -277,6 +282,7 @@
         query = ""; activeIndex = 0;
       }
       function renderMenu(rect) {
+        if (!rect || !rect.width) rect = ed.container.getBoundingClientRect();
         if (!menu) {
           menu = document.createElement("div");
           menu.className = "slashmenu";
@@ -333,6 +339,10 @@
             e.preventDefault();
             return;
           }
+          if (ke === " " || ke === "/") { closeMenu(); return; }
+          /* 쿼리 글자(한글 IME·ascii·단문자) — 메뉴를 유지하고 input 이벤트가 이어받음.
+             예전엔 아무 키나 눌러도 closeMenu()라 목록이 금방 죽었다. */
+          if (ke.length <= 2 || ke === "Process" || ke === "229" || ke === "Unidentified") return;
           closeMenu();
         } else if (ke === "/") {
           openMenu();
@@ -355,13 +365,17 @@
           if (d === " ") { closeMenu(); return; }
           query += d;
           activeIndex = 0;
-          /* 방금 들어간 글짜 지우기 (쿼리만 남긴다) */
+          /* 방금 들어간 글짜 지우기 (쿼리만 남긴다) — 실제 삽입된 글짜일 때만 */
           try {
             var r = ed.selection.getRng();
-            if (r.startContainer.nodeType === 3 && r.startOffset >= d.length) {
-              r.setStart(r.startContainer, r.startOffset - d.length);
-              r.setEnd(r.startContainer, r.startOffset);
-              r.deleteContents();
+            if (r.startContainer.nodeType === 3) {
+              var txt0 = r.startContainer.textContent;
+              var off0 = r.startOffset;
+              if (off0 >= d.length && txt0.slice(off0 - d.length, off0) === d) {
+                r.setStart(r.startContainer, off0 - d.length);
+                r.setEnd(r.startContainer, off0);
+                r.deleteContents();
+              }
             }
           } catch (e) {}
           renderMenu(ed.selection.getBoundingClientRect());
@@ -674,16 +688,101 @@
         ed.nodeChanged();
         removeTableBar();
       }
-      function showTableBar() {
-        var sel = selectedCells();
-        window.__lastSc = sel ? { covered: sel.covered.length, c0: sel.c0, c1: sel.c1 } : null;
+      function mkBtn(label, fn, title) {
+        var b = document.createElement("button");
+        b.type = "button";
+        b.textContent = label;
+        if (title) b.title = title;
+        b.onmousedown = function (e) { e.preventDefault(); };
+        b.onclick = function () { fn(); };
+        return b;
+      }
+      function clearDragSel() {
+        ed.getBody().querySelectorAll(".drag-sel").forEach(function (el) { el.classList.remove("drag-sel"); });
+      }
+      function rcOf(g, el) {
+        for (var ri = 0; ri < g.rows.length; ri++) {
+          for (var ci = 0; ci < 80; ci++) {
+            var cv = g.cover[ri] && g.cover[ri][ci];
+            if (cv && cv.el === el) return { r: ri, c: ci };
+          }
+        }
+        return null;
+      }
+      function selFromRect(table, g, a, b) {
+        var r0 = Math.min(a.r, b.r), r1 = Math.max(a.r, b.r);
+        var c0 = Math.min(a.c, b.c), c1 = Math.max(a.c, b.c);
+        var covered = [];
+        for (var ri = r0; ri <= r1; ri++) {
+          for (var ci = c0; ci <= c1; ci++) {
+            var cv = g.cover[ri] && g.cover[ri][ci];
+            if (cv && covered.indexOf(cv.el) < 0) covered.push(cv.el);
+          }
+        }
+        var first = null;
+        for (var r2 = r0; r2 <= r1 && !first; r2++) {
+          for (var c2 = c0; c2 <= c1; c2++) {
+            var cv2 = g.cover[r2] && g.cover[r2][c2];
+            if (cv2 && cv2.top) { first = cv2.el; break; }
+          }
+        }
+        return { table: table, g: g, r0: r0, r1: r1, c0: c0, c1: c1,
+                 first: first || covered[0], covered: covered };
+      }
+      function equalizeColumns(sel) {
+        var ncols = 0;
+        sel.g.cover.forEach(function (row) {
+          Object.keys(row).forEach(function (k) { ncols = Math.max(ncols, Number(k) + 1); });
+        });
+        for (var ci = 0; ci < ncols; ci++) {
+          var w = 0;
+          for (var ri = 0; ri < sel.g.rows.length; ri++) {
+            var cv = sel.g.cover[ri] && sel.g.cover[ri][ci];
+            if (cv && cv.top) w = Math.max(w, cv.el.getBoundingClientRect().width);
+          }
+          if (!w) continue;
+          for (var rj = 0; rj < sel.g.rows.length; rj++) {
+            var cv2 = sel.g.cover[rj] && sel.g.cover[rj][ci];
+            if (cv2) cv2.el.style.width = Math.round(w) + "px";
+          }
+        }
+        ed.nodeChanged();
         removeTableBar();
-        if (!sel || !sel.first) return;
+      }
+      function setCellBg(sel, color) {
+        sel.covered.forEach(function (el) {
+          if (color) el.style.backgroundColor = color;
+          else el.style.backgroundColor = "";
+        });
+        ed.nodeChanged();
+        removeTableBar();
+      }
+      function addRow(sel, below) {
+        var g = sel.g;
+        var ref = below ? g.rows[g.rows.length - 1] : g.rows[0];
+        var tr = ed.dom.create("tr", {}, ed.dom.create("br", null, ""));
+        for (var i = 0; i < ref.cells.length; i++) {
+          tr.appendChild(ed.dom.create("td", {}, ed.dom.create("br", null, "")));
+        }
+        ref.tr.parentNode.insertBefore(tr, below ? ref.tr.nextSibling : ref.tr);
+        ed.nodeChanged();
+        removeTableBar();
+      }
+      function addCol(sel, right) {
+        sel.g.rows.forEach(function (row) {
+          var ref = right ? row.cells[row.cells.length - 1] : row.cells[0];
+          var td = ed.dom.create("td", {}, ed.dom.create("br", null, ""));
+          ref.parentNode.insertBefore(td, right ? ref.nextSibling : ref);
+        });
+        ed.nodeChanged();
+        removeTableBar();
+      }
+      var BG_COLORS = ["#e9f2ff", "#e3fced", "#fff0b3", "#ffebe6", "#f4f5f7"];
+      function renderBar(sel) {
         var c = parseInt(sel.first.getAttribute("colspan") || "1", 10);
         var rs = parseInt(sel.first.getAttribute("rowspan") || "1", 10);
         var canMerge = sel.covered.length >= 2;
         var canSplit = c > 1 || rs > 1;
-        if (!canMerge && !canSplit) return;
         var r = sel.first.getBoundingClientRect();
         var cont = ed.container.getBoundingClientRect();
         var frEl = document.querySelector(".tox-edit-area__iframe");
@@ -692,25 +791,131 @@
         tableBar.className = "table-bar";
         tableBar.style.position = "absolute";
         tableBar.style.left = Math.max(4, fr.x + r.left - cont.left) + "px";
-        tableBar.style.top = Math.max(4, fr.y + r.top - cont.top - 30) + "px";
+        tableBar.style.top = Math.max(4, fr.y + r.top - cont.top - 34) + "px";
+        tableBar.appendChild(mkBtn("⇔", function () { equalizeColumns(sel); }, "컬럼 너비 동일하게"));
+        tableBar.appendChild(mkBtn("＋행", function () { addRow(sel, true); }, "행 아래 추가"));
+        tableBar.appendChild(mkBtn("＋열", function () { addCol(sel, true); }, "열 오른쪽 추가"));
         if (canMerge) {
-          var bm = document.createElement("button");
-          bm.type = "button";
-          bm.textContent = "▦ 병합 (" + sel.covered.length + "칸)";
-          bm.onmousedown = function (e) { e.preventDefault(); };
-          bm.onclick = function () { mergeCells(sel); };
-          tableBar.appendChild(bm);
+          tableBar.appendChild(mkBtn("▦ 병합 (" + sel.covered.length + "칸)", function () { mergeCells(sel); }));
         }
         if (canSplit) {
-          var bs = document.createElement("button");
-          bs.type = "button";
-          bs.textContent = "▤ 분할";
-          bs.onmousedown = function (e) { e.preventDefault(); };
-          bs.onclick = function () { splitCells(sel); };
-          tableBar.appendChild(bs);
+          tableBar.appendChild(mkBtn("▤ 분할", function () { splitCells(sel); }));
         }
+        var sw = document.createElement("span");
+        sw.className = "bar-swatches";
+        BG_COLORS.forEach(function (col) {
+          var s = document.createElement("button");
+          s.type = "button";
+          s.className = "bar-sw";
+          s.style.background = col;
+          s.title = "배경색 " + col;
+          s.onmousedown = function (e) { e.preventDefault(); };
+          s.onclick = function () { setCellBg(sel, col); };
+          sw.appendChild(s);
+        });
+        var s0 = document.createElement("button");
+        s0.type = "button";
+        s0.className = "bar-sw bar-sw-none";
+        s0.textContent = "∅";
+        s0.title = "배경색 지우기";
+        s0.onmousedown = function (e) { e.preventDefault(); };
+        s0.onclick = function () { setCellBg(sel, ""); };
+        sw.appendChild(s0);
+        tableBar.appendChild(sw);
         ed.container.appendChild(tableBar);
       }
+      function showTableBar() {
+        var sel = selectedCells();
+        window.__lastSc = sel ? { covered: sel.covered.length, c0: sel.c0, c1: sel.c1 } : null;
+        removeTableBar();
+        clearDragSel();
+        if (!sel || !sel.first) return;
+        renderBar(sel);
+      }
+      /* ── 표 호버 ＋ 존 (행/열 추가) ── */
+      var zones = null, hoverTable = null, zoneTimer = null;
+      function removeZones() {
+        if (zones) { zones.forEach(function (z) { z.remove(); }); zones = null; }
+      }
+      function frameXY(rect) {
+        var cont = ed.container.getBoundingClientRect();
+        var frEl = document.querySelector(".tox-edit-area__iframe");
+        var fr = frEl ? frEl.getBoundingClientRect() : { x: 0, y: 0 };
+        return { x: fr.x + rect.left - cont.left, y: fr.y + rect.top - cont.top };
+      }
+      function drawZones() {
+        removeZones();
+        if (!hoverTable || !ed.getBody().contains(hoverTable)) return;
+        var g = cellGrid(hoverTable);
+        if (!g.rows.length) return;
+        zones = [];
+        function plus(left, top, fn, title) {          var b = document.createElement("button");
+          b.type = "button";
+          b.className = "table-zone";
+          b.textContent = "+";
+          b.title = title;
+          var p = frameXY({ left: left, top: top });
+          b.style.position = "absolute";
+          b.style.left = p.x + "px";
+          b.style.top = p.y + "px";
+          b.onmousedown = function (e) { e.preventDefault(); };
+          b.onclick = function () { fn(); drawZones(); };
+          ed.container.appendChild(b);
+          zones.push(b);
+        }
+        g.rows.forEach(function (row) {
+          var c = row.cells[row.cells.length - 1];
+          if (!c) return;
+          var r = c.getBoundingClientRect();
+          plus(r.right + 3, r.top + r.height / 2 - 10,
+            function () { addRow({ g: g, covered: [c] }, true); }, "행 아래 추가");
+        });
+        var last = g.rows[g.rows.length - 1];
+        var tb = last.tr.getBoundingClientRect();
+        Object.keys(g.cover[g.rows.length - 1] || {}).map(Number).sort().forEach(function (ci) {
+          var cv = g.cover[g.rows.length - 1][ci];
+          var r = cv.el.getBoundingClientRect();
+          plus(r.left + r.width / 2 - 10, tb.bottom + 3,
+            function () { addCol({ g: g }, true); }, "열 오른쪽 추가");
+        });
+      }
+      function scheduleZones() {
+        clearTimeout(zoneTimer);
+        zoneTimer = setTimeout(drawZones, 140);
+      }
+      /* ── 셀 드래그 선택 → 바 ── */
+      var dragAnchor = null;
+      ed.on("Init", function () {
+        var doc = ed.getDoc();
+        doc.addEventListener("mousedown", function (ev) {
+          var td = ev.target.closest && ev.target.closest("td,th");
+          if (!td) { dragAnchor = null; return; }
+          var table = ed.dom.getParent(td, "table");
+          if (!table) { dragAnchor = null; return; }
+          dragAnchor = { table: table, g: cellGrid(table), a: rcOf(cellGrid(table), td) };
+        });
+        doc.addEventListener("mousemove", function (ev) {
+          /* 호버 존 */
+          var t = ev.target.closest && ev.target.closest("table");
+          if (t) { hoverTable = t; scheduleZones(); }
+          else if (!ev.relatedTarget || !ev.relatedTarget.closest || !ev.relatedTarget.closest("table")) {
+            hoverTable = null;
+            removeZones();
+          }
+          /* 드래그 선택 */
+          if (!dragAnchor) return;
+          var td2 = ev.target.closest && ev.target.closest("td,th");
+          if (!td2 || ed.dom.getParent(td2, "table") !== dragAnchor.table) return;
+          var b = rcOf(dragAnchor.g, td2);
+          if (!b || !dragAnchor.a) return;
+          var sel = selFromRect(dragAnchor.table, dragAnchor.g, dragAnchor.a, b);
+          clearDragSel();
+          sel.covered.forEach(function (el) { el.classList.add("drag-sel"); });
+          removeTableBar();
+          renderBar(sel);
+        });
+        doc.addEventListener("mouseup", function () { dragAnchor = null; });
+      });
       ed.on("SelectionChange", function () {
         clearTimeout(showTableBar.timer);
         showTableBar.timer = setTimeout(showTableBar, 260);
@@ -720,6 +925,9 @@
         clearTimeout(showTableBar.timer);
         showTableBar.timer = setTimeout(showTableBar, 260);
       });
+      /* ── 전체 펼침/접기 (에디터·뷰 공통, 위키 js가 호스트+iframe 둘 다 만짐) ── */
+      var origRemoveTableBar = removeTableBar;
+      removeTableBar = function () { origRemoveTableBar(); clearDragSel(); };
 
     },
   });

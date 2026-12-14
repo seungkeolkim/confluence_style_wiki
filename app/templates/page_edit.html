@@ -1,25 +1,41 @@
 {% extends 'base.html' %}
-{% block title %}편집 — {{ page.title }}{% endblock %}
+{% set draft = draft|default(false) %}
+{% block title %}{{ '새 페이지' if draft else '편집 — ' ~ page.title }}{% endblock %}
 {% block crumbs %}
 <nav class="crumbs">
+  {% if draft %}
+  <a href="/">대시보드</a><span>/</span>
+  <a href="/spaces/{{ space.key }}">{{ space.icon }} {{ space.name }}</a>
+  <span>/</span> <strong>새 페이지</strong>
+  {% else %}
   <a href="/spaces/{{ space.key }}">{{ space.icon }} {{ space.name }}</a>
   <span>/</span> <a href="/pages/{{ page.id }}">{{ page.title }}</a>
   <span>/</span> <strong>편집</strong>
+  {% endif %}
 </nav>
 {% endblock %}
 
 {% block content %}
-<form method="post" action="/pages/{{ page.id }}/edit" id="editor-form" data-page-id="{{ page.id }}">
+<form method="post"
+      action="{{ '/spaces/' ~ space.key ~ '/pages/new' if draft else '/pages/' ~ page.id ~ '/edit' }}"
+      id="editor-form"
+      data-page-id="{{ 0 if draft else page.id }}"
+      data-space-key="{{ space.key }}">
   <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
+  {% if draft %}<input type="hidden" name="draft_ts" value="{{ draft_ts }}">{% endif %}
   <div class="page-head">
     <div class="editor-title-wrap">
       <span class="page-icon">{{ page.icon }}</span>
-      <input class="title-input" name="title" value="{{ page.title }}" required maxlength="200">
+      <input class="title-input" name="title" value="{{ page.title }}"
+             placeholder="{{ '예: 회의록 — 12월 1주차' if draft else '' }}" required maxlength="200"
+             {{ 'autofocus' if draft else '' }}>
     </div>
     <div class="page-actions">
+      <button class="btn" type="button" data-expand="open" title="펼침 전체 펼치기">펼치기</button>
+      <button class="btn" type="button" data-expand="close" title="펼침 전체 접기">접기</button>
       <button class="btn" type="button" data-focus>🎯 포커스</button>
-      <button class="btn btn-primary" type="submit">저장</button>
-      <a class="btn" href="/pages/{{ page.id }}">미리보기</a>
+      <button class="btn btn-primary" type="submit">{{ '저장하고 보기' if draft else '저장' }}</button>
+      {% if not draft %}<a class="btn" href="/pages/{{ page.id }}">미리보기</a>{% endif %}
     </div>
   </div>
 
@@ -32,19 +48,24 @@
       {% endfor %}
     </select>
     <input name="labels" value="{{ label_names }}" class="labels-input" placeholder="라벨 (쉼표로 구분)">
+    {% if not draft %}
     <input name="comment" class="comment-input" placeholder="변경 메모 (히스토리에 표시)" maxlength="80">
     <span class="muted editor-vercount">현재 버전 {{ version_count }}</span>
+    {% else %}
+    <span class="muted editor-draftnote">저장 전에는 어디에도 남지 않아요 — 취소하면 버려요.</span>
+    {% endif %}
   </div>
 
   <textarea id="body" name="body_html">{{ page.body_html }}</textarea>
 
   <div class="editor-actions">
-    <button class="btn btn-primary" type="submit">저장</button>
-    <a class="btn" href="/pages/{{ page.id }}">취소</a>
+    <button class="btn btn-primary" type="submit">{{ '저장하고 보기' if draft else '저장' }}</button>
+    <a class="btn" href="{{ '/spaces/' ~ space.key if draft else '/pages/' ~ page.id }}"
+       {{ 'data-confirm="작성 중인 내용을 버릴까요?"' if draft else '' }}>취소</a>
   </div>
 </form>
 
-{% if role in ('editor', 'admin') %}
+{% if not draft and role in ('editor', 'admin') %}
 <form method="post" action="/pages/{{ page.id }}/delete" class="inline"
       data-confirm="페이지와 하위 페이지·버전·코멘트·첨부를 다 지울까요?">
   <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
@@ -53,9 +74,9 @@
 {% endif %}
 
 <p class="editor-hint">
-  💡 <b>/</b> 로 슬래시 메뉴(제목·표·이미지·코드·목차·펼침·패널…) · <b>@</b> 로 멘션 ·
+  💡 <b>/</b> 로 슬래시 메뉴(제목·표·이미지·코드·목차·펼침·패널·하위 페이지…) · <b>@</b> 로 멘션 ·
   이미지 버튼(또는 붙여넣기)으로 업로드 — 표는 <b>표</b> 버튼, 폰트·색상은 툴바.
-  저장하면 새 버전이 생겨요.
+  표 위 ＋ 존으로 행·열 추가, 셀 클릭하면 너비·배경색 바가 떠요.
 </p>
 
 {#- 슬래시 메뉴가 쓰는 파일 픽커 -#}

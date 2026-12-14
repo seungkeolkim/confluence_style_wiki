@@ -157,6 +157,13 @@ def _migrate_lite() -> None:
             ), {"n": a, "t": t}).scalar()
             if has:
                 conn.execute(text(f"alter table {t} rename constraint {a} to {b}"))
+        # 드래프트 첨부 — attachments.page_id 는널 허용 (페이지 저장 전에 올린 첨부)
+        nn = conn.execute(text(
+            "select is_nullable from information_schema.columns "
+            "where table_name='attachments' and column_name='page_id'"
+        )).scalar()
+        if nn == "NO":
+            conn.execute(text("alter table attachments alter column page_id drop not null"))
 
 
 app = FastAPI(title=f"{config.APP_EMOJI} {config.APP_NAME}", lifespan=lifespan)

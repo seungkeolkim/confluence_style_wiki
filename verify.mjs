@@ -331,11 +331,10 @@ try {
   await clickNav(".grid-form button[type=submit]");
   check("스페이스 생성", page.url().includes("/spaces/" + KEY), KEY);
   await goto(`/spaces/${KEY}/pages/new`);
+  await page.waitForSelector(".title-input", { timeout: 4000 });
   await setVal('input[name="title"]', "첫 페이지");
-  await clickNav(".grid-form button[type=submit]");
-  check("페이지 생성 → 에디터", page.url().includes("/edit"));
-  await page.keyboard.type(""); // 포커스
   await clickNav("#editor-form .page-actions button[type=submit]");
+  check("페이지 생성 → 뷰", /\/pages\/\d+/.test(page.url()), page.url());
   txt = await bodyText();
   check("빈 페이지 뷰", txt.includes("첫 페이지"));
   // 하위 페이지 (트리 ＋ 버튼)
@@ -346,7 +345,6 @@ try {
   const parentVal = await page.$eval('select[name="parent_id"]', (s) => s.value);
   check("하위 페이지 — 부모 사전선택", parentVal !== "");
   await setVal('input[name="title"]', "하위 페이지");
-  await clickNav(".grid-form button[type=submit]");
   await clickNav("#editor-form .page-actions button[type=submit]");
   await goto(`/spaces/${KEY}`);
   const detailsOpen = await page.$$eval(".sidebar-tree details", (d) => d.length);
@@ -652,7 +650,9 @@ try {
     ed.selection.setRng(rng);
   });
   check("병합 — 컨텍스트 바", await waitBar());
-  await page.click(".table-bar button");
+  await page.evaluate(() => {
+    [...document.querySelectorAll(".table-bar button")].find((b) => b.textContent.includes("병합")).click();
+  });
   await new Promise((r) => setTimeout(r, 400));
   const colspan = await page.evaluate(() => {
     const ed = tinymce.get("body");
@@ -670,7 +670,9 @@ try {
     ed.selection.setRng(rng);
   });
   check("분할 — 바", await waitBar());
-  await page.click(".table-bar button:last-child");
+  await page.evaluate(() => {
+    [...document.querySelectorAll(".table-bar button")].find((b) => b.textContent.includes("분할")).click();
+  });
   await new Promise((r) => setTimeout(r, 400));
   const tdsAfter = await page.evaluate(() => tinymce.get("body").dom.select("table td", tinymce.get("body").getBody()).length);
   check("분할 — 칸 부활", tdsAfter >= 2, String(tdsAfter));
@@ -781,6 +783,194 @@ try {
   await loginAs("testuser", "test1234");
   txt = await bodyText();
   check("신규 유저 대시보드", txt.includes("이서기"));
+
+  /* ── 23. 드래프트 생성 — 저장 전에는 페이지가 없다 (컨플루언스식) ── */
+  await loginAs("admin", "admin123");
+  await goto("/spaces/DEV/pages/new");
+  await page.waitForSelector(".title-input", { timeout: 4000 });
+  const draftHead = await bodyText();
+  check("드래프트 — 에디터 즉시", draftHead.includes("저장하고 보기") && draftHead.includes("버릴까요?") === false);
+  await setVal(".title-input", "프로브 드래프트");
+  const selParent = await page.$eval("select[name=parent_id]", (s) => {
+    const o = [...s.options].find((x) => x.textContent.includes("시작하기"));
+    if (o) { s.value = o.value; return o.value; }
+    return "";
+  });
+  await page.waitForSelector(".tox-edit-area__iframe", { timeout: 9000 });
+  await page.waitForFunction(() => window.tinymce && tinymce.get("body").initialized);
+  const bodyFrame23 = page.frames().find((f) => f !== page.mainFrame());
+  const focusEnd23 = () => page.evaluate(() => {
+    const ed = tinymce.get("body");
+    ed.focus();
+    const body = ed.getBody();
+    const rng = ed.dom.createRng();
+    rng.selectNodeContents(body);
+    rng.collapse(false);
+    ed.selection.setRng(rng);
+  });
+  const slashOpen23 = async () => {
+    await focusEnd23();
+    await page.evaluate(() => {
+      const ed = tinymce.get("body");
+      ed.dispatch("KeyDown", {
+        key: "/", preventDefault: function () {},
+        isImmediatePropagationStopped: function () { return false; },
+        isPropagationStopped: function () { return false; },
+        isDefaultPrevented: function () { return false; },
+      });
+    });
+    await page.waitForSelector(".slashmenu .srow", { timeout: 2000 });
+  };
+  const slashType23 = async (q) => {
+    for (const ch of q) {
+      await page.evaluate((c) => {
+        const ed = tinymce.get("body");
+        ed.getDoc().dispatchEvent(new InputEvent("input", { data: c, bubbles: true }));
+      }, ch);
+      await new Promise((r) => setTimeout(r, 80));
+    }
+  };
+  const slashEnter23 = async () => {
+    await page.evaluate(() => {
+      const ed = tinymce.get("body");
+      ed.dispatch("KeyDown", {
+        key: "Enter", preventDefault: function () {},
+        isImmediatePropagationStopped: function () { return false; },
+        isPropagationStopped: function () { return false; },
+        isDefaultPrevented: function () { return false; },
+      });
+    });
+    await new Promise((r) => setTimeout(r, 450));
+  };
+  await bodyFrame23.click("body");
+  await focusEnd23();
+  await page.keyboard.type("드래프트 본문 시연");
+  /* 슬래시 — 클릭 실행 (코드 블록) */
+  await slashOpen23();
+  const preBefore = await page.evaluate(() => (tinymce.get("body").getContent().match(/<pre/g) || []).length);
+  await page.evaluate(() => {
+    [...document.querySelectorAll(".slashmenu .srow")].find((x) => x.textContent.includes("코드 블록")).click();
+  });
+  await new Promise((r) => setTimeout(r, 450));
+  const preAfter = await page.evaluate(() => (tinymce.get("body").getContent().match(/<pre/g) || []).length);
+  check("슬래시 — 코드 블록 실행", preAfter === preBefore + 1, preBefore + "→" + preAfter);
+  /* 슬래시 — 쿼리 유지 + Enter 실행 (표) */
+  await slashOpen23();
+  await slashType23("표");
+  const sNames = await page.$$eval(".slashmenu .sname", (ns) => ns.map((n) => n.textContent));
+  check("슬래시 — 쿼리 필터 유지", sNames.length > 0 && sNames.some((n) => n.includes("표")), sNames.join(","));
+  const tbBefore = await page.evaluate(() => (tinymce.get("body").getContent().match(/<table/g) || []).length);
+  await slashEnter23();
+  const tbAfter = await page.evaluate(() => (tinymce.get("body").getContent().match(/<table/g) || []).length);
+  check("슬래시 — Enter 실행(표)", tbAfter === tbBefore + 1, tbBefore + "→" + tbAfter);
+  /* 표 — 호버 ＋존 → 행 추가 */
+  const z23 = await page.evaluate(() => {
+    const t = tinymce.get("body");
+    const ts = t.dom.select("table", t.getBody());
+    const tb = ts[ts.length - 1];
+    const trs = tb.querySelectorAll("tr");
+    const c = trs[trs.length - 1].lastElementChild;
+    const r = c.getBoundingClientRect();
+    const fr = document.querySelector(".tox-edit-area__iframe").getBoundingClientRect();
+    return { x: fr.x + r.right + 12, y: fr.y + r.top + r.height / 2,
+             ix: fr.x + r.left + r.width / 2, iy: fr.y + r.top + r.height / 2,
+             rows: trs.length };
+  });
+  await page.mouse.move(z23.ix, z23.iy);
+  await new Promise((r) => setTimeout(r, 450));
+  /* 헤드리스 진입 이벤트가 BODY에 앉는 경우 대비 — 셀 위 실제 호버 합성 */
+  await page.evaluate(() => {
+    const t = tinymce.get("body");
+    const ts = t.dom.select("table", t.getBody());
+    const tb = ts[ts.length - 1];
+    const trs = tb.querySelectorAll("tr");
+    const c = trs[trs.length - 1].lastElementChild;
+    c.dispatchEvent(new MouseEvent("mousemove", { bubbles: true }));
+  });
+  await new Promise((r) => setTimeout(r, 450));
+  const zoneCount = await page.$$eval(".table-zone", (z) => z.length);
+  if (!zoneCount) {
+    console.log("   ZONE-DBG", JSON.stringify(Object.assign(await page.evaluate(() => ({ z: window.__zdbg, mv: window.__zmove })), { z23 })));
+  }
+  check("표 — 호버 ＋존", zoneCount >= 1, zoneCount);
+  await page.evaluate(() => document.querySelector(".table-zone").click());
+  await new Promise((r) => setTimeout(r, 450));
+  const rowsAfter = await page.evaluate(() => {
+    const t = tinymce.get("body");
+    const ts = t.dom.select("table", t.getBody());
+    return ts[ts.length - 1].querySelectorAll("tr").length;
+  });
+  check("표 — ＋존 행 추가", rowsAfter === z23.rows + 1, z23.rows + "→" + rowsAfter);
+  /* 표 — 셀 바 (너비 동일/배경색) */
+  await page.evaluate(() => {
+    const t = tinymce.get("body");
+    const ts = t.dom.select("table", t.getBody());
+    const td = ts[ts.length - 1].querySelector("td,th");
+    const rng = t.dom.createRng();
+    rng.selectNodeContents(td);
+    rng.collapse(true);
+    t.selection.setRng(rng);
+    t.nodeChanged();
+  });
+  await page.waitForSelector(".table-bar", { timeout: 2500 });
+  check("표 — 셀 바", true);
+  await page.evaluate(() => document.querySelector(".table-bar .bar-sw").click());
+  await new Promise((r) => setTimeout(r, 400));
+  const bg23 = await page.evaluate(() => {
+    const t = tinymce.get("body");
+    const ts = t.dom.select("table", t.getBody());
+    const tb = ts[ts.length - 1];
+    const c = [...tb.querySelectorAll("td,th")].find((x) => x.style.backgroundColor);
+    return c ? c.style.backgroundColor : "";
+  });
+  check("표 — 배경색", bg23 !== "", bg23);
+  if (!bg23) {
+    console.log("BG-DBG", JSON.stringify(await page.evaluate(() => ({
+      bar: [...document.querySelectorAll(".table-bar button")].map((b) => (b.title || b.className).slice(0, 14)),
+      styles: [...tinymce.get("body").dom.select("td,th", tinymce.get("body").getBody()).slice(0, 3)].map((x) => x.getAttribute("style") || ""),
+    }))));
+  }
+  await page.waitForSelector(".table-bar", { timeout: 2500 });
+  await page.evaluate(() => {
+    document.querySelector(".table-bar button[title='컬럼 너비 동일하게']").click();
+  });
+  await new Promise((r) => setTimeout(r, 400));
+  /* 위젯 — 하위 페이지 */
+  await slashOpen23();
+  await slashType23("하위");
+  await page.evaluate(() => {
+    [...document.querySelectorAll(".slashmenu .srow")].find((x) => x.textContent.includes("하위 페이지")).click();
+  });
+  /* 발행 */
+  let navp23 = page.waitForNavigation({ waitUntil: "domcontentloaded", timeout: 9000 }).catch(() => null);
+  await page.evaluate(() => document.getElementById("editor-form").requestSubmit());
+  let navr23 = await navp23;
+  if (!navr23) {
+    await page.evaluate(() => document.getElementById("editor-form").requestSubmit());
+    navr23 = await page.waitForNavigation({ waitUntil: "domcontentloaded", timeout: 9000 }).catch(() => null);
+  }
+  txt = await bodyText();
+  console.log("PUB-URL", page.url(), "| TXT", txt.slice(0, 60).replace(/\n/g, " "),
+    "| FLASH", await page.$eval(".flash", (e) => e.textContent).catch(() => "-"),
+    "| TITLE", await page.$eval(".title-input", (i) => i.value).catch(() => "-"));
+  check("드래프트 — 저장 후 뷰", txt.includes("프로브 드래프트") && txt.includes("드래프트") && txt.includes("시연"));
+  check("위젯 — 하위 페이지", txt.includes("하위 페이지"), selParent);
+  await page.click("[data-expand='open']");
+  const opened23 = await page.evaluate(() => [...document.querySelectorAll("details")].every((d) => d.open));
+  check("펼침 — 전체 펼치기", opened23);
+  const tree23 = await page.$eval(".sidebar-tree", (e) => e.textContent);
+  check("트리 — 드래프트", tree23.includes("프로브 드래프트"));
+  await shot("17-draft");
+
+  /* ── 24. 드래프트 취소 — 아무것도 남지 않는다 ── */
+  await goto("/spaces/DEV/pages/new");
+  await page.waitForSelector(".title-input", { timeout: 4000 });
+  const cntBefore = await page.$$eval(".sidebar-tree .tree-title", (n) => n.length);
+  await setVal(".title-input", "버릴 드래프트");
+  await page.click(".editor-actions a.btn");
+  await new Promise((r) => setTimeout(r, 700));
+  const cntAfter = await page.$$eval(".sidebar-tree .tree-title", (n) => n.length);
+  check("드래프트 — 취소 무손실", cntAfter === cntBefore, cntBefore + "→" + cntAfter);
 
   /* ── 22. 마무리 ── */
   await goto("/");
