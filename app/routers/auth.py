@@ -36,10 +36,10 @@ def login(
 ):
     user = db.execute(select(User).where(User.username == username.strip())).scalar_one_or_none()
     if user is None or not verify_password(password, user.password_hash):
-        flash(request, "아이디 또는 비밀번호가 틀렸어.", "error")
+        flash(request, "아이디 또는 비밀번호가 틀렸어요.", "error")
         return RedirectResponse(f"/login?next={next or ''}", status_code=303)
     request.session["uid"] = user.id
-    flash(request, f"{user.display_name}님, 환영해!", "ok")
+    flash(request, f"{user.display_name}님, 환영해요!", "ok")
     return RedirectResponse(next_url(next or None, "/"), status_code=303)
 
 

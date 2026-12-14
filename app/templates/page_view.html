@@ -25,7 +25,7 @@
     <span class="inline-ops">
       <button type="button" class="btn btn-sm" data-reply-for="{{ c.id }}">대답</button>
       {% if role == 'admin' or c.author_id == user.id %}
-      <form method="post" action="/comments/{{ c.id }}/delete" class="inline" data-confirm="코멘트(대답 포함)를 지울까?">
+      <form method="post" action="/comments/{{ c.id }}/delete" class="inline" data-confirm="코멘트(대답 포함)를 지울까요?">
         <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
         <button class="btn btn-sm btn-danger-ghost" type="submit">삭제</button>
       </form>
@@ -45,7 +45,7 @@
           {% endif %}
         </h1>
         <p class="page-meta">
-          {{ page.creator.display_name }} 이 만들음 {{ page.created_at | ago }}
+          {{ page.creator.display_name }} 가 작성 {{ page.created_at | ago }}
           · 마지막 수정 {{ page.updated_at | ago }}{% if last_editor and last_editor.id != page.creator.id %} — {{ last_editor.display_name }}{% endif %}
           · <a href="/pages/{{ page.id }}/history">버전 {{ version_count }}</a>
         </p>
@@ -145,7 +145,7 @@
             <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
             <button class="btn btn-sm" type="submit">{{ '재오픈' if ic.resolved else '해결' }}</button>
           </form>
-          <form method="post" action="/inline-comments/{{ ic.id }}/delete" class="inline" data-confirm="인라인 코멘트를 지울까?">
+          <form method="post" action="/inline-comments/{{ ic.id }}/delete" class="inline" data-confirm="인라인 코멘트를 지울까요?">
             <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
             <button class="btn btn-sm btn-danger-ghost" type="submit">삭제</button>
           </form>
@@ -153,7 +153,7 @@
         </span>
       </div>
       {% else %}
-      <p class="muted">본문에서 글자 선택 → 💬 버블로 달아봐.</p>
+      <p class="muted">본문에서 글자 선택 → 💬 버블로 달아보세요.</p>
       {% endfor %}
     </section>
 
@@ -178,7 +178,7 @@
             <td class="muted">{{ a.created_at | ago }}</td>
             <td>
               {% if role == 'admin' or a.uploaded_by == user.id %}
-              <form method="post" action="/attachments/{{ a.id }}/delete" class="inline" data-confirm="{{ a.filename }} 을(를) 지울까?">
+              <form method="post" action="/attachments/{{ a.id }}/delete" class="inline" data-confirm="{{ a.filename }} 을(를) 지울까요?">
                 <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
                 <button class="btn btn-sm btn-danger-ghost" type="submit">삭제</button>
               </form>
@@ -189,7 +189,7 @@
         </tbody>
       </table>
       {% else %}
-      <p class="muted">첨부파일 없어.{% if role in ('editor', 'admin') %} 에디터의 이미지 버튼으로 넣거나 위 패널로 올려봐.{% endif %}</p>
+      <p class="muted">첨부파일 없어요.{% if role in ('editor', 'admin') %} 에디터의 이미지 버튼으로 넣거나 위 패널로 올려보세요.{% endif %}</p>
       {% endif %}
     </section>
 
@@ -197,7 +197,7 @@
       <h3>💬 코멘트 <span class="badge">{{ comment_total }}</span></h3>
       {% for c in comments %}{{ comment_row(c, 0) }}{% endfor %}
       {% if not comments %}
-      <p class="muted">첫 코멘트를 달아봐.</p>
+      <p class="muted">첫 코멘트를 달아보세요.</p>
       {% endif %}
       <form method="post" action="/pages/{{ page.id }}/comments" class="comment-box">
         <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
@@ -236,7 +236,7 @@
       <button type="button" class="modal-x" data-modal-close>×</button></div>
     <form method="post" action="/pages/{{ page.id }}/move" class="move-form">
       <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
-      <p class="muted">‘{{ page.title }}’ 을(를) 어디로?</p>
+      <p class="muted">‘{{ page.title }}’ 을(를) 어디로 옮길까요?</p>
       <label>스페이스
         <select name="space_id" data-move-space>
           {% for s in side_spaces(request) %}
@@ -272,7 +272,7 @@
         <label><input type="checkbox" name="view_locked" value="1" {{ 'checked' if page.view_locked }}> <b>보기 제한</b></label>
         <label><input type="checkbox" name="edit_locked" value="1" {{ 'checked' if page.edit_locked }}> <b>편집 제한</b></label>
       </div>
-      <p class="muted restrict-hint">잠그면 아래 허용 목록만 지나간다. 체크 없는 잠금 = 아무도 못 지나감(관리자 제외).</p>
+      <p class="muted restrict-hint">잠그면 아래 허용 목록만 지나가요. 체크 없는 잠금 = 아무도 못 지나가지 않아요(관리자 제외).</p>
       <div class="check-grid">
         <span class="check-head">역할</span><span>보기</span><span>편집</span>
         {% for r in ('viewer', 'editor', 'admin') %}

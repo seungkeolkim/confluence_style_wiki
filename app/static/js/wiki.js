@@ -228,7 +228,7 @@
     var dl = e.target.closest("[data-del]");
     if (dl) {
       postForm("/pages/" + dl.dataset.del + "/delete", {},
-        "페이지와 하위 페이지·버전·코멘트·첨부를 다 지워. 갈까?");
+        "페이지와 하위 페이지·버전·코멘트·첨부를 다 지울까요?");
       return;
     }
     var nb = e.target.closest(".notif-item");

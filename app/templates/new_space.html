@@ -5,7 +5,7 @@
 {% endblock %}
 {% block content %}
 <h1>새 스페이스</h1>
-<p class="muted">스페이스는 팀/프로젝트 단위 공간이야. 페이지 트리·구성원·권한이 스페이스별로 갈려.</p>
+<p class="muted">스페이스는 팀/프로젝트 단위 공간이에요. 페이지 트리·구성원·권한이 스페이스별로 갈려요.</p>
 <form class="card grid-form" method="post" action="/spaces/new">
   <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
   <label>아이콘
@@ -18,7 +18,7 @@
     <input name="key" placeholder="예: DEV" maxlength="20">
   </label>
   <label style="grid-column: 1 / -1">설명
-    <textarea name="description" rows="2" placeholder="무슨 스페이스야?"></textarea>
+    <textarea name="description" rows="2" placeholder="무슨 스페이스인가요?"></textarea>
   </label>
   <div style="grid-column: 1 / -1">
     <button class="btn btn-primary" type="submit"> 만들기</button>

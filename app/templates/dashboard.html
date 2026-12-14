@@ -5,7 +5,7 @@
   <h1>대시보드</h1>
   <a class="btn btn-primary" href="/spaces/new">＋ 새 스페이스</a>
 </div>
-<p class="muted">{{ user.display_name }}님, 오늘도 문서 남겨봐.</p>
+<p class="muted">{{ user.display_name }}님, 오늘도 문서 남겨보세요.</p>
 <div class="dash-grid">
   <section>
     <h2 class="sec-title">내 스페이스 <span class="badge">{{ spaces|length }}</span></h2>
@@ -26,7 +26,7 @@
       {% endfor %}
     </div>
     {% else %}
-    <p class="empty">아직 속한 스페이스가 없어.<br>새 스페이스를 만들거나 관리자에게 초대 받아봐.</p>
+    <p class="empty">아직 속한 스페이스가 없어요.<br>새 스페이스를 만들거나 관리자에게 초대 받아보세요.</p>
     {% endif %}
   </section>
   <section>
@@ -39,11 +39,11 @@
           <strong>{{ a.user.display_name }}</strong>
           {% if a.kind == 'version' %}
             {% if a.action == 'create' %}
-            <a href="/pages/{{ a.page.id }}">{{ a.page.title }}</a> 페이지를 만들었어
+            <a href="/pages/{{ a.page.id }}">{{ a.page.title }}</a> 페이지를 만들었어요
             {% elif a.action == 'restore' %}
-            <a href="/pages/{{ a.page.id }}">{{ a.page.title }}</a> 를 복원했어
+            <a href="/pages/{{ a.page.id }}">{{ a.page.title }}</a> 를 복원했어요
             {% else %}
-            <a href="/pages/{{ a.page.id }}">{{ a.page.title }}</a> 를 수정했어
+            <a href="/pages/{{ a.page.id }}">{{ a.page.title }}</a> 를 수정했어요
             {% endif %}
           {% elif a.kind == 'comment' %}
           <a href="/pages/{{ a.page.id }}#comments">{{ a.page.title }}</a> 에 코멘트
@@ -54,7 +54,7 @@
         <span class="activity-time" title="{{ a.at.strftime('%Y-%m-%d %H:%M') }}">{{ a.at | ago }}</span>
       </li>
       {% else %}
-      <li class="muted">활동이 아직 없어.</li>
+      <li class="muted">활동이 아직 없어요.</li>
       {% endfor %}
     </ul>
   </section>

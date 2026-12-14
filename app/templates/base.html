@@ -61,7 +61,7 @@
           <span class="notif-time">{{ n.ago }}</span>
         </a>
         {% else %}
-        <p class="muted notif-empty">새소식 없어.</p>
+        <p class="muted notif-empty">새소식 없어요.</p>
         {% endfor %}
       </span>
     </div>
@@ -123,7 +123,7 @@
         {% from 'partials/tree.html' import tree %}
         {{ tree(nav.by_parent.get(None, []), 0, nav.current, nav.open_ids, nav.by_parent, nav.role) }}
         {% else %}
-        <p class="muted tree-empty">아직 페이지가 없어.</p>
+        <p class="muted tree-empty">아직 페이지가 없어요.</p>
         {% endif %}
       </div>
       <div class="side-section"><span>단축키</span></div>
@@ -141,7 +141,7 @@
       {% for p in nav.starred %}
       <a class="side-item side-recent" href="/pages/{{ p.id }}">{{ p.icon }} {{ p.title }}</a>
       {% else %}
-      <p class="muted side-empty">워치한 페이지가 여기 모여.</p>
+      <p class="muted side-empty">워치한 페이지가 여기 모여요.</p>
       {% endfor %}
       <div class="side-section"><span>스페이스</span></div>
       {% for s in nav.spaces %}

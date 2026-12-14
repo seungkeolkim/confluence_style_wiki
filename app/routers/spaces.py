@@ -109,11 +109,11 @@ def create_space(
     name = name.strip()
     key = (key.strip() or name[:10]).upper().replace(" ", "")
     if not name or not (2 <= len(key) <= 20 and key.replace("A", "").isalnum()):
-        flash(request, "스페이스 이름과 키(2~20자, 영문/숫자)를 입력해줘.", "error")
+        flash(request, "스페이스 이름과 키(2~20자, 영문/숫자)를 입력해 주세요.", "error")
         return RedirectResponse("/spaces/new", status_code=303)
     exists = db.execute(select(Space).where(Space.key == key)).scalar_one_or_none()
     if exists:
-        flash(request, f"키 {key} 는 이미 사용 중이야.", "error")
+        flash(request, f"키 {key} 는 이미 사용 중이예요.", "error")
         return RedirectResponse("/spaces/new", status_code=303)
     space = Space(
         key=key, name=name, icon=icon.strip()[:16] or "📄",
@@ -122,7 +122,7 @@ def create_space(
     space.members.append(SpaceMember(user_id=user.id, role="admin"))
     db.add(space)
     db.commit()
-    flash(request, f"스페이스 {name} 이(가) 만들었어.", "ok")
+    flash(request, f"스페이스 {name} 을(를) 만들었어요.", "ok")
     return RedirectResponse(f"/spaces/{key}", status_code=303)
 
 
@@ -136,7 +136,7 @@ def space_view(
     space = space_or_404(db, key)
     role = role_of(db, user, space)
     if role is None:
-        raise HTTPException(403, detail="구성원만 볼 수 있는 스페이스야.")
+        raise HTTPException(403, detail="구성원만 볼 수 있는 스페이스예요.")
     pages = list(
         db.execute(select(Page).where(Page.space_id == space.id).order_by(Page.rank, Page.id)).scalars()
     )
@@ -203,7 +203,7 @@ def add_member(
     else:
         db.add(SpaceMember(space_id=space.id, user_id=user_id, role=role))
     db.commit()
-    flash(request, "구성원 권한을 저장했어.", "ok")
+    flash(request, "구성원 권한을 저장했어요.", "ok")
     return RedirectResponse(f"/spaces/{key}/members", status_code=303)
 
 
@@ -221,7 +221,7 @@ def remove_member(
     if m:
         db.delete(m)
         db.commit()
-        flash(request, "구성원을 내보냈어.", "ok")
+        flash(request, "구성원을 내보냈어요.", "ok")
     return RedirectResponse(f"/spaces/{key}/members", status_code=303)
 
 
@@ -243,7 +243,7 @@ def space_settings(
         space.icon = icon.strip()[:16] or space.icon
         space.description = description.strip()
         db.commit()
-        flash(request, "스페이스 설정을 저장했어.", "ok")
+        flash(request, "스페이스 설정을 저장했어요.", "ok")
     return RedirectResponse(f"/spaces/{key}", status_code=303)
 
 

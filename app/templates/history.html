@@ -11,7 +11,7 @@
 <div class="page-head">
   <div>
     <h1>{{ page.icon }} {{ page.title }}</h1>
-    <p class="page-meta">버전 {{ versions|length }}개 — 저장할 때마다 스냅샷이 쌓여. 복원하면 뒤 버전은 지워지지 않고 최신 복사본이 돼.</p>
+    <p class="page-meta">버전 {{ versions|length }}개 — 저장할 때마다 스냅샷이 쌓아요. 복원하면 뒤 버전은 지워지지 않고 최신 복사본이 돼요.</p>
   </div>
   <div class="page-actions">
     <a class="btn" href="/pages/{{ page.id }}">뷰로</a>
@@ -46,14 +46,14 @@
         <a class="btn btn-sm" href="/pages/{{ page.id }}/versions/{{ v.number }}">보기</a>
         {% if role in ('editor', 'admin') %}
         <form method="post" action="/pages/{{ page.id }}/restore/{{ v.number }}" class="inline version-restore"
-              data-confirm="v{{ v.number }} 내용으로 복원할까? (새 버전으로 저장 돼)">
+              data-confirm="v{{ v.number }} 내용으로 복원할까요? (새 버전으로 저장돼요)">
           <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
           <input name="comment" placeholder="변경 메모" maxlength="80">
           <button class="btn btn-sm" type="submit">복원</button>
         </form>
         {% if versions|length > 1 %}
         <form method="post" action="/pages/{{ page.id }}/versions/{{ v.number }}/delete" class="inline"
-              data-confirm="v{{ v.number }} 삭제 — 뒤 버전들이 재번등 돼. 영구 삭제야. 갈까?">
+              data-confirm="v{{ v.number }} 삭제 — 뒤 버전들이 재번등돼요. 영구 삭제예요. 지울까요?">
           <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
           <button class="btn btn-sm btn-danger-ghost" type="submit">삭제</button>
         </form>

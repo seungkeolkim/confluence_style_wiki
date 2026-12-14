@@ -16,7 +16,7 @@
   <a class="btn btn-sm" href="/pages/{{ page.id }}/diff/{{ version.number }}">이전과 비교</a>
   {% if role in ('editor', 'admin') %}
   <form method="post" action="/pages/{{ page.id }}/restore/{{ version.number }}" class="inline"
-        data-confirm="v{{ version.number }} 내용으로 복원할까?">
+        data-confirm="v{{ version.number }} 내용으로 복원할까요?">
     <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
     <button class="btn btn-sm btn-primary" type="submit">이 버전으로 복원</button>
   </form>

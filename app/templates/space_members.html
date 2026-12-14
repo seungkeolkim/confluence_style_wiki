@@ -35,7 +35,7 @@
         <td>
           {% if not m.user.is_admin %}
           <form method="post" action="/spaces/{{ space.key }}/members/{{ m.user_id }}/remove" class="inline"
-                data-confirm="{{ m.user.display_name }} 님을 내보낼까?">
+                data-confirm="{{ m.user.display_name }} 님을 내보낼까요?">
             <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
             <button class="btn btn-sm btn-danger-ghost" type="submit">제외</button>
           </form>
@@ -63,7 +63,7 @@
     <button class="btn btn-primary btn-sm" type="submit">＋ 구성원 추가</button>
   </form>
   {% else %}
-  <p class="muted">모두 이미 구성원이야.</p>
+  <p class="muted">모두 이미 구성원이에요.</p>
   {% endif %}
 </section>
 {% endblock %}

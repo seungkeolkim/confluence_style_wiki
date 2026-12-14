@@ -150,7 +150,7 @@ def new_page(
     ensure_role(db, user, space, "editor")
     title = title.strip()
     if not title:
-        flash(request, "제목을 입력해줘.", "error")
+        flash(request, "제목을 입력해 주세요.", "error")
         return RedirectResponse(f"/spaces/{key}/pages/new?parent={parent_id or ''}", status_code=303)
     parent = db.get(Page, _opt_int(parent_id)) if _opt_int(parent_id) else None
     if parent is not None and parent.space_id != space.id:
@@ -175,10 +175,10 @@ def page_view(request: Request, page_id: int, db: Session = Depends(get_db), use
     space = page.space
     role = role_of(db, user, space)
     if role is None:
-        raise HTTPException(403, detail="구성원만 볼 수 있는 스페이스야.")
+        raise HTTPException(403, detail="구성원만 볼 수 있는 스페이스예요.")
     cv, ce = page_access(db, page, user)
     if not cv:
-        raise HTTPException(403, detail="제한된 페이지 — 보기가 막혔어.")
+        raise HTTPException(403, detail="제한된 페이지 — 보기가 막혔어요.")
     ctx = _page_context(db, page, user)
     access_rows = list(db.execute(
         select(PageAccess).where(PageAccess.page_id == page.id)
@@ -202,7 +202,7 @@ def page_edit(request: Request, page_id: int, db: Session = Depends(get_db), use
     role = ensure_role(db, user, space, "editor")
     cv, ce = page_access(db, page, user)
     if not ce:
-        raise HTTPException(403, detail="편집이 막힌 페이지야.")
+        raise HTTPException(403, detail="편집이 막힌 페이지예요.")
     pages = list(
         db.execute(select(Page).where(Page.space_id == space.id).order_by(Page.rank, Page.id)).scalars()
     )
@@ -249,10 +249,10 @@ async def page_edit_save(
     ensure_role(db, user, space, "editor")
     cv, ce = page_access(db, page, user)
     if not ce:
-        raise HTTPException(403, detail="편집이 막힌 페이지야.")
+        raise HTTPException(403, detail="편집이 막힌 페이지예요.")
     title = title.strip()
     if not title:
-        flash(request, "제목을 입력해줘.", "error")
+        flash(request, "제목을 입력해 주세요.", "error")
         return RedirectResponse(f"/pages/{page_id}/edit", status_code=303)
 
     old_title, old_text = page.title, page.body_text
@@ -301,7 +301,7 @@ async def page_edit_save(
             db.delete(lb)
 
     db.commit()
-    flash(request, "페이지를 저장했어.", "ok")
+    flash(request, "페이지를 저장했어요.", "ok")
     return RedirectResponse(f"/pages/{page_id}", status_code=303)
 
 
@@ -318,7 +318,7 @@ def page_reorder(
     ensure_role(db, user, space, "editor")
     cv, ce = page_access(db, page, user)
     if not ce:
-        raise HTTPException(403, detail="편집이 막힌 페이지야.")
+        raise HTTPException(403, detail="편집이 막힌 페이지예요.")
     siblings = list(
         db.execute(
             select(Page)
@@ -360,7 +360,7 @@ def page_delete(
     parent_id, rank = page.parent_id, page.rank
     db.delete(page)  # cascade: versions/comments/labels/attachments/children
     db.commit()
-    flash(request, f"'{page.title}' 와(과) 하위 페이지 {len(subtree) - 1}개를 지웠어.", "ok")
+    flash(request, f"'{page.title}' 와(과) 하위 페이지 {len(subtree) - 1}개를 지웠어요.", "ok")
     return RedirectResponse(f"/spaces/{space.key}", status_code=303)
 
 
@@ -370,10 +370,10 @@ def page_history(request: Request, page_id: int, db: Session = Depends(get_db), 
     space = page.space
     role = role_of(db, user, space)
     if role is None:
-        raise HTTPException(403, detail="구성원만 볼 수 있는 스페이스야.")
+        raise HTTPException(403, detail="구성원만 볼 수 있는 스페이스예요.")
     cv, ce = page_access(db, page, user)
     if not cv:
-        raise HTTPException(403, detail="제한된 페이지 — 보기가 막혔어.")
+        raise HTTPException(403, detail="제한된 페이지 — 보기가 막혔어요.")
     versions = list(
         db.execute(
             select(PageVersion).where(PageVersion.page_id == page.id).order_by(PageVersion.number.desc())
@@ -393,15 +393,15 @@ def page_version(
     space = page.space
     role = role_of(db, user, space)
     if role is None:
-        raise HTTPException(403, detail="구성원만 볼 수 있는 스페이스야.")
+        raise HTTPException(403, detail="구성원만 볼 수 있는 스페이스예요.")
     cv, ce = page_access(db, page, user)
     if not cv:
-        raise HTTPException(403, detail="제한된 페이지 — 보기가 막혔어.")
+        raise HTTPException(403, detail="제한된 페이지 — 보기가 막혔어요.")
     v = db.execute(
         select(PageVersion).where(PageVersion.page_id == page.id, PageVersion.number == number)
     ).scalar_one_or_none()
     if v is None:
-        raise HTTPException(404, detail="버전을 찾을 수 없어.")
+        raise HTTPException(404, detail="버전을 찾을 수 없어요.")
     ctx = _page_context(db, page, user)
     ctx.update({"version": v, "role_label": ROLE_LABEL, "flashes": pop_flash(request)})
     return templates.TemplateResponse(request, "version.html", ctx)
@@ -416,10 +416,10 @@ def page_diff(
     space = page.space
     role = role_of(db, user, space)
     if role is None:
-        raise HTTPException(403, detail="구성원만 볼 수 있는 스페이스야.")
+        raise HTTPException(403, detail="구성원만 볼 수 있는 스페이스예요.")
     cv, ce = page_access(db, page, user)
     if not cv:
-        raise HTTPException(403, detail="제한된 페이지 — 보기가 막혔어.")
+        raise HTTPException(403, detail="제한된 페이지 — 보기가 막혔어요.")
     versions = list(
         db.execute(
             select(PageVersion).where(PageVersion.page_id == page.id).order_by(PageVersion.number)
@@ -427,7 +427,7 @@ def page_diff(
     )
     idx = next((i for i, v in enumerate(versions) if v.number == number), None)
     if idx is None:
-        raise HTTPException(404, detail="버전을 찾을 수 없어.")
+        raise HTTPException(404, detail="버전을 찾을 수 없어요.")
     cur = versions[idx]
     prev = versions[idx - 1] if idx > 0 else None
     from ..text_utils import diff_lines
@@ -451,12 +451,12 @@ def page_restore(
     ensure_role(db, user, space, "editor")
     cv, ce = page_access(db, page, user)
     if not ce:
-        raise HTTPException(403, detail="편집이 막힌 페이지야.")
+        raise HTTPException(403, detail="편집이 막힌 페이지예요.")
     v = db.execute(
         select(PageVersion).where(PageVersion.page_id == page.id, PageVersion.number == number)
     ).scalar_one_or_none()
     if v is None:
-        raise HTTPException(404, detail="버전을 찾을 수 없어.")
+        raise HTTPException(404, detail="버전을 찾을 수 없어요.")
     num = db.execute(
         select(func.coalesce(func.max(PageVersion.number), 1)).where(PageVersion.page_id == page.id)
     ).scalar_one()
@@ -466,7 +466,7 @@ def page_restore(
                        body_text=v.body_text, summary=summary, action="restore", author_id=user.id))
     notify_page(db, page, user, "버전 복원")
     db.commit()
-    flash(request, f"버전 {number} 을(를) 복원했어.", "ok")
+    flash(request, f"버전 {number} 을(를) 복원했어요.", "ok")
     return RedirectResponse(f"/pages/{page_id}", status_code=303)
 
 
@@ -481,15 +481,15 @@ def version_delete(
     ensure_role(db, user, space, "editor")
     cv, ce = page_access(db, page, user)
     if not ce:
-        raise HTTPException(403, detail="편집이 막힌 페이지야.")
+        raise HTTPException(403, detail="편집이 막힌 페이지예요.")
     vs = list(db.execute(
         select(PageVersion).where(PageVersion.page_id == page.id).order_by(PageVersion.number)
     ).scalars())
     target = next((v for v in vs if v.number == number), None)
     if target is None:
-        raise HTTPException(404, detail="버전을 찾을 수 없어.")
+        raise HTTPException(404, detail="버전을 찾을 수 없어요.")
     if len(vs) <= 1:
-        flash(request, "마지막 버전은 지울 수 없어.", "error")
+        flash(request, "마지막 버전은 지울 수 없어요.", "error")
         return RedirectResponse(f"/pages/{page_id}/history", status_code=303)
     db.delete(target)
     db.flush()  # 먼저 빼야 재번등 unique 충돌 없음
@@ -497,7 +497,7 @@ def version_delete(
         if v.number > number:
             v.number -= 1
     db.commit()
-    flash(request, f"버전 {number} 을(를) 지웠어 — 나머지를 재번등했어.", "ok")
+    flash(request, f"버전 {number} 을(를) 지웠어요 — 나머지를 재번등했어요.", "ok")
     return RedirectResponse(f"/pages/{page_id}/history", status_code=303)
 
 
@@ -513,14 +513,14 @@ def page_move_to(
     ensure_role(db, user, src, "editor")
     cv, ce = page_access(db, page, user)
     if not ce:
-        raise HTTPException(403, detail="편집이 막힌 페이지야.")
+        raise HTTPException(403, detail="편집이 막힌 페이지예요.")
     dst = db.get(Space, space_id)
     if dst is None:
-        raise HTTPException(404, detail="스페이스를 찾을 수 없어.")
+        raise HTTPException(404, detail="스페이스를 찾을 수 없어요.")
     if dst.id != src.id:
         role = role_of(db, user, dst)
         if role is None:
-            raise HTTPException(403, detail="이동할 스페이스의 구성원이 아니야.")
+            raise HTTPException(403, detail="이동할 스페이스의 구성원이 아니예요.")
     pid = _opt_int(parent_id)
     parent = db.get(Page, pid) if pid else None
     if parent is not None:
@@ -542,7 +542,7 @@ def page_move_to(
     if dst.id != old_space:
         notify_space(db, dst, user, f"페이지 이동: {page.title}")
     db.commit()
-    flash(request, f"‘{page.title}’ 을(를) {where}(으)로 이동했어.", "ok")
+    flash(request, f"‘{page.title}’ 을(를) {where}(으)로 이동했어요.", "ok")
     return RedirectResponse(f"/pages/{page.id}", status_code=303)
 
 
@@ -558,12 +558,12 @@ def page_reorder_to(
     ensure_role(db, user, space, "editor")
     cv, ce = page_access(db, page, user)
     if not ce:
-        raise HTTPException(403, detail="편집이 막힌 페이지야.")
+        raise HTTPException(403, detail="편집이 막힌 페이지예요.")
     sib = db.get(Page, sibling_id)
     if sib is None or sib.space_id != space.id:
-        raise HTTPException(404, detail="위치를 찾을 수 없어.")
+        raise HTTPException(404, detail="위치를 찾을 수 없어요.")
     if sib.id in descendant_ids(db, page) | {page.id}:
-        flash(request, "자기 위/속에 둘 수는 없지.", "error")
+        flash(request, "자기 위/속에 둘 수는 없어요.", "error")
         return RedirectResponse(f"/spaces/{space.key}", status_code=303)
     parent_changed = False
     if pos == "inside":
@@ -606,7 +606,7 @@ def page_rename(
     ensure_role(db, user, space, "editor")
     cv, ce = page_access(db, page, user)
     if not ce:
-        raise HTTPException(403, detail="편집이 막힌 페이지야.")
+        raise HTTPException(403, detail="편집이 막힌 페이지예요.")
     title = title.strip()
     if title and title != page.title:
         old_title = page.title
@@ -619,7 +619,7 @@ def page_rename(
                            summary=f"제목 ({old_title} →)", action="update", author_id=user.id))
         notify_page(db, page, user, "이름 변경")
         db.commit()
-        flash(request, "이름을 바꿨어.", "ok")
+        flash(request, "이름을 바꿨어요.", "ok")
     return RedirectResponse(request.headers.get("referer") or f"/pages/{page_id}", status_code=303)
 
 
@@ -633,7 +633,7 @@ def page_copy(
     ensure_role(db, user, space, "editor")
     cv, ce = page_access(db, page, user)
     if not ce:
-        raise HTTPException(403, detail="편집이 막힌 페이지야.")
+        raise HTTPException(403, detail="편집이 막힌 페이지예요.")
     clone = Page(
         space_id=space.id, parent_id=page.parent_id, title=page.title, icon=page.icon,
         body_html=page.body_html, body_text=page.body_text,
@@ -646,7 +646,7 @@ def page_copy(
     db.add(PageVersion(page_id=clone.id, number=1, title=clone.title, body_html=clone.body_html,
                        body_text=clone.body_text, summary="복사", action="copy", author_id=user.id))
     db.commit()
-    flash(request, f"‘{page.title}’ 복사 완료.", "ok")
+    flash(request, f"‘{page.title}’ 복사했어요.", "ok")
     return RedirectResponse(f"/pages/{clone.id}/edit", status_code=303)
 
 
@@ -662,11 +662,11 @@ def inline_comment_add(
     ensure_role(db, user, space, "viewer")
     cv, ce = page_access(db, page, user)
     if not cv:
-        raise HTTPException(403, detail="제한된 페이지 — 보기가 막혔어.")
+        raise HTTPException(403, detail="제한된 페이지 — 보기가 막혔어요.")
     anchor_selected = anchor_selected.strip()[:400]
     body = body.strip()[:1000]
     if not anchor_selected or not body:
-        return JSONResponse({"detail": "선택 텍스트와 코멘트가 필요해."}, status_code=400)
+        return JSONResponse({"detail": "선택 텍스트와 코멘트가 필요해요."}, status_code=400)
     ic = InlineComment(page_id=page.id, author_id=user.id,
                        anchor_before=anchor_before[-80:], anchor_after=anchor_after[:80],
                        anchor_selected=anchor_selected, body=body)
@@ -683,7 +683,7 @@ def inline_comment_resolve(
 ):
     ic = db.get(InlineComment, cid)
     if ic is None:
-        raise HTTPException(404, detail="코멘트를 찾을 수 없어.")
+        raise HTTPException(404, detail="코멘트를 찾을 수 없어요.")
     page = ic.page
     role = role_of(db, user, page.space)
     if role is None:
@@ -704,7 +704,7 @@ def inline_comment_delete(
 ):
     ic = db.get(InlineComment, cid)
     if ic is None:
-        raise HTTPException(404, detail="코멘트를 찾을 수 없어.")
+        raise HTTPException(404, detail="코멘트를 찾을 수 없어요.")
     page = ic.page
     role = role_of(db, user, page.space)
     if role is None or (ic.author_id != user.id and role != "admin"):
@@ -725,7 +725,7 @@ async def page_restrict(
     ensure_role(db, user, space, "editor")
     cv, ce = page_access(db, page, user)
     if not ce:
-        raise HTTPException(403, detail="편집이 막힌 페이지야.")
+        raise HTTPException(403, detail="편집이 막힌 페이지예요.")
     form = await request.form()
     vl = form.get("view_locked") == "1"
     el = form.get("edit_locked") == "1"
@@ -744,7 +744,7 @@ async def page_restrict(
     page.view_locked = vl
     page.edit_locked = el
     db.commit()
-    flash(request, "제한을 저장했어.", "ok")
+    flash(request, "제한을 저장했어요.", "ok")
     return RedirectResponse(f"/pages/{page_id}", status_code=303)
 
 
@@ -804,7 +804,7 @@ def add_comment(
     ensure_role(db, user, space, "viewer")
     cv, ce = page_access(db, page, user)
     if not cv:
-        raise HTTPException(403, detail="제한된 페이지 — 보기가 막혔어.")
+        raise HTTPException(403, detail="제한된 페이지 — 보기가 막혔어요.")
     body = body.strip()[:2000]
     if body:
         pid = _opt_int(parent_id)
@@ -815,7 +815,7 @@ def add_comment(
                        parent_id=parent.id if parent else None))
         notify_page(db, page, user, "코멘트" if not parent else "코멘트 대답")
         db.commit()
-        flash(request, "대답을 달았어." if parent else "코멘트를 달았어.", "ok")
+        flash(request, "대답을 달았어요." if parent else "코멘트를 달았어요.", "ok")
     return RedirectResponse(f"/pages/{page_id}#comments", status_code=303)
 
 
@@ -826,17 +826,17 @@ def delete_comment(
 ):
     c = db.get(Comment, comment_id)
     if c is None:
-        raise HTTPException(404, detail="코멘트를 찾을 수 없어.")
+        raise HTTPException(404, detail="코멘트를 찾을 수 없어요.")
     page = c.page
     space = page.space
     role = role_of(db, user, space)
     if role is None:
-        raise HTTPException(403, detail="구성원만 지울 수 있어.")
+        raise HTTPException(403, detail="구성원만 지울 수 있어요.")
     if c.author_id != user.id and role != "admin":
-        raise HTTPException(403, detail="본인 코멘트(또는 스페이스 관리자)만 지울 수 있어.")
+        raise HTTPException(403, detail="본인 코멘트(또는 스페이스 관리자)만 지울 수 있어요.")
     db.delete(c)
     db.commit()
-    flash(request, "코멘트를 지웠어.", "ok")
+    flash(request, "코멘트를 지웠어요.", "ok")
     return RedirectResponse(f"/pages/{page.id}#comments", status_code=303)
 
 
@@ -850,7 +850,7 @@ def add_label(
     ensure_role(db, user, space, "editor")
     cv, ce = page_access(db, page, user)
     if not ce:
-        raise HTTPException(403, detail="편집이 막힌 페이지야.")
+        raise HTTPException(403, detail="편집이 막힌 페이지예요.")
     name = name.strip()[:50]
     if name:
         dup = db.execute(
@@ -859,7 +859,7 @@ def add_label(
         if dup is None:
             db.add(Label(page_id=page.id, name=name))
             db.commit()
-            flash(request, f"라벨 {name} 을(를) 붙였어.", "ok")
+            flash(request, f"라벨 {name} 을(를) 붙였어요.", "ok")
     return RedirectResponse(f"/pages/{page_id}", status_code=303)
 
 
@@ -873,10 +873,10 @@ def delete_label(
     ensure_role(db, user, space, "editor")
     cv, ce = page_access(db, page, user)
     if not ce:
-        raise HTTPException(403, detail="편집이 막힌 페이지야.")
+        raise HTTPException(403, detail="편집이 막힌 페이지예요.")
     lb = db.get(Label, label_id)
     if lb is not None and lb.page_id == page.id:
         db.delete(lb)
         db.commit()
-        flash(request, "라벨을 지웠어.", "ok")
+        flash(request, "라벨을 지웠어요.", "ok")
     return RedirectResponse(f"/pages/{page_id}", status_code=303)

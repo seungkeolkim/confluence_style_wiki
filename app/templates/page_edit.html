@@ -46,7 +46,7 @@
 
 {% if role in ('editor', 'admin') %}
 <form method="post" action="/pages/{{ page.id }}/delete" class="inline"
-      data-confirm="페이지와 하위 페이지·버전·코멘트·첨부를 다 지워. 갈까?">
+      data-confirm="페이지와 하위 페이지·버전·코멘트·첨부를 다 지울까요?">
   <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
   <button class="btn btn-danger-ghost" type="submit">🗑 페이지 삭제</button>
 </form>

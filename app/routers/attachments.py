@@ -32,7 +32,7 @@ def _safe_filename(name: str) -> str:
 def _store(file: UploadFile, page_id: int, uploader_id: int) -> Attachment:
     data = file.file.read(_MAX_BYTES + 1)
     if len(data) > _MAX_BYTES:
-        raise HTTPException(413, detail=f"파일 크기는 {UPLOAD_MAX_MB}MB 이하야.")
+        raise HTTPException(413, detail=f"파일 크기는 {UPLOAD_MAX_MB}MB 이하예요.")
     filename = _safe_filename(file.filename or "")
     ext = os.path.splitext(filename)[1].lower()
     stored = secrets.token_hex(12) + (ext[:10] if ext else "")
@@ -59,7 +59,7 @@ def upload_attachments(
     ensure_role(db, user, page.space, "editor")
     cv, ce = page_access(db, page, user)
     if not ce:
-        raise HTTPException(403, detail="편집이 막힌 페이지야.")
+        raise HTTPException(403, detail="편집이 막힌 페이지예요.")
     saved = 0
     for f in files:
         if f.filename:
@@ -68,7 +68,7 @@ def upload_attachments(
     if saved:
         notify_page(db, page, user, "첨부파일")
     db.commit()
-    flash(request, f"첨부파일 {saved}개를 올렸어." if saved else "고른 파일이 없었어.", "ok" if saved else "info")
+    flash(request, f"첨부파일 {saved}개를 올렸어요." if saved else "고른 파일이 없었어.", "ok" if saved else "info")
     return RedirectResponse(f"/pages/{page_id}#attachments", status_code=303)
 
 
@@ -97,10 +97,10 @@ def api_upload(
 def download(aid: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
     att = db.get(Attachment, aid)
     if att is None:
-        raise HTTPException(404, detail="첨부파일을 찾을 수 없어.")
+        raise HTTPException(404, detail="첨부파일을 찾을 수 없어요.")
     page = att.page
     if role_of(db, user, page.space) is None:
-        raise HTTPException(403, detail="구성원만 받을 수 있어.")
+        raise HTTPException(403, detail="구성원만 받을 수 있어요.")
     path = UPLOAD_DIR / att.storage_name
     if not path.exists():
         raise HTTPException(404, detail="파일 손실.")
@@ -116,10 +116,10 @@ def raw(aid: int, db: Session = Depends(get_db), user: User = Depends(current_us
     """이미지/PDF/텍스트는 인라인(페이지 안 <img> 용), 그 외는 다운로드."""
     att = db.get(Attachment, aid)
     if att is None:
-        raise HTTPException(404, detail="첨부파일을 찾을 수 없어.")
+        raise HTTPException(404, detail="첨부파일을 찾을 수 없어요.")
     page = att.page
     if role_of(db, user, page.space) is None:
-        raise HTTPException(403, detail="구성원만 볼 수 있어.")
+        raise HTTPException(403, detail="구성원만 볼 수 있어요.")
     path = UPLOAD_DIR / att.storage_name
     if not path.exists():
         raise HTTPException(404, detail="파일 손실.")
@@ -137,16 +137,16 @@ def delete_attachment(
 ):
     att = db.get(Attachment, aid)
     if att is None:
-        raise HTTPException(404, detail="첨부파일을 찾을 수 없어.")
+        raise HTTPException(404, detail="첨부파일을 찾을 수 없어요.")
     page = att.page
     role = role_of(db, user, page.space)
     if role is None:
-        raise HTTPException(403, detail="구성원만 지울 수 있어.")
+        raise HTTPException(403, detail="구성원만 지울 수 있어요.")
     cv, ce = page_access(db, page, user)
     if not ce:
-        raise HTTPException(403, detail="편집이 막힌 페이지야.")
+        raise HTTPException(403, detail="편집이 막힌 페이지예요.")
     if att.uploaded_by != user.id and role != "admin":
-        raise HTTPException(403, detail="올린 사람(또는 스페이스 관리자)만 지울 수 있어.")
+        raise HTTPException(403, detail="올린 사람(또는 스페이스 관리자)만 지울 수 있어요.")
     path = UPLOAD_DIR / att.storage_name
     db.delete(att)
     db.commit()
@@ -155,5 +155,5 @@ def delete_attachment(
             os.remove(path)
         except OSError:
             pass
-    flash(request, "첨부파일을 지웠어.", "ok")
+    flash(request, "첨부파일을 지웠어요.", "ok")
     return RedirectResponse(f"/pages/{page.id}#attachments", status_code=303)

@@ -31,14 +31,14 @@ _TXT = """메모 파일 데모
 """
 
 _START_BODY = """<h2>인트로</h2>
-<p>이건 <strong>컨플루언스 스타위 위키</strong> 장난감 서비스야. <span style="color:#0052cc;font-weight:700">스페이스 → 페이지 트리 → 본문</span> 구조로 되어 있고, 버전 히스토리와 코멘트, 라벨, 첨부파일을 지원해.</p>
-<ul><li>왼쪽 트리에서 페이지를 골라줘</li><li>상단 검색창으로 제목/본문을 찾아줘</li><li><span style="font-size:20px">큰 글자</span>도 <span style="color:#de350b">색상</span>도 <code>인라인 코드</code>도 가능해</li></ul>
-<blockquote> tip — 페이지 우측 위 '편집' 버튼으로 들어간 뒤 표·이미지·코드블록도 넣어봐. </blockquote>
+<p>이건 <strong>컨플루언스 스타위 위키</strong> 장난감 서비스예요. <span style="color:#0052cc;font-weight:700">스페이스 → 페이지 트리 → 본문</span> 구조로 되어 있고, 버전 히스토리와 코멘트, 라벨, 첨부파일을 지원해요.</p>
+<ul><li>왼쪽 트리에서 페이지를 골라보세요.</li><li>상단 검색창으로 제목/본문을 찾아보세요.</li><li><span style="font-size:20px">큰 글자</span>도 <span style="color:#de350b">색상</span>도 <code>인라인 코드</code>도 가능해요</li></ul>
+<blockquote> tip — 페이지 우측 위 '편집' 버튼으로 들어간 뒤 표·이미지·코드블록도 넣어보세요. </blockquote>
 <h2>페이지 트리</h2>
-<p>하위 페이지는 트리에서 <mark>＋</mark> 버튼으로 만들 수 있어. <a href="/pages/{meeting_id}">회의록 템플릿</a>이 하위 페이지 예시야.</p>"""
+<p>하위 페이지는 트리에서 <mark>＋</mark> 버튼으로 만들 수 있어요. <a href="/pages/{meeting_id}">회의록 템플릿</a>이 하위 페이지 예시예요.</p>"""
 
 _TABLE_BODY = """<h2>표 (Table)</h2>
-<p>컨플루언스 에디터처럼 표를 넣고 편집할 수 있어.</p>
+<p>컨플루언스 에디터처럼 표를 넣고 편집할 수 있어요.</p>
 <table><thead><tr><th>기능</th><th>계정</th><th>권한</th></tr></thead>
 <tbody>
 <tr><td>관리</td><td>admin / admin123</td><td>스페이스 관리 + 사용자 관리</td></tr>
@@ -49,7 +49,7 @@ _TABLE_BODY = """<h2>표 (Table)</h2>
 <p><span style="font-size:26px;font-weight:700">26pt 굵게</span> · <span style="color:#ff5630">주황색</span> · <span style="background-color:#fff0b3">노란 밑줄?</span> · <em>기울임</em> · <s>취소선</s></p>
 <h2>코드 블록</h2>
 <pre><code class="language-python">def wiki(page):
-    return page.tree + page.history  # 재밌게 만들어보자</code></pre>
+    return page.tree + page.history  # 재밌게 만들어보세요</code></pre>
 <h2>이미지 (첨부파일)</h2>
 <figure class="image"><img src="/attachments/{img_id}/raw" alt="데모 이미지"><figcaption>아래 첨부파일 패널에도 same 파일로 걸려 있어</figcaption></figure>"""
 
@@ -63,15 +63,15 @@ _MEETING_BODY = """<h2>회의록</h2>
 <ul><li>매주 월요일 기록</li><li>라벨은 소문자</li></ul>"""
 
 _PERM_BODY = """<h2>권한 시연</h2>
-<p>스페이스마다 역할이 달라. <strong>viewer</strong>(최구경)로 로그인하면 이 페이지에서 '편집' 버튼이 안 보여.</p>
+<p>스페이스마다 역할이 달라요. <strong>viewer</strong>(최구경)로 로그인하면 이 페이지에서 '편집' 버튼이 안 보여요.</p>
 <table><thead><tr><th>역할</th><th>보기</th><th>쓰기/첨부</th><th>구성원 관리</th></tr></thead>
 <tbody>
 <tr><td>구경꾼</td><td>⭕</td><td>—</td><td>—</td></tr>
 <tr><td>편집자</td><td>⭕</td><td>⭕</td><td>—</td></tr>
 <tr><td>관리자</td><td>⭕</td><td>⭕</td><td>⭕</td></tr>
 </tbody></table>
-<p>전역 관리자(admin)는 모든 스페이스를 보고 <code>/admin/users</code>에서 계정을 관리해.</p>
-<p>이 페이지는 <b>보기/편집 제한</b> 시연용 — 편집자·관리자만 들어와. 구경꾼은 403.</p>"""
+<p>전역 관리자(admin)는 모든 스페이스를 보고 <code>/admin/users</code>에서 계정을 관리해요.</p>
+<p>이 페이지는 <b>보기/편집 제한</b> 시연용 — 편집자·관리자만 들어오세요. 구경꾼은 403.</p>"""
 
 _TEAM_BODY = """<h2>팀 규칙</h2>
 <ul><li>문서 트리 루트는 <strong>시작하기</strong></li><li>회의록은 <a href="/pages/{meeting_id}">회의록 템플릿</a> 복제</li><li>라벨: <code>규칙</code>, <code>가이드</code></li></ul>
@@ -108,7 +108,7 @@ def seed(db: Session) -> None:
                 description="위키 장난감 데모 스페이스. 표·이미지·히스토리·권한 시연용.",
                 created_by=admin_u.id)
     team = Space(key="TEAM", name="팀 위키", icon="📖",
-                 description="규칙과 온보딩. 구경꾼도 들어와서 코멘트 달아봐.",
+                 description="규칙과 온보딩. 구경꾼도 들어와서 코멘트 달아보세요.",
                  created_by=admin_u.id)
     db.add_all([dev, team])
     db.flush()
@@ -183,7 +183,7 @@ def seed(db: Session) -> None:
                        summary="링크 정리", action="update", author_id=admin_u.id))
     db.add(InlineComment(page_id=tablep.id, author_id=viewer_u.id,
                          anchor_before=" · ", anchor_after=" · ", anchor_selected="주황색",
-                         body="이 색 시연 — 본문 글자 선택으로 단 코멘트!"))
+                         body="이 색 시연 — 본문 글자 선택으로 단 코멘트예요!"))
     db.add(PageWatch(page_id=tablep.id, user_id=admin_u.id))
     db.add(SpaceWatch(space_id=dev.id, user_id=admin_u.id))
 
@@ -194,8 +194,8 @@ def seed(db: Session) -> None:
         Label(page_id=meeting.id, name="템플릿"),
         Label(page_id=team1.id, name="규칙"),
         Comment(page_id=start.id, author_id=admin_u.id,
-                body="트리가 잘 보이지? 좌측 ＋ 버튼으로 하위 페이지 만들어봐.\n표·이미지는 '표와 이미지' 페이지 참고."),
+                body="트리가 잘 보이지? 좌측 ＋ 버튼으로 하위 페이지 만들어보세요.\n표·이미지는 '표와 이미지' 페이지 참고하세요."),
         Comment(page_id=tablep.id, author_id=viewer_u.id,
-                body="구경꾼으로도 코멘트 달리는 중 — 편집 버튼만 없다!"),
+                body="구경꾼으로도 코멘트 달리는 중 — 편집 버튼만 없어요!"),
     ])
     db.commit()

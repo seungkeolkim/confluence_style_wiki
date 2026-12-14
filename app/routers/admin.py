@@ -15,7 +15,7 @@ router = APIRouter()
 
 def _require_admin(user: User) -> None:
     if not user.is_admin:
-        raise HTTPException(403, detail="전역 관리자만 들어올 수 있어.")
+        raise HTTPException(403, detail="전역 관리자만 들어올 수 있어요.")
 
 
 @router.get("/admin/users")
@@ -50,7 +50,7 @@ def create_user(
     username = username.strip().lower()
     display_name = (display_name or username).strip()
     if not username or not password:
-        flash(request, "아이디와 비밀번호는 필수야.", "error")
+        flash(request, "아이디와 비밀번호는 필수예요.", "error")
         return RedirectResponse("/admin/users", status_code=303)
     dup = db.execute(select(User).where(User.username == username)).scalar_one_or_none()
     if dup:
@@ -61,7 +61,7 @@ def create_user(
         password_hash=hash_password(password), is_admin=bool(is_admin),
     ))
     db.commit()
-    flash(request, f"{display_name} 님을 만들었어.", "ok")
+    flash(request, f"{display_name} 님을 만들었어요.", "ok")
     return RedirectResponse("/admin/users", status_code=303)
 
 
@@ -78,18 +78,18 @@ def update_user(
     _require_admin(user)
     target = db.get(User, uid)
     if target is None:
-        raise HTTPException(404, detail="사용자를 찾을 수 없어.")
+        raise HTTPException(404, detail="사용자를 찾을 수 없어요.")
     if display_name.strip():
         target.display_name = display_name.strip()[:80]
     want_admin = bool(is_admin)
     if want_admin != target.is_admin:
         admins = db.execute(select(func.count(User.id)).where(User.is_admin == True)).scalar_one()  # noqa: E712
         if not want_admin and target.is_admin and admins <= 1:
-            flash(request, "마지막 관리자는 강등할 수 없어.", "error")
+            flash(request, "마지막 관리자는 강등할 수 없어요.", "error")
             return RedirectResponse("/admin/users", status_code=303)
         target.is_admin = want_admin
     if password:
         target.password_hash = hash_password(password)
     db.commit()
-    flash(request, f"{target.display_name} 님 정보를 저장했어." + (" (비밀번호 변경)" if password else ""), "ok")
+    flash(request, f"{target.display_name} 님 정보를 저장했어요." + (" (비밀번호 변경)" if password else ""), "ok")
     return RedirectResponse("/admin/users", status_code=303)

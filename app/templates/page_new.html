@@ -9,7 +9,7 @@
 {% endblock %}
 {% block content %}
 <h1>새 페이지</h1>
-<p class="muted">만들고 나면 에디터로 바로 보내줘.</p>
+<p class="muted">만들고 나면 에디터로 바로 보내보세요.</p>
 <form class="card grid-form" method="post" action="/spaces/{{ space.key }}/pages/new">
   <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
   <label>아이콘

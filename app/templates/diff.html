@@ -17,7 +17,7 @@
   <span class="spacer"></span>
   {% if role in ('editor', 'admin') %}
   <form method="post" action="/pages/{{ page.id }}/restore/{{ cur.number }}" class="inline"
-        data-confirm="이 버전(v{{ cur.number }})으로 복원할까?">
+        data-confirm="이 버전(v{{ cur.number }})으로 복원할까요?">
     <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
     <button class="btn btn-sm btn-primary" type="submit">v{{ cur.number }} 으로 복원</button>
   </form>
