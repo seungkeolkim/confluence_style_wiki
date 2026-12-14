@@ -3,7 +3,10 @@ __pycache__/
 .venv/
 node_modules/
 data/uploads/
-data/shots/
+data/shots/*
+!data/shots/ref-*.png
+!data/shots/tone-*.png
+!data/shots/18g-*.png
 data/tmp/
 app/static/tinymce/
 .env
