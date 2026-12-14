@@ -17,6 +17,7 @@
       <input class="title-input" name="title" value="{{ page.title }}" required maxlength="200">
     </div>
     <div class="page-actions">
+      <button class="btn" type="button" data-focus>🎯 포커스</button>
       <button class="btn btn-primary" type="submit">저장</button>
       <a class="btn" href="/pages/{{ page.id }}">미리보기</a>
     </div>
@@ -61,6 +62,7 @@
 <input type="file" id="slash-image" accept="image/*" hidden>
 <input type="file" id="slash-file" hidden>
 <span hidden data-users='{{ members | tojson }}'></span>
+<button class="focus-exit btn" type="button" data-focus>✕</button>
 {% endblock %}
 
 {% block scripts %}

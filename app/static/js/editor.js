@@ -198,7 +198,16 @@
         { k: "주간 보고", d: "템플릿", ico: "📊", run: function () { ed.insertContent(TEMPLATES[1].content); } },
         { k: "빈 표 (3×3)", d: "템플릿", ico: "⊞", run: function () { ed.insertContent(TEMPLATES[2].content); focusFirstCell(); } },
         { k: "구분선", d: "가로 줄", ico: "—", run: function () { ed.insertContent("<hr>"); } },
+        { k: "2컬럼 레이아웃", d: "좌우 2칸", ico: "▥", run: function () { cols(2); } },
+        { k: "3컬럼 레이아웃", d: "좌우 3칸", ico: "▦", run: function () { cols(3); } },
       ];
+
+      function cols(n) {
+        var html = "<div class=\"wiki-columns\">";
+        for (var i = 0; i < n; i++) html += "<div class=\"wiki-col\"><p><br data-mce-bogus=\"1\"/></p></div>";
+        html += "</div>";
+        ed.insertContent(html);
+      }
 
       function block(name) {
         var node = ed.selection.getNode();
@@ -249,6 +258,13 @@
 
       /* 슬래시 메뉴 DOM */
       var menu = null, query = "", activeI = 0;
+      function syncFocusLabel() {
+        document.querySelectorAll("[data-focus]").forEach(function (b) {
+          var on = document.body.classList.contains("focus");
+          if (b.classList.contains("focus-exit")) b.textContent = on ? "✕ 나가기" : "✕";
+          else b.textContent = on ? "🎯 포커스 종료" : "🎯 포커스";
+        });
+      }
       function closeMenu() {
         if (menu) { menu.remove(); menu = null; }
         query = ""; activeI = 0;
@@ -286,6 +302,11 @@
       }
       ed.on("KeyDown", function (e) {
         var ke = e.key;
+        if (ke === "Escape" && !menu && document.body.classList.contains("focus")) {
+          document.body.classList.remove("focus");
+          syncFocusLabel();
+          return;
+        }
         if (menu) {
           if (ke === "Escape") { closeMenu(); return; }
           if (ke === "ArrowDown") { e.preventDefault(); activeI = (activeI + 1) % Math.min(9, ITEMS.length); renderMenu(ed.selection.getBoundingClientRect()); return; }
@@ -459,6 +480,219 @@
           };
         }, 220);
       });
+
+      /* ── 이미지 리사이즈 핸들 (컨플루언스식) ── */
+      var hWrap = null;
+      function selImg() {
+        var n = ed.selection.getNode();
+        if (!n) return null;
+        if (n.nodeName === "IMG") return n;
+        if (n.querySelector) { var inner = n.querySelector("img"); if (inner) return inner; }
+        return null;
+      }
+      function killHandles() { if (hWrap) { hWrap.remove(); hWrap = null; } }
+      function drawHandles() {
+        var img = selImg();
+        killHandles();
+        if (!img) return;
+        var r = img.getBoundingClientRect();
+        if (!r.width) return;
+        var cont = ed.container.getBoundingClientRect();
+        hWrap = document.createElement("div");
+        hWrap.className = "img-handles";
+        hWrap.style.left = r.left - cont.left + "px";
+        hWrap.style.top = r.top - cont.top + "px";
+        hWrap.style.width = r.width + "px";
+        hWrap.style.height = r.height + "px";
+        var chip = document.createElement("div");
+        chip.className = "imgh-chip";
+        chip.textContent = Math.round(r.width) + "×" + Math.round(r.height);
+        hWrap.appendChild(chip);
+        var spots = [
+          ["nw", 0, 0, "nwse"], ["ne", 1, 0, "nesw"],
+          ["sw", 0, 1, "nesw"], ["se", 1, 1, "nwse"],
+          ["e", 1, 0.5, "ew"], ["s", 0.5, 1, "ns"],
+        ];
+        spots.forEach(function (s) {
+          var h = document.createElement("div");
+          h.className = "imgh imgh-" + s[0];
+          h.style.left = s[1] * 100 + "%";
+          h.style.top = s[2] * 100 + "%";
+          h.addEventListener("mousedown", function (me) {
+            me.preventDefault();
+            me.stopPropagation();
+            var w0 = img.width || r.width, h0 = img.height || r.height;
+            var sx = me.clientX, sy = me.clientY;
+            function mv(mo) {
+              var nw = Math.max(40, w0 + (mo.clientX - sx));
+              var nh = Math.max(30, h0 + (mo.clientY - sy));
+              if (s[0] === "e") nh = h0;
+              else if (s[0] === "s") nw = Math.round(nh * (w0 / h0));
+              else nh = Math.round(nw * (h0 / w0));
+              if (s[0] === "nw" || s[0] === "sw" || s[0] === "ne" || s[0] === "se") nh = Math.round(nw * (h0 / w0));
+              ed.dom.setAttrib(img, "width", Math.round(nw) + "px");
+              ed.dom.setAttrib(img, "height", Math.round(nh) + "px");
+              chip.textContent = Math.round(nw) + "×" + Math.round(nh);
+            }
+            function up() {
+              document.removeEventListener("mousemove", mv);
+              document.removeEventListener("mouseup", up);
+              ed.nodeChanged();
+              drawHandles();
+            }
+            document.addEventListener("mousemove", mv);
+            document.addEventListener("mouseup", up);
+          });
+          hWrap.appendChild(h);
+        });
+        ed.container.appendChild(hWrap);
+      }
+      ed.on("NodeChange", drawHandles);
+      ed.on("SelectionChange", drawHandles);
+      ed.on("SetContent", drawHandles);
+
+      /* ── 표 셀 병합/분할 컨텍스트 바 ── */
+      var tbar = null;
+      function killBar() { if (tbar) { tbar.remove(); tbar = null; } }
+      function cellGrid(table) {
+        var trs = ed.dom.select("tr", table);
+        var rows = trs.map(function (tr) {
+          return { tr: tr, cells: [].slice.call(tr.children).filter(function (c) {
+            return c.nodeName === "TD" || c.nodeName === "TH"; }) };
+        });
+        var cover = rows.map(function () { return {}; });
+        rows.forEach(function (row, ri) {
+          var col = 0;
+          row.cells.forEach(function (c, i) {
+            var cs = parseInt(c.getAttribute("colspan") || "1", 10);
+            var rs = parseInt(c.getAttribute("rowspan") || "1", 10);
+            for (var dr = 0; dr < rs; dr++) {
+              var rr = ri + dr;
+              if (!cover[rr]) cover[rr] = {};
+              for (var dc = 0; dc < cs; dc++) {
+                cover[rr][col + dc] = { row: ri, el: c, top: dr === 0 && dc === 0 };
+              }
+            }
+            col += cs;
+          });
+        });
+        return { rows: rows, cover: cover };
+      }
+      function selCells() {
+        var rng = ed.selection.getRng();
+        var s = ed.dom.getParent(rng.startContainer, "td,th");
+        var f = ed.dom.getParent(rng.endContainer, "td,th");
+        if (!s || !f) return null;
+        var table = ed.dom.getParent(s, "table");
+        if (!table || ed.dom.getParent(f, "table") !== table) return null;
+        var g = cellGrid(table);
+        function rc(el) {
+          for (var ri = 0; ri < g.rows.length; ri++) {
+            for (var ci = 0; ci < 80; ci++) {
+              var cv = g.cover[ri] && g.cover[ri][ci];
+              if (cv && cv.el === el) return { r: ri, c: ci };
+            }
+          }
+          return null;
+        }
+        var a = rc(s), b = rc(f);
+        if (!a || !b) return null;
+        var r0 = Math.min(a.r, b.r), r1 = Math.max(a.r, b.r);
+        var c0 = Math.min(a.c, b.c), c1 = Math.max(a.c, b.c);
+        var covered = [];
+        for (var ri = r0; ri <= r1; ri++) {
+          for (var ci = c0; ci <= c1; ci++) {
+            var cv = g.cover[ri] && g.cover[ri][ci];
+            if (cv && covered.indexOf(cv.el) < 0) covered.push(cv.el);
+          }
+        }
+        var firstEl = null;
+        for (var ri2 = r0; ri2 <= r1 && !firstEl; ri2++) {
+          for (var ci2 = c0; ci2 <= c1; ci2++) {
+            var cv2 = g.cover[ri2] && g.cover[ri2][ci2];
+            if (cv2 && cv2.top) { firstEl = cv2.el; break; }
+          }
+        }
+        return { table: table, g: g, r0: r0, r1: r1, c0: c0, c1: c1,
+                 first: firstEl || covered[0], covered: covered };
+      }
+      function mergeCells(sc) {
+        var first = sc.first;
+        first.setAttribute("colspan", sc.c1 - sc.c0 + 1);
+        first.setAttribute("rowspan", sc.r1 - sc.r0 + 1);
+        sc.covered.forEach(function (el) {
+          if (el !== first && el.parentNode) el.parentNode.removeChild(el);
+        });
+        ed.nodeChanged();
+        killBar();
+      }
+      function splitCells(sc) {
+        var first = sc.first;
+        var c = parseInt(first.getAttribute("colspan") || "1", 10);
+        var rs = parseInt(first.getAttribute("rowspan") || "1", 10);
+        first.setAttribute("colspan", 1);
+        first.setAttribute("rowspan", 1);
+        for (var ri = sc.r0; ri <= sc.r1; ri++) {
+          var row = sc.g.rows[ri];
+          var acc = 0, pos = row.cells.length;
+          for (var i = 0; i < row.cells.length; i++) {
+            var cc = row.cells[i];
+            var w = parseInt(cc.getAttribute("colspan") || "1", 10);
+            if (acc + w > sc.c0) { pos = i; break; }
+            acc += w;
+          }
+          var need = ri === sc.r0 ? c - 1 : c;
+          for (var k = 0; k < need; k++) {
+            var td = ed.dom.create("td", {}, ed.dom.create("br", null, ""));
+            row.tr.insertBefore(td, row.cells[pos] || null);
+            row.cells.splice(pos, 0, td);
+          }
+        }
+        ed.nodeChanged();
+        killBar();
+      }
+      function showBar() {
+        var sc = selCells();
+        killBar();
+        if (!sc || !sc.first) return;
+        var c = parseInt(sc.first.getAttribute("colspan") || "1", 10);
+        var rs = parseInt(sc.first.getAttribute("rowspan") || "1", 10);
+        var canMerge = sc.covered.length >= 2;
+        var canSplit = c > 1 || rs > 1;
+        if (!canMerge && !canSplit) return;
+        var r = sc.first.getBoundingClientRect();
+        var cont = ed.container.getBoundingClientRect();
+        tbar = document.createElement("div");
+        tbar.className = "tbar";
+        tbar.style.left = Math.max(4, r.left - cont.left) + "px";
+        tbar.style.top = Math.max(4, r.top - cont.top - 30) + "px";
+        if (canMerge) {
+          var bm = document.createElement("button");
+          bm.type = "button";
+          bm.textContent = "▦ 병합 (" + sc.covered.length + "칸)";
+          bm.onmousedown = function (e) { e.preventDefault(); };
+          bm.onclick = function () { mergeCells(sc); };
+          tbar.appendChild(bm);
+        }
+        if (canSplit) {
+          var bs = document.createElement("button");
+          bs.type = "button";
+          bs.textContent = "▤ 분할";
+          bs.onmousedown = function (e) { e.preventDefault(); };
+          bs.onclick = function () { splitCells(sc); };
+          tbar.appendChild(bs);
+        }
+        ed.container.appendChild(tbar);
+      }
+      ed.on("SelectionChange", function () {
+        clearTimeout(showBar.timer);
+        showBar.timer = setTimeout(showBar, 260);
+      });
+      ed.on("NodeChange", function () {
+        clearTimeout(showBar.timer);
+        showBar.timer = setTimeout(showBar, 260);
+      });
+
     },
   });
 })();

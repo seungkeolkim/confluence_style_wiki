@@ -90,6 +90,20 @@
   });
 
   /* ── 행/페이지 메뉴 ────────────────────────────── */
+  function syncFocusBtns() {
+    var on = document.body.classList.contains("focus");
+    document.querySelectorAll("[data-focus]").forEach(function (b) {
+      if (b.classList.contains("focus-exit")) b.textContent = on ? "✕ 나가기" : "✕";
+      else b.textContent = on ? "🎯 포커스 종료" : "🎯 포커스";
+    });
+  }
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && document.body.classList.contains("focus")) {
+      document.body.classList.remove("focus");
+      syncFocusBtns();
+    }
+  });
+
   function postForm(action, fields, confirmText) {
     if (confirmText && !window.confirm(confirmText)) return;
     var f = document.createElement("form");
@@ -134,6 +148,12 @@
   }
 
   document.addEventListener("click", function (e) {
+    var fb = e.target.closest("[data-focus]");
+    if (fb) {
+      document.body.classList.toggle("focus");
+      syncFocusBtns();
+      return;
+    }
     var mb = e.target.closest("[data-rowmenu-btn], .pt-btn.menu");
     if (mb) {
       var rm = mb.closest("[data-rowmenu]");

@@ -87,3 +87,7 @@
 .mention { color: #1d6fdc; background: #e9f2ff; border-radius: 3px; padding: 0 4px; font-weight: 600; }
 span.ic { background: #fff0b3; border-bottom: 2px dotted #b38600; border-radius: 2px; }
 span.ic-done { background: #e9f2ff; opacity: .55; }
+
+/* ── 컬럼 레이아웃(에디터 내부) ── */
+#tox .wiki-columns { display: flex; gap: 12px; margin: .7em 0; }
+#tox .wiki-col { flex: 1; min-width: 0; border: 1px dashed #c1c7d0; border-radius: 4px; padding: 2px 8px; }

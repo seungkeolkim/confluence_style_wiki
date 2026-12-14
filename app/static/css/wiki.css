@@ -563,3 +563,18 @@ input.rename { border: 1px solid var(--primary); border-radius: 3px; font: inher
 .move-form select { width: 100%; margin-top: 4px; border: 1px solid var(--border); border-radius: 4px;
   font: inherit; font-size: 13px; padding: 6px 8px; }
 .modal-actions { display: flex; gap: 8px; justify-content: flex-end; }
+
+/* ── 포커스 모드 ── */
+.focus-exit { display: none; }
+body.focus .topbar, body.focus .sidebar, body.focus .crumbs { display: none; }
+body.focus .shell { min-height: 100vh; }
+body.focus .content { padding: 10px 16px 40px; }
+body.focus .editor-hint, body.focus .editor-row, body.focus .labels { display: none; }
+body.focus .page-head { margin-bottom: 4px; }
+body.focus .title-input { font-size: 20px; }
+body.focus .focus-exit { display: inline-flex; position: fixed; right: 16px; top: 12px; z-index: 80; }
+body.focus .tox-tinymce { min-height: 66vh; }
+
+/* ── 컬럼 레이아웃(뷰) ── */
+.wiki-columns { display: flex; gap: 14px; align-items: stretch; margin: .7em 0; }
+.wiki-col { flex: 1; min-width: 0; }
