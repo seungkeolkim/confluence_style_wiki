@@ -9,6 +9,7 @@
 - 에디터 UX: **드래프트 생성**(＋새 페이지=에디터 즉시, 저장 전 무저장·취소·설정창 끌기/접기) · 슬래시 `/`(포맷+위젯) · `@` 멘션 · 인라인 코멘트 · **표 호버 ＋존/셀 바(너비동일·행·열·병합·분할·배경색)·셀 드래그** · **펼침/접기 전체 토글** · 위젯(하위 페이지·목차·패널·상태) · 트리 DnD·행 메뉴 · 히스토리 diff/복원/버전삭제 · 워치+벨 · 페이지 제한 · 포커스 모드·컬럼·핸들.
 - 본문 위젯: **결정 패널/라벨 목록(결정보고서)/액션 항목** — 슬래시 `결정`·`라벨`·`액션 항목`, 뷰+에디터 본문 채움(`wiki.js`), 액션 체크는 DB(`ActionItem`) 영속.
 - 작성 폭: **좁게(a4)/넓게/최대** 순환 버튼(뷰+편집) — 본문 클래스 `pw-*`+localStorage, 콘텐츠 중앙 정렬.
+- 첨부: **관리 페이지** `/pages/{id}/attachments`(버전 배지·목록·삭제·다운로드·총 용량) — 용량 무제한(`UPLOAD_MAX_MB=0`), fs 구조화 `스페이스/페이지/파일`(드래프트 저장 시 재배치), 이미지 형식(폭%/정렬/캡션) = 에디터 이미지 바+뷰 채움.
 - 내비: 톱바(`⧉`토글`[`·스위처·＋·검색·벨·프로필) + 좌측 컨텍스트 사이드바(스페이스 안=헤더+트리+단축키, 밖=대시보드/검색/최근/별/스페이스/관리).
 - 데모 계정: `admin/admin123` · `editor/editor123` · `viewer/viewer123` (+검증 중 `testuser/test1234`). 시드 **사용자 0명일 때만** (`app/seed.py`).
 - 도움말 톤 = 존댓말 "~요/세요"(힌트/빈 상태/플래시/`data-confirm`/시드 본문) — 새 문구도 동일 톤.
@@ -40,6 +41,7 @@ docker exec confluence-toy-db psql -U wiki -d wiki -c '\dt'
 - **본문 파이프라인**: `sanitize_html`(bleach+CSSSanitizer, `details/summary/div/span/figure`+`data-parent` 허용) → `html_to_text` → `PageVersion`(action create/update/restore). 편집 저장: `fill_toc(ensure_heading_ids(...))`.
 - **드래프트 생성**: `GET /spaces/{key}/pages/new` = **에디터**(폼 아님, `page_edit.html` `{% if draft %}`: 설정창=`[data-draft-card]`, 핸들 `[data-drag-handle]` 끌기, 토글 `[data-draft-toggle]` 접기) → `POST`에 본문+라벨+`draft_ts` → 페이지 행+version1 생성, **`page_id` NULL 첨부 재연결**, 위젯 `data-parent="0"`을 새 id로 재기록. 저장 전에는 어디에도 안 남음.
 - **첨부**: `POST /api/attachments/upload`는 `page_id=0`+`space_key`면 드래프트(Attachment.page_id NULL) — `raw`/`download`/`delete`와 대시보드 `_activity`가 page None 가드 필수. 위젯 `.wiki-children[data-parent]`는 `wiki.js`가 `GET /pages/{id}/children.json`(문서+에디터 iframe)으로 채움, 드래프트=플레이스홀더 문구.
+- **첨부 관리**: `storage_name` = 상대경로 `스페이스/페이지/토큰` (드래프트 저장 시 `pages.py`가 fs 재배치+row 갱신) — 평면 구본도 조인으로 살아남. 무제한 = `UPLOAD_MAX_MB=0`(`_MAX_BYTES` 가드 스킵). 형식 = `Attachment.width/align/caption` + `GET /pages/{id}/img-styles.json` + `POST /attachments/{id}/style` — 에디터 이미지 바(클릭)·뷰/에디터 채움(`wiki.js fill_img_styles_in`). 관리 페이지 = `GET /pages/{id}/attachments`(버전 배지: 본문을 스캔해 최초 참조 버전). 업로드 리다이렉트 = **뷰 `#attachments`**(행 카운트는 뷰 패널 기준).
 - **에디터 = 직접 제작**(2026-12-15): `editor.js` `make_editor()`가 `tinymce.init` 대체 — wrapper `.tox-tinymce` + 툴바 `.tox-toolbar`(`.tox-tbtn`) + 본문 `div.tox-edit-area__iframe` id=`tox` contenteditable + 상태바 + 보조 `.tox-tinymce-aux`. 심 `window.tinymce.get("body")` + `translate/dom/selection` API + `initialized`로 verify 무수정 통과. 결정: TipTap 39.3k★ MIT·Lexical 24.1k★ MIT·Quill 47.4k★ 정체(2025-07)·CKEditor5 10.5k★ GPL 듀얼·Editor.js 블록 모델 → 본문 계약(`textarea#body` body_html 문자열 왕복 + sanitize/wrap_inline/toc 파이프라인)·표 rect 알고리즘·오버레이가 이미 에디터 비의존이라 직접 제작이 최적.
 - **에디터 삽입 함정**(헤드리스 검증이 잡아줌): Chrome `insertText`는 **순백색 공백 노드+끝 커서를 다음 글자가 삼킴** → `insertContent` 텍스트는 nbsp로 splice하고 `getContent/save`가 `&nbsp;`→공백 역변환. 표는 셀(th/td) 안이면 `<div>` 감싸야 재파싱 포스터 페런팅(셀 유실) 방지, 표 크롬(tr/tbody/thead) 안 경계면 표 뒤로 재배치. 표 피커 셀은 **var 클로저 바인딩**(모두 마지막 셀 보던 버그) + `parts[2]`=행·`parts[0]`=열. 보조 패널=`place_aux`(트리거 버튼 아래) — 정적 흐름이면 화면 밖. 본문 `max-height:560+overflow` (검증 바깥쪽 클릭 방지).
 - **이미지 업로드**: 붙여넣기/툴바 → 위 업로드 API(XHR `X-CSRF-Token`) → `{location:/attachments/{id}/raw}`. `raw`는 image/pdf/text만 인라인.
@@ -55,7 +57,7 @@ docker exec confluence-toy-db psql -U wiki -d wiki -c '\dt'
 ## 환경
 - Windows + PowerShell: `docker inspect --format`은 `{{...}}` 단일따옴표. **`.ps1`은 UTF-8 BOM 필요**. PS 치환은 `[IO.File]::ReadAllText/WriteAllText`+`UTF8Encoding($false)`(Set-Content 기본 인코딩이 한글 깨짐).
 - curl 스모크: 한글 %인코딩, 출력 `-o 파일`+`Get-Content -Raw -Encoding utf8`, 빈 `-w ""`는 다음 인자 삼킴.
-- 도커 빌드 시점만 네트워크. 런타임 완전 로컬. 시크릿 `.env SECRET_KEY`(gitignore, compose 폴백). 업로드 20MB, 세션 7일.
+- 도커 빌드 시점만 네트워크. 런타임 완전 로컬. 시크릿 `.env SECRET_KEY`(gitignore, compose 폴백). 업로드 무제한(`UPLOAD_MAX_MB=0`), 세션 7일.
 - 환경변수: 표준 무접두 `DATABASE_URL SECRET_KEY PORT UPLOAD_DIR UPLOAD_MAX_MB DATA_DIR` + 앱 특화 `WIKI_*`(`WIKI_SEED WIKI_NAME WIKI_EMOJI`).
 
 ## 네이밍 규칙
@@ -64,7 +66,7 @@ docker exec confluence-toy-db psql -U wiki -d wiki -c '\dt'
 - **치환 규칙 함정**(1회용 스크래처는 검증 후 삭제): 세그먼트 단위 치환 — 문자열/정규식/템플릿 리터럴 경계에서 잘림 → `b`-측은 세그먼트 순수 코드만 타격 · 치환 패턴 `$$`는 `$`로 접힘(`page.$$$$eval(` 필요) · 점보/파이스트 string 내부 `{X}`도 코드화(라우트 `{aid}` 파라미터명 따라감) · protectProp(점·`:` 키 보호)/lookbehind(따옴표·점) 로 메서드·키 보존 · CRLF 파일은 `\n?`에 `\r?` 추가 · 단어 키가 메서드명(`goto/up/on/toggle/img/spaceKey/pos/sel...`)과 겹치면 protectProp.
 
 ## 검증 체크리스트 (바꿀 때 돌릴 것)
-- 라우터/모델/에디터 수정 → `node verify.mjs` (135체크). sanitize/템플릿 수정 → 시드 '표와 이미지'(/pages/2) 표·색상·이미지 뷰 생존. 시드 수정 → 볼륨 삭제 재시작.
+- 라우터/모델/에디터 수정 → `node verify.mjs` (144체크). sanitize/템플릿 수정 → 시드 '표와 이미지'(/pages/2) 표·색상·이미지 뷰 생존. 시드 수정 → 볼륨 삭제 재시작.
 - **에디터 헤드리스 함정**(verify.mjs에 박힌 교훈):
   - 슬래시 오픈 = `editor.dispatch("KeyDown",{key:"/",preventDefault:…,isImmediatePropagationStopped:…,isPropagationStopped:…,isDefaultPrevented:…})` — 스텁 없으면 tinymce가 터짐. 쿼리 = `InputEvent("input",{data})`. 행 클릭·바·존·토글·발행 모두 `evaluate(...click())`/`requestSubmit()`(quickbar·포커스 유실 대비).
   - **프레임 클릭 직후 첫 실 마우스 move가 삼켜짐**(호스트/iframe 양쪽 무음) → 드래그 검증은 실 마우스 후 합성 마우스트리(mousedown+mousemove+mouseup) 폴백. **스페이스 키 press도 삼켜짐** → 글자는 `keyboard.type`, 스페이스는 `insertContent(" ")`/CDP insertText.
@@ -80,9 +82,9 @@ docker exec confluence-toy-db psql -U wiki -d wiki -c '\dt'
 - **대시보드 `_activity`**: 드래프트 첨부(`page_id NULL`)가 `page.space_id`를 때림 → `attachment.page and`/`comment.page and` 가드 유지.
 - **POST 커밋/상향 탐색**: `get_db`는 close만 → POST 핸들러 `session.commit()` 필수. `closest("[data-page]")`는 **자기 자신**(data-page="0")을 반환 → `parentElement` 루프로 상향(뷰 article=1, 에디터 본문=PAGE_ID 심음).
 - **채움 레이스**: 시드 마크업의 `done` 클래스는 fill 전에 `waitForSelector`를 통과시킴 → 채움 후에만 붙는 클래스(`.wa-box.on`)로 대기.
+- **삭제 클릭 레이스**: verify 환경에서 버튼 클릭+confirm 경로의 submit이 유실됨(프로브는 통과) → 삭제 체크는 `form.submit()` 우회(이벤트 리스너 스킵). 업로드/삭제 후 카운트는 리다이렉트 목표(뷰 `#attachments`)에서.
 
 ## TODO (개발 후 지울 메모)
 
-1. **첨부파일 관리 페이지** — 버전 연동 별개 페이지, 삭제·다운로드, 본문 첨부+이미지 인라인 유지, 문서/이미지 사이즈·형식 조정, 용량 무제한, 별개 마운트 공간, fs 구조화+DB 등록.
-2. **링크 표시** — 카드/단순 URL/텍스트 등 표시 방식 전환(외부 웹·컨플루언스 페이지).
+1. **링크 표시** — 카드/단순 URL/텍스트 등 표시 방식 전환(외부 웹·컨플루언스 페이지).
 

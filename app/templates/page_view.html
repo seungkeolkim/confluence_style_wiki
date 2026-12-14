@@ -161,7 +161,8 @@
     </section>
 
     <section class="panel" id="attachments">
-      <h3>📎 첨부파일 <span class="badge">{{ attachments|length }}</span></h3>
+      <h3>📎 첨부파일 <span class="badge">{{ attachments|length }}</span>
+        <a class="btn btn-sm" href="/pages/{{ page.id }}/attachments">관리</a></h3>
       {% if role in ('editor', 'admin') %}
       <form method="post" action="/pages/{{ page.id }}/attachments" enctype="multipart/form-data" class="attach-upload">
         <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">

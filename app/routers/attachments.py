@@ -12,14 +12,14 @@ from sqlalchemy.orm import Session
 from ..config import UPLOAD_DIR, UPLOAD_MAX_MB
 from ..db import get_db
 from ..dependencies import current_user, ensure_role, flash, page_access, page_or_404, pop_flash, role_of, space_or_404
-from ..models import Attachment, Page, User
+from ..models import Attachment, Page, PageVersion, User
 from ..notifiers import notify_page
 from ..templating import templates
 from ..text_utils import human_size
 
 router = APIRouter()
 
-_MAX_BYTES = UPLOAD_MAX_MB * 1024 * 1024
+_MAX_BYTES = UPLOAD_MAX_MB * 1024 * 1024  # 0 = 무제한
 _INLINE_TYPES = ("image/", "application/pdf", "text/")
 
 
@@ -29,18 +29,19 @@ def _safe_filename(name: str) -> str:
     return name[:200] or "file"
 
 
-def _store(file: UploadFile, page_id: int | None, uploader_id: int) -> Attachment:
-    data = file.file.read(_MAX_BYTES + 1)
-    if len(data) > _MAX_BYTES:
+def _store(file: UploadFile, page_id: int | None, uploader_id: int, space_key: str = "") -> Attachment:
+    data = file.file.read(_MAX_BYTES + 1) if _MAX_BYTES else file.file.read()
+    if _MAX_BYTES and len(data) > _MAX_BYTES:
         raise HTTPException(413, detail=f"파일 크기는 {UPLOAD_MAX_MB}MB 이하예요.")
     filename = _safe_filename(file.filename or "")
     extension = os.path.splitext(filename)[1].lower()
     stored = secrets.token_hex(12) + (extension[:10] if extension else "")
-    path = UPLOAD_DIR / stored
+    relative = (space_key or "tmp") + "/" + str(page_id or 0) + "/" + stored  # fs 구조화: 스페이스/페이지/파일
+    path = UPLOAD_DIR / relative
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(data)
     attachment = Attachment(
-        page_id=page_id, filename=filename, storage_name=stored,
+        page_id=page_id, filename=filename, storage_name=relative,
         size=len(data), content_type=(file.content_type or "application/octet-stream")[:120],
         uploaded_by=uploader_id,
     )
@@ -63,7 +64,7 @@ def upload_attachments(
     saved = 0
     for uploaded in files:
         if uploaded.filename:
-            session.add(_store(uploaded, page.id, user.id))
+            session.add(_store(uploaded, page.id, user.id, page.space.key))
             saved += 1
     if saved:
         notify_page(session, page, user, "첨부파일")
@@ -92,7 +93,7 @@ def api_upload(
     else:
         space = space_or_404(session, space_key)
         ensure_role(session, user, space, "editor")
-    attachment = _store(file, page.id if page else None, user.id)
+    attachment = _store(file, page.id if page else None, user.id, page.space.key if page else space_key)
     session.add(attachment)
     session.commit()
     return JSONResponse({
@@ -171,3 +172,87 @@ def delete_attachment(
             pass
     flash(request, "첨부파일을 지웠어요.", "ok")
     return RedirectResponse(f"/pages/{page.id}#attachments" if page else "/", status_code=303)
+
+
+@router.get("/pages/{page_id}/img-styles.json")
+def img_styles_json(
+    page_id: int, session: Session = Depends(get_db), user: User = Depends(current_user),
+):
+    """본문 이미지 형식(폭%/정렬/캡션) — 뷰+에디터 채움용."""
+    page = page_or_404(session, page_id)
+    if role_of(session, user, page.space) is None:
+        raise HTTPException(403, detail="구성원만 볼 수 있는 스페이스예요.")
+    rows = list(session.execute(
+        select(Attachment).where(
+            Attachment.page_id == page_id,
+            (Attachment.width > 0) | (Attachment.align != "") | (Attachment.caption != ""),
+        )
+    ).scalars())
+    return JSONResponse({
+        str(row.id): {"width": row.width, "align": row.align, "caption": row.caption}
+        for row in rows
+    })
+
+
+@router.post("/attachments/{attachment_id}/style")
+def style_attachment(
+    request: Request,
+    attachment_id: int,
+    width: str = Form(""), align: str = Form(""), caption: str = Form(""),
+    session: Session = Depends(get_db), user: User = Depends(current_user),
+):
+    """이미지 형식 저장 — 폭 % / 정렬 / 캡션."""
+    attachment = session.get(Attachment, attachment_id)
+    if attachment is None:
+        raise HTTPException(404, detail="첨부파일을 찾을 수 없어요.")
+    page = attachment.page
+    role = role_of(session, user, page.space) if page is not None else ("admin" if user.is_admin else None)
+    if role is None:
+        raise HTTPException(403, detail="구성원만 고칠 수 있어요.")
+    if page is not None:
+        can_view, can_edit = page_access(session, page, user)
+        if not can_edit:
+            raise HTTPException(403, detail="편집이 막힌 페이지예요.")
+    try:
+        width_value = max(0, min(200, int(width or 0)))
+    except ValueError:
+        width_value = 0
+    attachment.width = width_value
+    attachment.align = align if align in ("left", "center", "right") else ""
+    attachment.caption = (caption or "")[:200]
+    session.commit()
+    return JSONResponse({"width": attachment.width, "align": attachment.align, "caption": attachment.caption})
+
+
+@router.get("/pages/{page_id}/attachments")
+def attachments_page(
+    request: Request,
+    page_id: int, session: Session = Depends(get_db), user: User = Depends(current_user),
+):
+    """첨부파일 관리 페이지 — 버전 연동 목록/다운로드/삭제."""
+    page = page_or_404(session, page_id)
+    role = role_of(session, user, page.space)
+    if role is None:
+        raise HTTPException(403, detail="구성원만 볼 수 있는 스페이스예요.")
+    can_view, can_edit = page_access(session, page, user)
+    if not can_view:
+        raise HTTPException(403, detail="보기가 막힌 페이지예요.")
+    attachments = list(session.execute(
+        select(Attachment).where(Attachment.page_id == page_id).order_by(Attachment.created_at.desc())
+    ).scalars())
+    versions = list(session.execute(
+        select(PageVersion).where(PageVersion.page_id == page_id).order_by(PageVersion.number)
+    ).scalars())
+    version_of = {}
+    for item in attachments:
+        marker = "/attachments/" + str(item.id) + "/raw"
+        for version in versions:
+            if marker in (version.body_html or ""):
+                version_of[item.id] = version.number
+                break
+    total_size = sum(item.size for item in attachments)
+    return templates.TemplateResponse(request, "attachments.html", {
+        "page": page, "space": page.space, "user": user,
+        "role": role, "can_edit": can_edit,
+        "attachments": attachments, "version_of": version_of, "total_size": total_size,
+    })

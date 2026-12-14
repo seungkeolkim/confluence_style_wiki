@@ -79,7 +79,7 @@
   setTimeout(function () {
     document.querySelectorAll("[data-flash]").forEach(function (form) {
       form.classList.add("fade");
-      setTimeout(function () { flash_element.remove(); }, 600);
+      setTimeout(function () { form.remove(); }, 600);
     });
   }, 4200);
 
@@ -353,10 +353,12 @@
   function fill_children() {
     fill_children_in(document);
     fill_widgets_in(document);
+    fill_img_styles_in(document);
     var editor_frame = document.querySelector(".tox-edit-area__iframe");
     if (editor_frame && editor_frame.contentDocument) {
       fill_children_in(editor_frame.contentDocument);
       fill_widgets_in(editor_frame.contentDocument);
+      fill_img_styles_in(editor_frame.contentDocument);
     }
   }
   /* ── 위젯: 라벨 목록(결정보고서) / 액션 항목 ── */
@@ -475,6 +477,51 @@
     formdata.append("done", done ? "1" : "0");
     fetch("/api/widgets/actions", { method: "POST", body: formdata, credentials: "same-origin" }).catch(function () {});
   });
+  /* ── 본문 이미지 형식 — 폭%/정렬/캡션 (뷰+에디터) ── */
+  function apply_image_format(image, style) {
+    if (!style) return;
+    image.style.width = style.width ? style.width + "%" : "";
+    image.style.display = style.align || style.caption ? "block" : "";
+    image.style.marginLeft = style.align === "center" || style.align === "right" ? "auto" : "";
+    image.style.marginRight = style.align === "center" || style.align === "left" ? "auto" : "";
+    var parent = image.parentNode;
+    if (style.caption) {
+      if (parent.tagName !== "FIGURE") {
+        var figure = document.createElement("figure");
+        figure.className = "image";
+        parent.insertBefore(figure, image);
+        figure.appendChild(image);
+        parent = figure;
+      }
+      var cap = parent.querySelector("figcaption");
+      if (cap) cap.textContent = style.caption;
+      else { cap = document.createElement("figcaption"); cap.textContent = style.caption; parent.appendChild(cap); }
+    } else if (parent.tagName === "FIGURE" && parent.childNodes.length === 1) {
+      parent.parentNode.insertBefore(image, parent);
+      parent.remove();
+    }
+  }
+  function fill_img_styles_in(root) {
+    var found = [];
+    root.querySelectorAll("img").forEach(function (image) {
+      var match = /\/attachments\/(\d+)\/raw/.exec(image.getAttribute("src") || "");
+      if (match) found.push({ image: image, id: match[1] });
+    });
+    if (!found.length) return;
+    var host = root.querySelector("[data-page]");
+    var page_id = host ? host.dataset.page : "";
+    if (!page_id || page_id === "0") return;
+    fetch("/pages/" + page_id + "/img-styles.json", { credentials: "same-origin" })
+      .then(function (response) { return response.ok ? response.json() : {}; })
+      .then(function (style_map) {
+        found.forEach(function (entry) {
+          if (entry.image.dataset.styled) return;
+          entry.image.dataset.styled = "1";
+          apply_image_format(entry.image, style_map[entry.id]);
+        });
+      })
+      .catch(function () {});
+  }
   /* ── 작성 폭 — 좁게/넓게/최대 순환 (뷰+에디터 버튼) ── */
   var WIDTH_STATES = ["narrow", "wide", "max"];
   var WIDTH_LABELS = { narrow: "폭·좁게", wide: "폭·넓게", max: "폭·최대" };

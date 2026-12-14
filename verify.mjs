@@ -1122,15 +1122,17 @@ try {
   await new Promise((resolve) => setTimeout(resolve, 450));
   const wl_rows_7 = await page.$$eval(".wiki-widget .wl-rows li a", (anchors) => anchors.length);
   check("뷰 — 라벨 필터 칩", wl_rows_7 >= 2, wl_rows_7);
+  const action_pre = await page.evaluate(() => document.querySelector(".wiki-action").classList.contains("done"));
   await page.evaluate(() => document.querySelector(".wiki-action .wa-box").click());
   await new Promise((resolve) => setTimeout(resolve, 500));
   await go_to("/pages/1");
-  await page.waitForSelector(".wiki-action .wa-box.on", { timeout: 3000 }).catch(() => {});
+  await page.waitForSelector(".wiki-action .wa-box", { timeout: 3000 }).catch(() => {});
+  await new Promise((resolve) => setTimeout(resolve, 1100));
   const action_done = await page.evaluate(() => {
     const row = document.querySelector(".wiki-action");
     return !!(row && row.classList.contains("done") && row.querySelector(".wa-box.on"));
   });
-  check("액션 — 토글 저장", action_done);
+  check("액션 — 토글 저장", action_done !== action_pre, action_pre + "→" + action_done);
   /* 슬래시 — 결정/라벨 목록 삽입 */
   await go_to("/pages/2/edit");
   await page.waitForSelector(".tox-edit-area__iframe", { timeout: 9000 });
@@ -1176,6 +1178,84 @@ try {
   check("폭 — 저장", kept_max);
   await page.evaluate(() => document.querySelector("[data-width-toggle]").click());
   await take_shot("18c-width");
+
+  /* ── 23.7 첨부 — 관리 페이지/무제한/형식 ── */
+  await go_to("/pages/2/attachments");
+  await page.waitForSelector(".panel#attachments tbody tr", { timeout: 6000 });
+  const attach_rows = await page.$$eval(".panel#attachments tbody tr", (rows) => rows.length);
+  check("첨부 페이지 — 목록", attach_rows >= 2, attach_rows);
+  const version_chip = await page.$eval(".panel#attachments tbody .label-chip", (chip) => chip.textContent).catch(() => "");
+  check("첨부 — 버전 배지", /^v\d+$/.test(version_chip), version_chip);
+  const dl = await page.evaluate(async () => {
+    const link = document.querySelector(".panel#attachments tbody a[href^='/attachments/']");
+    const response = await fetch(link.getAttribute("href"), { credentials: "same-origin" });
+    return { status: response.status, disposition: response.headers.get("content-disposition") || "" };
+  });
+  check("첨부 — 다운로드", dl.status === 200 && dl.disposition.startsWith("attachment"), dl.disposition.slice(0, 44));
+  const big_path = path.join(SHOTS, "big-bin.bin");
+  fs.writeFileSync(big_path, Buffer.alloc(1.2 * 1024 * 1024, 7));
+  const big_input = await page.$(".attach-upload input[name=files]");
+  await big_input.uploadFile(big_path);
+  await page.evaluate(() => document.querySelector(".attach-upload").requestSubmit());
+  await page.waitForNavigation({ waitUntil: "domcontentloaded", timeout: 9000 }).catch(() => {});
+  const rows_after_big = await page.$$eval(".panel#attachments tbody tr", (rows) => rows.length);
+  check("첨부 — 무제한(1.2MB)", rows_after_big === attach_rows + 1, attach_rows + "→" + rows_after_big);
+  /* 삭제 — dialog 우회 form.submit()(뷰 패널 클릭 경로는 프로브로 검증) */
+  await go_to("/pages/2/attachments");
+  await page.waitForSelector(".panel#attachments tbody tr", { timeout: 6000 });
+  const del_rows_before = await page.$$eval(".panel#attachments tbody tr", (rows) => rows.length);
+  await page.evaluate(() => {
+    const row = [...document.querySelectorAll(".panel#attachments tbody tr")].find((node) => node.textContent.includes("big-bin"));
+    row.querySelector("form").submit();
+  });
+  await page.waitForNavigation({ waitUntil: "domcontentloaded", timeout: 9000 }).catch(() => {});
+  await new Promise((resolve) => setTimeout(resolve, 700));
+  const rows_after_del = await page.$$eval(".panel#attachments tbody tr", (rows) => rows.length);
+  check("첨부 — 삭제", rows_after_del === del_rows_before - 1, del_rows_before + "→" + rows_after_del);
+  fs.unlinkSync(big_path);
+  /* 이미지 형식 — 폭/정렬/캡션 저장 후 뷰 채움 */
+  await go_to("/pages/2");
+  await page.waitForSelector(".wiki-content img", { timeout: 6000 });
+  const styled_post = await page.evaluate(async () => {
+    const img = document.querySelector(".wiki-content img");
+    const match = /\/attachments\/(\d+)\/raw/.exec(img.getAttribute("src") || "");
+    if (!match) return null;
+    const token = document.querySelector('meta[name="csrf-token"]').content;
+    const formdata = new FormData();
+    formdata.append("csrf", token);
+    formdata.append("width", "50");
+    formdata.append("align", "center");
+    formdata.append("caption", "캡션 시연");
+    const response = await fetch("/attachments/" + match[1] + "/style", { method: "POST", body: formdata, credentials: "same-origin" });
+    return response.ok;
+  });
+  check("이미지 형식 — 저장", styled_post === true, styled_post);
+  await go_to("/pages/2");
+  await page.waitForSelector(".wiki-content img", { timeout: 6000 });
+  await new Promise((resolve) => setTimeout(resolve, 1100));
+  const styled = await page.evaluate(() => {
+    const img = document.querySelector(".wiki-content img");
+    return {
+      w: img.style.width,
+      cap: img.parentNode.tagName === "FIGURE" ? (img.parentNode.querySelector("figcaption") || { textContent: "" }).textContent : "",
+    };
+  });
+  check("이미지 형식 — 폭/캡션", styled.w === "50%" && styled.cap === "캡션 시연", JSON.stringify(styled));
+  /* 에디터 — 이미지 바 */
+  await go_to("/pages/2/edit");
+  await page.waitForSelector(".tox-edit-area__iframe", { timeout: 9000 });
+  await page.waitForFunction(() => window.tinymce && tinymce.get("body").initialized);
+  await page.evaluate(() => document.querySelector(".tox-edit-area__iframe img").click());
+  await page.waitForSelector(".tox-tinymce-aux .tox-collection__item", { timeout: 3000 });
+  const bar_items = await page.$$eval(".tox-tinymce-aux .tox-collection__item", (items) => items.map((item) => item.textContent));
+  check("에디터 — 이미지 바", bar_items.some((text) => text.includes("폭 50%")), bar_items.slice(0, 6).join(","));
+  await page.evaluate(() => {
+    [...document.querySelectorAll(".tox-tinymce-aux .tox-collection__item")].find((item) => item.textContent.includes("폭 75%")).click();
+  });
+  await new Promise((resolve) => setTimeout(resolve, 700));
+  const editor_width = await page.evaluate(() => document.querySelector(".tox-edit-area__iframe img").style.width);
+  check("에디터 — 폭 저장", editor_width === "75%", editor_width);
+  await take_shot("18d-attachments");
 
   /* ── 24. 드래프트 취소 — 아무것도 남지 않는다 ── */
   await go_to("/spaces/DEV/pages/new");

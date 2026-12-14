@@ -33,7 +33,7 @@ services:
       SECRET_KEY: ${SECRET_KEY:-8203813f3c8846d081dfc5f510ce75b785f0dc1012584273}
       PORT: "9088"
       UPLOAD_DIR: /app/data/uploads
-      UPLOAD_MAX_MB: "20"
+      UPLOAD_MAX_MB: "0"
     volumes:
       - ./app:/app/app            # 소스+템플릿+정적(tinymce 포함) 마운트
       - ./data/uploads:/app/data/uploads

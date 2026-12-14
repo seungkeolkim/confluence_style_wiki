@@ -205,18 +205,25 @@ def new_page(
     for name in (notification.strip() for notification in labels.split(",")):
         if name:
             session.add(Label(page_id=page.id, name=name[:40]))
-    # 드래프트 중 올린 첨부(page_id 없음)를 새 페이지로 걸기
+    # 드래프트 중 올린 첨부(page_id 없음)를 새 페이지로 걸기 — fs도 스페이스/페이지로 재배치
     draft_started_at = _iso_or_none(draft_ts)
     if draft_started_at is not None:
-        session.execute(
-            update(Attachment)
-            .where(
+        draft_rows = list(session.execute(
+            select(Attachment).where(
                 Attachment.page_id.is_(None),
                 Attachment.uploaded_by == user.id,
                 Attachment.created_at >= draft_started_at,
             )
-            .values(page_id=page.id)
-        )
+        ).scalars())
+        for item in draft_rows:
+            old_path = UPLOAD_DIR / item.storage_name
+            new_relative = page.space.key + "/" + str(page.id) + "/" + os.path.basename(item.storage_name)
+            new_path = UPLOAD_DIR / new_relative
+            new_path.parent.mkdir(parents=True, exist_ok=True)
+            if old_path.exists() and old_path != new_path:
+                os.replace(old_path, new_path)
+            item.storage_name = new_relative
+            item.page_id = page.id
     session.commit()
     return RedirectResponse(f"/pages/{page.id}", status_code=303)
 

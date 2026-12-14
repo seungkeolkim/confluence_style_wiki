@@ -251,6 +251,9 @@ class Attachment(Base):
     size: Mapped[int] = mapped_column(Integer, default=0)
     content_type: Mapped[str] = mapped_column(String(120), default="application/octet-stream")
     uploaded_by: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    width: Mapped[int] = mapped_column(Integer, default=0)  # 이미지 폭 % (0=원본)
+    align: Mapped[str] = mapped_column(String(8), default="")  # left|center|right
+    caption: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
 
     page: Mapped[Page] = relationship(back_populates="attachments")

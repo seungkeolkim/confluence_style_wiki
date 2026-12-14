@@ -17,5 +17,5 @@ PORT = int(os.environ.get("PORT", "9088"))
 APP_NAME = os.environ.get("WIKI_NAME", "위키")
 APP_EMOJI = os.environ.get("WIKI_EMOJI", "📚")
 SEED = os.environ.get("WIKI_SEED", "1") != "0"
-UPLOAD_MAX_MB = int(os.environ.get("UPLOAD_MAX_MB", "20"))
+UPLOAD_MAX_MB = int(os.environ.get("UPLOAD_MAX_MB", "0"))  # 0 = 무제한
 SESSION_MAX_AGE = 7 * 24 * 3600

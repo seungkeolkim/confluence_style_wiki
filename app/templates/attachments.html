@@ -1,0 +1,59 @@
+{% extends 'base.html' %}
+{% block title %}{{ page.title }} · 첨부파일{% endblock %}
+{% block crumbs %}
+<nav class="crumbs">
+  <a href="/spaces/{{ space.key }}">{{ space.icon }} {{ space.name }}</a>
+  <span>/</span> <a href="/pages/{{ page.id }}">{{ page.icon }} {{ page.title }}</a>
+  <span>/</span> <strong>📎 첨부파일</strong>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <h1>📎 {{ page.icon }} {{ page.title }} — 첨부파일</h1>
+  <div class="page-actions">
+    <a class="btn" href="/pages/{{ page.id }}">← 페이지</a>
+    <span class="muted">총 {{ total_size | hsize }}</span>
+  </div>
+</div>
+
+<section class="panel" id="attachments">
+  <h3>📎 첨부파일 <span class="badge">{{ attachments|length }}</span> <span class="muted">· 버전과 연동해 보여줘요</span></h3>
+  {% if can_edit %}
+  <form method="post" action="/pages/{{ page.id }}/attachments" enctype="multipart/form-data" class="attach-upload">
+    <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
+    <input type="file" name="files" multiple>
+    <button class="btn btn-sm" type="submit">올리기</button>
+    <span class="muted">용량 제한 없어요 — 이미지·문서 다 받아줘요.</span>
+  </form>
+  {% endif %}
+  {% if attachments %}
+  <table class="table">
+    <thead><tr><th>파일</th><th>크기</th><th>종류</th><th>버전</th><th>올린이</th><th>시각</th><th></th></tr></thead>
+    <tbody>
+    {% for attachment in attachments %}
+      <tr>
+        <td><a href="/attachments/{{ attachment.id }}">📄 {{ attachment.filename }}</a></td>
+        <td class="muted">{{ attachment.size | hsize }}</td>
+        <td class="muted">{{ attachment.content_type }}</td>
+        <td>{% if version_of.get(attachment.id) %}<span class="label-chip">v{{ version_of[attachment.id] }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+        <td class="muted">{{ attachment.uploader.display_name }}</td>
+        <td class="muted">{{ attachment.created_at | ago }}</td>
+        <td>
+          <a class="btn btn-sm" href="/attachments/{{ attachment.id }}">다운로드</a>
+          {% if role == 'admin' or attachment.uploaded_by == user.id %}
+          <form method="post" action="/attachments/{{ attachment.id }}/delete" class="inline" data-confirm="{{ attachment.filename }} 을(를) 지울까요?">
+            <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
+            <button class="btn btn-sm btn-danger-ghost" type="submit">삭제</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted">첨부파일 없어요. 본문 에디터의 이미지 버튼이나 위 패널로 올려보세요.</p>
+  {% endif %}
+</section>
+{% endblock %}

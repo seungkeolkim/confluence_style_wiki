@@ -105,6 +105,7 @@ def snippet(text: str, query: str, width: int = 100) -> str:
     start = max(0, found_index - width)
     end = min(len(text), found_index + len(query) + width)
     chunk = text[start:end]
+    window_text = chunk
     head = "…" if start > 0 else ""
     tail = "…" if end < len(text) else ""
     match = re.search(re.escape(query), window_text, re.IGNORECASE)

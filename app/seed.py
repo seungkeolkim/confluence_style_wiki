@@ -124,10 +124,7 @@ def seed(session: Session) -> None:
         SpaceMember(space_id=team_space.id, user_id=viewer_user.id, role="viewer"),
     ])
 
-    # 첨부파일: svg 이미지 + txt 메모
-    svg_stored, txt_stored = "seed-demo.svg", "seed-memo.txt"
-    (UPLOAD_DIR / svg_stored).write_text(_SVG, encoding="utf-8")
-    (UPLOAD_DIR / txt_stored).write_text(_TXT, encoding="utf-8")
+    # 첨부파일: svg 이미지 + txt 메모 (아래에서 페이지 id 확정 후 쓰기)
     start_page = _mk_page(session, dev_space, "시작하기", _START_BODY.replace("{meeting_id}", "0"), "🚀", None, admin_user, 1)
     table_page = _mk_page(session, dev_space, "표와 이미지", _TABLE_BODY.replace("{img_id}", "0"), "📊", None, editor_user, 2)
     meeting_page = _mk_page(session, dev_space, "회의록 템플릿", _MEETING_BODY, "📝", start_page, editor_user, 1)
@@ -148,19 +145,21 @@ def seed(session: Session) -> None:
     ])
 
     # 첨부파일: svg 이미지 + txt 메모
-    svg_stored, txt_stored = "seed-demo.svg", "seed-memo.txt"
-    (UPLOAD_DIR / svg_stored).write_text(_SVG, encoding="utf-8")
-    (UPLOAD_DIR / txt_stored).write_text(_TXT, encoding="utf-8")
+    svg_relative = "DEV/" + str(table_page.id) + "/seed-demo.svg" if table_page else "DEV/0/seed-demo.svg"
+    txt_relative = "DEV/" + str(table_page.id) + "/seed-memo.txt" if table_page else "DEV/0/seed-memo.txt"
+    (UPLOAD_DIR / svg_relative).parent.mkdir(parents=True, exist_ok=True)
+    (UPLOAD_DIR / svg_relative).write_text(_SVG, encoding="utf-8")
+    (UPLOAD_DIR / txt_relative).write_text(_TXT, encoding="utf-8")
     onboarding_page.body_html = _TEAM_BODY.replace("{meeting_id}", str(meeting_page.id))
     onboarding_page.body_text = html_to_text(onboarding_page.body_html)
 
     # 트리 안테나: 시작하기 본문의 링크/버전 채우기 (v1은 placeholder, v2가 실제 링크)
     start_page.body_html = _START_BODY.replace("{meeting_id}", str(meeting_page.id))
     start_page.body_text = html_to_text(start_page.body_html)
-    image_attachment = Attachment(page_id=table_page.id, filename="위키-데모.svg", storage_name=svg_stored,
+    image_attachment = Attachment(page_id=table_page.id, filename="위키-데모.svg", storage_name=svg_relative,
                          size=len(_SVG.encode()), content_type="image/svg+xml",
                          uploaded_by=editor_user.id)
-    text_attachment = Attachment(page_id=table_page.id, filename="메모.txt", storage_name=txt_stored,
+    text_attachment = Attachment(page_id=table_page.id, filename="메모.txt", storage_name=txt_relative,
                          size=len(_TXT.encode()), content_type="text/plain",
                          uploaded_by=editor_user.id)
     session.add_all([image_attachment, text_attachment])

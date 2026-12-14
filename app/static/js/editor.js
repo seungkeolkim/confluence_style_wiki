@@ -1349,6 +1349,88 @@
         });
       }
 
+      /* ── 본문 이미지 바 — 폭/정렬/캡션 (첨부 스타일 저장) ── */
+      page_contents_editor.getBody().addEventListener("click", function (event) {
+        var image = event.target.closest && event.target.closest("img");
+        if (!image) return;
+        var match = /\/attachments\/(\d+)\/raw/.exec(image.getAttribute("src") || "");
+        if (!match) return;
+        var aux = page_contents_editor.aux;
+        aux.innerHTML = "";
+        page_contents_editor.place_aux(image);
+        aux.hidden = false;
+        function current_style() {
+          var cap_node = image.parentNode && image.parentNode.tagName === "FIGURE"
+            ? image.parentNode.querySelector("figcaption") : null;
+          return {
+            width: image.style.width ? parseInt(image.style.width, 10) || 0 : 0,
+            align: image.style.marginLeft === "auto" && image.style.marginRight === "auto" ? "center"
+              : image.style.marginLeft === "auto" ? "right"
+              : image.style.marginRight === "auto" ? "left" : "",
+            caption: cap_node ? cap_node.textContent : "",
+          };
+        }
+        function save_style(fields) {
+          var token = (document.querySelector('meta[name="csrf-token"]') || {}).content || "";
+          var formdata = new FormData();
+          formdata.append("csrf", token);
+          Object.keys(fields).forEach(function (key) { formdata.append(key, fields[key]); });
+          fetch("/attachments/" + match[1] + "/style", { method: "POST", body: formdata, credentials: "same-origin" })
+            .then(function (response) { return response.ok ? response.json() : null; })
+            .then(function (style) {
+              if (!style) return;
+              apply_image_format(image, style);
+              page_contents_editor.nodeChanged(true);
+              page_contents_editor.close_popover();
+            })
+            .catch(function () {});
+        }
+        function add_item(label, run) {
+          var button = document.createElement("button");
+          button.type = "button";
+          button.className = "tox-collection__item";
+          button.textContent = label;
+          button.onmousedown = function (mouse_event) { mouse_event.preventDefault(); };
+          button.onclick = run;
+          aux.appendChild(button);
+        }
+        [[25, "폭 25%"], [50, "폭 50%"], [75, "폭 75%"], [100, "폭 100%"]].forEach(function (pair) {
+          add_item(pair[1], function () { var now = current_style(); now.width = pair[0]; save_style(now); });
+        });
+        [["왼쪽", "left"], ["가운데", "center"], ["오른쪽", "right"]].forEach(function (pair) {
+          add_item("정렬 " + pair[0], function () { var now = current_style(); now.align = pair[1]; save_style(now); });
+        });
+        add_item("캡션", function () {
+          var now = current_style();
+          now.caption = window.prompt("캡션 글자", now.caption) || "";
+          save_style(now);
+        });
+        add_item("형식 해제", function () { save_style({ width: 0, align: "", caption: "" }); });
+      });
+      function apply_image_format(image, style) {
+        if (!style) return;
+        image.style.width = style.width ? style.width + "%" : "";
+        image.style.display = style.align || style.caption ? "block" : "";
+        image.style.marginLeft = style.align === "center" || style.align === "right" ? "auto" : "";
+        image.style.marginRight = style.align === "center" || style.align === "left" ? "auto" : "";
+        var parent = image.parentNode;
+        if (style.caption) {
+          if (parent.tagName !== "FIGURE") {
+            var figure = document.createElement("figure");
+            figure.className = "image";
+            parent.insertBefore(figure, image);
+            figure.appendChild(image);
+            parent = figure;
+          }
+          var cap = parent.querySelector("figcaption");
+          if (cap) cap.textContent = style.caption;
+          else { cap = document.createElement("figcaption"); cap.textContent = style.caption; parent.appendChild(cap); }
+        } else if (parent.tagName === "FIGURE" && parent.childNodes.length === 1) {
+          parent.parentNode.insertBefore(image, parent);
+          parent.remove();
+        }
+      }
+
       /* ── 툴바 훅 — 셋업 클로저 함수를 에디터 표면에 노출 ── */
       page_contents_editor.pick_file = open_file_picker;
       page_contents_editor.click_button = click_button;
