@@ -2,20 +2,20 @@
    슬래시 메뉴(/) · 멘션(@) · 인라인 코멘트 버블 · 표/이미지 도구 */
 (function () {
   "use strict";
-  var form = document.getElementById("editor-form");
-  if (!form || !window.tinymce) return;
+  var editor_form = document.getElementById("editor-form");
+  if (!editor_form || !window.tinymce) return;
 
-  var PAGE_ID = form.dataset.pageId;
-  var SPACE_KEY = form.dataset.spaceKey || "";
+  var PAGE_ID = editor_form.dataset.pageId;
+  var SPACE_KEY = editor_form.dataset.spaceKey || "";
   var CSRF_TOKEN = (document.querySelector('meta[name="csrf-token"]') || {}).content || "";
-  var ta = document.getElementById("body");
-  if (ta) ta.style.visibility = "visible";
+  var page_body_textarea = document.getElementById("body");
+  if (page_body_textarea) page_body_textarea.style.visibility = "visible";
   var MEMBER_USERS = [];
   try {
     MEMBER_USERS = JSON.parse(
       (document.querySelector("[data-users]") || { textContent: "[]" }).textContent || "[]"
     );
-  } catch (e) { MEMBER_USERS = []; }
+  } catch (event) { MEMBER_USERS = []; }
 
   var FONT_FORMATS = [
     "기본&'Apple SD Gothic Neo','Malgun Gothic','Segoe UI',sans-serif",
@@ -23,7 +23,7 @@
     "모노&'D2 Coding','SFMono-Regular',Consolas,monospace",
   ].join(";");
 
-  var COLOR_MAP = [
+  var THEME_COLOR_MAP = [
     "#172b4d:#172b4d", "#44546f:#44546f", "#626f86:#626f86", "#9fadbi:#9fadbi",
     "#ffffff:#ffffff", "#de350b:#de350b", "#ff5630:#ff5630", "#ff8b00:#ff8b00",
     "#ffc40f:#ffc40f", "#36b37e:#36b37e", "#00a3bf:#00a3bf", "#1d6fdc:#1d6fdc",
@@ -31,7 +31,7 @@
     "#fff0b3:#fff0b3", "#e3fced:#e3fced", "#ffebe6:#ffebe6", "#f4f5f7:#f4f5f7",
   ].join(",");
 
-  var TEMPLATES = [
+  var PAGE_TEMPLATES = [
     { title: "회의록", description: "안건·논의·결정 양식",
       content: "<h2>회의록</h2><p><strong>일시</strong>: <br><strong>참석</strong>: </p><h3>안건</h3><ol><li>안건 1</li></ol><h3>논의</h3><p></p><h3>결정사항</h3><ul><li>결정 1</li></ul>" },
     { title: "주간 보고", description: "이번 주/다음 주/이슈",
@@ -46,22 +46,22 @@
     "<tr><td><br data-mce-bogus=\"1\"/></td><td><br data-mce-bogus=\"1\"/></td><td><br data-mce-bogus=\"1\"/></td></tr></tbody></table>";
 
   /* 업로드 — /api/attachments/upload (진행률용 XHR) */
-  function uploadFile(file, onDone) {
-    var fd = new FormData();
-    fd.append("file", file, file.name);
-    fd.append("page_id", PAGE_ID);
-    fd.append("space_key", SPACE_KEY);
-    fd.append("csrf", CSRF_TOKEN);
+  function upload_file(file, on_done) {
+    var upload_formdata = new FormData();
+    upload_formdata.append("file", file, file.block_name);
+    upload_formdata.append("page_id", PAGE_ID);
+    upload_formdata.append("space_key", SPACE_KEY);
+    upload_formdata.append("csrf", CSRF_TOKEN);
     var xhr = new XMLHttpRequest();
     xhr.withCredentials = true;
     xhr.onload = function () {
-      var j = {};
-      try { j = JSON.parse(xhr.responseText); } catch (e) {}
-      if (j.location) onDone(j);
+      var upload_result = {};
+      try { upload_result = JSON.parse(xhr.responseText); } catch (event) {}
+      if (upload_result.location) on_done(upload_result);
     };
     xhr.open("POST", "/api/attachments/upload");
     xhr.setRequestHeader("X-CSRF-Token", CSRF_TOKEN);
-    xhr.send(fd);
+    xhr.send(upload_formdata);
   }
 
   tinymce.init({
@@ -108,7 +108,7 @@
     quickbars_insert_toolbar:
       "quickimage quicktable | bold italic | alignleft aligncenter alignright | bullist numlist | blockquote | link",
     entity_encoding: "raw",
-    color_map: COLOR_MAP,
+    color_map: THEME_COLOR_MAP,
     color_cols: 10,
     codesample_languages: [
       { text: "XML/HTML", value: "xml" }, { text: "CSS", value: "css" },
@@ -116,391 +116,391 @@
       { text: "SQL", value: "sql" }, { text: "JSON", value: "json" },
       { text: "Bash", value: "bash" },
     ],
-    templates: TEMPLATES,
+    templates: PAGE_TEMPLATES,
     template_cdate_classes: "cdate",
     link_default_target: "",
     file_picker_types: "image media",
     images_upload_handler: function (blobInfo, progress) {
       return new Promise(function (resolve, reject) {
-        var fd = new FormData();
-        fd.append("file", blobInfo.blob(), blobInfo.filename());
-        fd.append("page_id", PAGE_ID);
-        fd.append("csrf", CSRF_TOKEN);
+        var upload_formdata = new FormData();
+        upload_formdata.append("file", blobInfo.blob(), blobInfo.filename());
+        upload_formdata.append("page_id", PAGE_ID);
+        upload_formdata.append("csrf", CSRF_TOKEN);
         var xhr = new XMLHttpRequest();
         xhr.withCredentials = true;
-        xhr.upload.onprogress = function (e) {
-          if (e.lengthComputable) progress((e.loaded / e.total) * 100);
+        xhr.upload.onprogress = function (event) {
+          if (event.lengthComputable) progress((event.loaded / event.total) * 100);
         };
         xhr.onload = function () {
           if (xhr.status < 200 || xhr.status >= 300) {
-            var msg = "업로드 실패 (" + xhr.status + ")";
-            try { msg = JSON.parse(xhr.responseText).detail || msg; } catch (e) {}
-            reject({ message: msg, remove: true });
+            var error_message = "업로드 실패 (" + xhr.status + ")";
+            try { error_message = JSON.parse(xhr.responseText).detail || error_message; } catch (event) {}
+            reject({ message: error_message, remove: true });
             return;
           }
-          var json;
-          try { json = JSON.parse(xhr.responseText); } catch (e) {
+          var response_json;
+          try { response_json = JSON.parse(xhr.responseText); } catch (event) {
             reject({ message: "서버 응답 이상", remove: true });
             return;
           }
-          if (!json.location) { reject({ message: json.detail || "업로드 실패", remove: true }); return; }
-          resolve(json.location);
+          if (!response_json.location) { reject({ message: response_json.detail || "업로드 실패", remove: true }); return; }
+          resolve(response_json.location);
         };
         xhr.onerror = function () { reject({ message: "네트워크 오류", remove: true }); };
         xhr.open("POST", "/api/attachments/upload");
         xhr.setRequestHeader("X-CSRF-Token", CSRF_TOKEN);
-        xhr.send(fd);
+        xhr.send(upload_formdata);
       });
     },
 
-    setup: function (ed) {
-      ed.on("Init", function () {
-        ta.style.visibility = "hidden";
+    setup: function (page_contents_editor) {
+      page_contents_editor.on("Init", function () {
+        page_body_textarea.style.visibility = "hidden";
         /* iframe 스크롤하면 오버레이 좌표가 어긋남 → 다시 그리기 */
-        ed.getDoc().addEventListener("scroll", function () {
-          drawResizeHandles();
-          removeTableBar();
+        page_contents_editor.getDoc().addEventListener("scroll", function () {
+          draw_resize_handles();
+          remove_table_bar();
         });
       });
-      ed.on("Submit", function () { ed.save(); });
-      ed.on("submit", function () { ed.save(); });
-      ed.on("Change", function () {
-        var dirty = ed.getContent() !== (ta.value || "");
+      page_contents_editor.on("Submit", function () { page_contents_editor.save(); });
+      page_contents_editor.on("submit", function () { page_contents_editor.save(); });
+      page_contents_editor.on("Change", function () {
+        var dirty = page_contents_editor.getContent() !== (page_body_textarea.value || "");
         document.title = (dirty ? "● " : "") + document.title.replace(/^● /, "");
       });
 
       /* ── 슬래시 메뉴 ─────────────────────────────── */
-      var ITEMS = [
-        { k: "본문", d: "일반 문단", ico: "¶", run: function () { block("p"); } },
-        { k: "제목 1", d: "큰 제목", ico: "H1", run: function () { block("h1"); } },
-        { k: "제목 2", d: "섹션 제목", ico: "H2", run: function () { block("h2"); } },
-        { k: "제목 3", d: "소제목", ico: "H3", run: function () { block("h3"); } },
-        { k: "불릿 목록", d: "• 목록", ico: "•", run: function () { ed.execCommand("InsertUnorderedList"); } },
-        { k: "번호 목록", d: "1. 목록", ico: "1.", run: function () { ed.execCommand("InsertOrderedList"); } },
-        { k: "체크 목록", d: "☐ 할 일", ico: "☐", run: function () { ed.insertContent("<ul><li>☐ <br data-mce-bogus=\"1\"/></li></ul>"); } },
-        { k: "인용", d: "인용문", ico: "❝", run: function () { block("blockquote"); } },
-        { k: "코드 블록", d: "코드", ico: "{ }", run: function () { block("pre"); } },
-        { k: "표", d: "3×3 헤더 표", ico: "⊞", run: function () { ed.insertContent(BLANK_TABLE); focusFirstCell(); } },
-        { k: "이미지", d: "파일 업로드", ico: "🖼", run: function () { pick("slash-image", "img"); } },
-        { k: "파일 추가", d: "첨부 링크", ico: "📎", run: function () { pick("slash-file", "file"); } },
-        { k: "링크", d: "URL 링크", ico: "🔗", run: function () { clickBtn(/링크/); } },
-        { k: "이모지", d: "이모지 고르기", ico: "🙂", run: function () { clickBtn(/이모지|Emoji/i); } },
-        { k: "날짜", d: "오늘 날짜", ico: "📅", run: function () {
-            var d = new Date();
-            var s = d.getFullYear() + "." + String(d.getMonth() + 1).padStart(2, "0") + "." + String(d.getDate()).padStart(2, "0");
-            ed.insertContent(s + "&nbsp;");
+      var SLASH_FORMAT_ITEMS = [
+        { label: "본문", description: "일반 문단", icon: "¶", run: function () { switch_block("p"); } },
+        { label: "제목 1", description: "큰 제목", icon: "H1", run: function () { switch_block("h1"); } },
+        { label: "제목 2", description: "섹션 제목", icon: "H2", run: function () { switch_block("h2"); } },
+        { label: "제목 3", description: "소제목", icon: "H3", run: function () { switch_block("h3"); } },
+        { label: "불릿 목록", description: "• 목록", icon: "•", run: function () { page_contents_editor.execCommand("InsertUnorderedList"); } },
+        { label: "번호 목록", description: "1. 목록", icon: "1.", run: function () { page_contents_editor.execCommand("InsertOrderedList"); } },
+        { label: "체크 목록", description: "☐ 할 일", icon: "☐", run: function () { page_contents_editor.insertContent("<ul><li>☐ <br data-mce-bogus=\"1\"/></li></ul>"); } },
+        { label: "인용", description: "인용문", icon: "❝", run: function () { switch_block("blockquote"); } },
+        { label: "코드 블록", description: "코드", icon: "{ }", run: function () { switch_block("pre"); } },
+        { label: "표", description: "3×3 헤더 표", icon: "⊞", run: function () { page_contents_editor.insertContent(BLANK_TABLE); focus_first_cell(); } },
+        { label: "이미지", description: "파일 업로드", icon: "🖼", run: function () { open_file_picker("slash-image", "img"); } },
+        { label: "파일 추가", description: "첨부 링크", icon: "📎", run: function () { open_file_picker("slash-file", "file"); } },
+        { label: "링크", description: "URL 링크", icon: "🔗", run: function () { click_button(/링크/); } },
+        { label: "이모지", description: "이모지 고르기", icon: "🙂", run: function () { click_button(/이모지|Emoji/i); } },
+        { label: "날짜", description: "오늘 날짜", icon: "📅", run: function () {
+            var today = new Date();
+            var spot = today.getFullYear() + "." + String(today.getMonth() + 1).padStart(2, "0") + "." + String(today.getDate()).padStart(2, "0");
+            page_contents_editor.insertContent(spot + "&nbsp;");
           } },
-        { k: "펼침", d: "접었다 펴는 섹션", ico: "▸", run: function () {
-            ed.insertContent("<details><summary>펼침 제목</summary><p><br data-mce-bogus=\"1\"/></p></details>");
+        { label: "펼침", description: "접었다 펴는 섹션", icon: "▸", run: function () {
+            page_contents_editor.insertContent("<details><summary>펼침 제목</summary><p><br data-mce-bogus=\"1\"/></p></details>");
           } },
-        { k: "목차", d: "헤더 목차", ico: "≡", run: function () {
-            ed.insertContent("<div class=\"wiki-toc\"></div><p><br data-mce-bogus=\"1\"/></p>");
+        { label: "목차", description: "헤더 목차", icon: "≡", run: function () {
+            page_contents_editor.insertContent("<div class=\"wiki-toc\"></div><p><br data-mce-bogus=\"1\"/></p>");
           } },
-        { k: "상태", d: "색 배지", ico: "◉", run: function () {
-            ed.insertContent("<span class=\"wiki-status\">상태</span>&nbsp;");
+        { label: "상태", description: "색 배지", icon: "◉", run: function () {
+            page_contents_editor.insertContent("<span class=\"wiki-status\">상태</span>&nbsp;");
           } },
-        { k: "정보 패널", d: "💡 강조", ico: "💡", run: function () { callout("info", "💡", "정보"); } },
-        { k: "주의 패널", d: "⚠️ 강조", ico: "⚠️", run: function () { callout("warn", "⚠️", "주의"); } },
-        { k: "팁 패널", d: "✅ 강조", ico: "✅", run: function () { callout("tip", "✅", "팁"); } },
-        { k: "멘션", d: "@ 사람", ico: "@", run: function () { openMention(); } },
-        { k: "회의록", d: "템플릿", ico: "📝", run: function () { ed.insertContent(TEMPLATES[0].content); } },
-        { k: "주간 보고", d: "템플릿", ico: "📊", run: function () { ed.insertContent(TEMPLATES[1].content); } },
-        { k: "빈 표 (3×3)", d: "템플릿", ico: "⊞", run: function () { ed.insertContent(TEMPLATES[2].content); focusFirstCell(); } },
-        { k: "구분선", d: "가로 줄", ico: "—", run: function () { ed.insertContent("<hr>"); } },
-        { k: "하위 페이지", d: "자식 페이지 목록 위젯", ico: "🌿", run: function () {
-            ed.insertContent("<div class=\"wiki-children\" data-parent=\"" + PAGE_ID + "\"></div><p><br data-mce-bogus=\"1\"/></p>");
+        { label: "정보 패널", description: "💡 강조", icon: "💡", run: function () { insert_callout("info", "💡", "정보"); } },
+        { label: "주의 패널", description: "⚠️ 강조", icon: "⚠️", run: function () { insert_callout("warn", "⚠️", "주의"); } },
+        { label: "팁 패널", description: "✅ 강조", icon: "✅", run: function () { insert_callout("tip", "✅", "팁"); } },
+        { label: "멘션", description: "@ 사람", icon: "@", run: function () { open_mention(); } },
+        { label: "회의록", description: "템플릿", icon: "📝", run: function () { page_contents_editor.insertContent(PAGE_TEMPLATES[0].content); } },
+        { label: "주간 보고", description: "템플릿", icon: "📊", run: function () { page_contents_editor.insertContent(PAGE_TEMPLATES[1].content); } },
+        { label: "빈 표 (3×3)", description: "템플릿", icon: "⊞", run: function () { page_contents_editor.insertContent(PAGE_TEMPLATES[2].content); focus_first_cell(); } },
+        { label: "구분선", description: "가로 줄", icon: "—", run: function () { page_contents_editor.insertContent("<hr>"); } },
+        { label: "하위 페이지", description: "자식 페이지 목록 위젯", icon: "🌿", run: function () {
+            page_contents_editor.insertContent("<div class=\"wiki-children\" data-parent=\"" + PAGE_ID + "\"></div><p><br data-mce-bogus=\"1\"/></p>");
           } },
-        { k: "2컬럼 레이아웃", d: "좌우 2칸", ico: "▥", run: function () { cols(2); } },
-        { k: "3컬럼 레이아웃", d: "좌우 3칸", ico: "▦", run: function () { cols(3); } },
+        { label: "2컬럼 레이아웃", description: "좌우 2칸", icon: "▥", run: function () { insert_column_layout(2); } },
+        { label: "3컬럼 레이아웃", description: "좌우 3칸", icon: "▦", run: function () { insert_column_layout(3); } },
       ];
 
-      function cols(n) {
+      function insert_column_layout(column_count) {
         var html = "<div class=\"wiki-columns\">";
-        for (var i = 0; i < n; i++) html += "<div class=\"wiki-col\"><p><br data-mce-bogus=\"1\"/></p></div>";
+        for (var index = 0; index < column_count; index++) html += "<div class=\"wiki-col\"><p><br data-mce-bogus=\"1\"/></p></div>";
         html += "</div>";
-        ed.insertContent(html);
+        page_contents_editor.insertContent(html);
       }
 
-      function block(name) {
-        var node = ed.selection.getNode();
-        var blk = ed.dom.getParent(node, "H1,H2,H3,H4,H5,P,LI,BLOCKQUOTE,PRE,TD");
-        var open = name === "pre" ? "<pre><code>" : name === "blockquote" ? "<blockquote><p>" : "<" + name + ">";
-        var close = name === "pre" ? "</code></pre>" : name === "blockquote" ? "</p></blockquote>" : "</" + name + ">";
-        if (blk) {
-          var rng = ed.dom.createRng();
-          rng.selectNode(blk);
-          ed.selection.setRng(rng);
+      function switch_block(block_name) {
+        var node = page_contents_editor.selection.getNode();
+        var block_node = page_contents_editor.dom.getParent(node, "H1,H2,H3,H4,H5,P,LI,BLOCKQUOTE,PRE,TD");
+        var open = block_name === "pre" ? "<pre><code>" : block_name === "blockquote" ? "<blockquote><p>" : "<" + block_name + ">";
+        var close = block_name === "pre" ? "</code></pre>" : block_name === "blockquote" ? "</p></blockquote>" : "</" + block_name + ">";
+        if (block_node) {
+          var rng = page_contents_editor.dom.createRng();
+          rng.selectNode(block_node);
+          page_contents_editor.selection.setRng(rng);
         }
-        ed.insertContent(open + "<br data-mce-bogus=\"1\"/>" + close);
+        page_contents_editor.insertContent(open + "<br data-mce-bogus=\"1\"/>" + close);
       }
-      function callout(kind, ico, label) {
-        ed.insertContent("<div class=\"wiki-callout wiki-" + kind + "\">" + ico + " <p><strong>" + label + "</strong> — </p></div>");
+      function insert_callout(kind, icon, label) {
+        page_contents_editor.insertContent("<div class=\"wiki-callout wiki-" + kind + "\">" + icon + " <p><strong>" + label + "</strong> — </p></div>");
       }
-      function focusFirstCell() {
-        var tables = ed.dom.select("table", ed.getBody());
-        var t = tables[tables.length - 1];
-        var td = t && t.querySelector("td,th");
-        if (td) {
-          var rng = ed.dom.createRng();
-          rng.selectNodeContents(td);
+      function focus_first_cell() {
+        var all_tables = page_contents_editor.dom.select("table", page_contents_editor.getBody());
+        var table_node = all_tables[all_tables.length - 1];
+        var first_cell = table_node && table_node.querySelector("td,th");
+        if (first_cell) {
+          var rng = page_contents_editor.dom.createRng();
+          rng.selectNodeContents(first_cell);
           rng.collapse(true);
-          ed.selection.setRng(rng);
+          page_contents_editor.selection.setRng(rng);
         }
       }
-      function pick(inputId, kind) {
-        var input = document.getElementById(inputId);
+      function open_file_picker(input_id, kind) {
+        var input = document.getElementById(input_id);
         if (!input) return;
         input.onchange = function () {
-          var f = input.files && input.files[0];
+          var chosen_file = input.files && input.files[0];
           input.value = "";
-          if (!f) return;
-          uploadFile(f, function (j) {
-            if (kind === "img") ed.insertContent("<img src=\"" + j.location + "\" alt=\"" + (j.filename || "") + "\">");
-            else ed.insertContent("<a class=\"file-chip\" href=\"/attachments/" + j.id + "\">📎 " + (j.filename || "파일") + "</a>&nbsp;");
+          if (!chosen_file) return;
+          upload_file(chosen_file, function (result) {
+            if (kind === "img") page_contents_editor.insertContent("<img src=\"" + result.location + "\" alt=\"" + (result.filename || "") + "\">");
+            else page_contents_editor.insertContent("<a class=\"file-chip\" href=\"/attachments/" + result.id + "\">📎 " + (result.filename || "파일") + "</a>&nbsp;");
           });
         };
         input.click();
       }
-      function clickBtn(re) {
-        var b = [].slice.call(ed.container.querySelectorAll(".tox-tbtn")).find(function (x) {
-          return re.test(x.title || x.getAttribute("aria-label") || "");
+      function click_button(matcher) {
+        var button = [].slice.call(page_contents_editor.container.querySelectorAll(".tox-tbtn")).find(function (candidate) {
+          return matcher.test(candidate.title || candidate.getAttribute("aria-label") || "");
         });
-        if (b) b.click();
+        if (button) button.click();
       }
 
       /* 슬래시 메뉴 DOM */
-      var menu = null, query = "", activeIndex = 0;
-      function syncFocusBtns() {
-        document.querySelectorAll("[data-focus]").forEach(function (b) {
-          var on = document.body.classList.contains("focus");
-          if (b.classList.contains("focus-exit")) b.textContent = on ? "✕ 나가기" : "✕";
-          else b.textContent = on ? "🎯 포커스 종료" : "🎯 포커스";
+      var slash_format_menu = null, slash_query = "", active_item_index = 0;
+      function sync_focus_buttons() {
+        document.querySelectorAll("[data-focus]").forEach(function (button) {
+          var is_active = document.body.classList.contains("focus");
+          if (button.classList.contains("focus-exit")) button.textContent = is_active ? "✕ 나가기" : "✕";
+          else button.textContent = is_active ? "🎯 포커스 종료" : "🎯 포커스";
         });
       }
-      function closeMenu() {
-        if (menu) { menu.remove(); menu = null; }
-        query = ""; activeIndex = 0;
+      function close_menu() {
+        if (slash_format_menu) { slash_format_menu.remove(); slash_format_menu = null; }
+        slash_query = ""; active_item_index = 0;
       }
-      function renderMenu(rect) {
-        if (!rect || !rect.width) rect = ed.container.getBoundingClientRect();
-        if (!menu) {
-          menu = document.createElement("div");
-          menu.className = "slashmenu";
-          ed.container.appendChild(menu);
+      function render_menu(rect) {
+        if (!rect || !rect.width) rect = page_contents_editor.container.getBoundingClientRect();
+        if (!slash_format_menu) {
+          slash_format_menu = document.createElement("div");
+          slash_format_menu.className = "slashmenu";
+          page_contents_editor.container.appendChild(slash_format_menu);
         }
-        var q = query.toLowerCase();
-        var rows = ITEMS.filter(function (it) {
-          return !q || it.k.toLowerCase().indexOf(q) === 0 || it.k.toLowerCase().indexOf(q) >= 0
-            || it.d.toLowerCase().indexOf(q) >= 0;
+        var query_text = slash_query.toLowerCase();
+        var items = SLASH_FORMAT_ITEMS.filter(function (item) {
+          return !query_text || item.label.toLowerCase().indexOf(query_text) === 0 || item.label.toLowerCase().indexOf(query_text) >= 0
+            || item.description.toLowerCase().indexOf(query_text) >= 0;
         }).slice(0, 9);
-        if (!rows.length) { closeMenu(); return; }
-        menu.innerHTML = "";
-        rows.forEach(function (it, i) {
-          var b = document.createElement("button");
-          b.type = "button";
-          b.className = "srow" + (i === activeIndex ? " on" : "");
-          b.innerHTML = "<span class=\"sico\">" + it.ico + "</span><span class=\"sname\">" + it.k + "</span><span class=\"sdesc\">" + it.d + "</span>";
-          b.onmousedown = function (e) { e.preventDefault(); };
-          b.onclick = function () { closeMenu(); it.run(); };
-          menu.appendChild(b);
+        if (!items.length) { close_menu(); return; }
+        slash_format_menu.innerHTML = "";
+        items.forEach(function (item, index) {
+          var button = document.createElement("button");
+          button.type = "button";
+          button.className = "srow" + (index === active_item_index ? " on" : "");
+          button.innerHTML = "<span class=\"sico\">" + item.icon + "</span><span class=\"sname\">" + item.label + "</span><span class=\"sdesc\">" + item.description + "</span>";
+          button.onmousedown = function (event) { event.preventDefault(); };
+          button.onclick = function () { close_menu(); item.run(); };
+          slash_format_menu.appendChild(button);
         });
-        var cont = ed.container.getBoundingClientRect();
-        menu.style.left = Math.max(6, rect.left - cont.left) + "px";
-        menu.style.top = rect.bottom - cont.top + 6 + "px";
+        var editor_container_rect = page_contents_editor.container.getBoundingClientRect();
+        slash_format_menu.style.left = Math.max(6, rect.left - editor_container_rect.left) + "px";
+        slash_format_menu.style.top = rect.bottom - editor_container_rect.top + 6 + "px";
       }
-      function openMenu() {
-        var rect = ed.selection.getBoundingClientRect();
-        if (!rect || !rect.width) rect = ed.container.getBoundingClientRect();
-        query = ""; activeIndex = 0;
-        renderMenu(rect);
+      function open_menu() {
+        var rect = page_contents_editor.selection.getBoundingClientRect();
+        if (!rect || !rect.width) rect = page_contents_editor.container.getBoundingClientRect();
+        slash_query = ""; active_item_index = 0;
+        render_menu(rect);
       }
-      ed.on("KeyDown", function (e) {
-        var ke = e.key;
-        if (ke === "Escape" && !menu && document.body.classList.contains("focus")) {
+      page_contents_editor.on("KeyDown", function (event) {
+        var key = event.key;
+        if (key === "Escape" && !slash_format_menu && document.body.classList.contains("focus")) {
           document.body.classList.remove("focus");
-          syncFocusBtns();
+          sync_focus_buttons();
           return;
         }
-        if (menu) {
-          if (ke === "Escape") { closeMenu(); return; }
-          if (ke === "ArrowDown") { e.preventDefault(); activeIndex = (activeIndex + 1) % Math.min(9, ITEMS.length); renderMenu(ed.selection.getBoundingClientRect()); return; }
-          if (ke === "ArrowUp") { e.preventDefault(); activeIndex = (activeIndex - 1 + 9) % 9; renderMenu(ed.selection.getBoundingClientRect()); return; }
-          if (ke === "Enter" || ke === "Tab") {
-            var q = query.toLowerCase();
-            var rows = ITEMS.filter(function (it) {
-              return !q || it.k.toLowerCase().indexOf(q) >= 0 || it.d.toLowerCase().indexOf(q) >= 0;
+        if (slash_format_menu) {
+          if (key === "Escape") { close_menu(); return; }
+          if (key === "ArrowDown") { event.preventDefault(); active_item_index = (active_item_index + 1) % Math.min(9, SLASH_FORMAT_ITEMS.length); render_menu(page_contents_editor.selection.getBoundingClientRect()); return; }
+          if (key === "ArrowUp") { event.preventDefault(); active_item_index = (active_item_index - 1 + 9) % 9; render_menu(page_contents_editor.selection.getBoundingClientRect()); return; }
+          if (key === "Enter" || key === "Tab") {
+            var query_text = slash_query.toLowerCase();
+            var items = SLASH_FORMAT_ITEMS.filter(function (item) {
+              return !query_text || item.label.toLowerCase().indexOf(query_text) >= 0 || item.description.toLowerCase().indexOf(query_text) >= 0;
             }).slice(0, 9);
-            if (rows[activeIndex]) { e.preventDefault(); var run = rows[activeIndex].run; closeMenu(); run(); }
+            if (items[active_item_index]) { event.preventDefault(); var selected_run = items[active_item_index].run; close_menu(); selected_run(); }
             return;
           }
-          if (ke === "Backspace") {
-            if (query) { query = query.slice(0, -1); renderMenu(ed.selection.getBoundingClientRect()); }
-            else closeMenu();
-            e.preventDefault();
+          if (key === "Backspace") {
+            if (slash_query) { slash_query = slash_query.slice(0, -1); render_menu(page_contents_editor.selection.getBoundingClientRect()); }
+            else close_menu();
+            event.preventDefault();
             return;
           }
-          if (ke === " " || ke === "/") { closeMenu(); return; }
+          if (key === " " || key === "/") { close_menu(); return; }
           /* 쿼리 글자(한글 IME·ascii·단문자) — 메뉴를 유지하고 input 이벤트가 이어받음.
              예전엔 아무 키나 눌러도 closeMenu()라 목록이 금방 죽었다. */
-          if (ke.length <= 2 || ke === "Process" || ke === "229" || ke === "Unidentified") return;
-          closeMenu();
-        } else if (ke === "/") {
-          openMenu();
-          e.preventDefault();
-        } else if (ke === "@") {
-          var node = ed.selection.getNode();
-          var txt = ed.selection.getText();
-          openMention();
-          e.preventDefault();
+          if (key.length <= 2 || key === "Process" || key === "229" || key === "Unidentified") return;
+          close_menu();
+        } else if (key === "/") {
+          open_menu();
+          event.preventDefault();
+        } else if (key === "@") {
+          var node = page_contents_editor.selection.getNode();
+          var txt = page_contents_editor.selection.getText();
+          open_mention();
+          event.preventDefault();
         }
       });
 
       /* 입력 문자 캐치 — 한글은 keydown이 아니라 input(insertText)으로 옴.
          getDoc()는 Init 이후에 산다. */
-      ed.on("Init", function () {
-        ed.getDoc().addEventListener("input", function (ev) {
-          if (!menu) return;
-          var d = ev.data || "";
-          if (!d) return;
-          if (d === " ") { closeMenu(); return; }
-          query += d;
-          activeIndex = 0;
+      page_contents_editor.on("Init", function () {
+        page_contents_editor.getDoc().addEventListener("input", function (event) {
+          if (!slash_format_menu) return;
+          var input_char = event.data || "";
+          if (!input_char) return;
+          if (input_char === " ") { close_menu(); return; }
+          slash_query += input_char;
+          active_item_index = 0;
           /* 방금 들어간 글짜 지우기 (쿼리만 남긴다) — 실제 삽입된 글짜일 때만 */
           try {
-            var r = ed.selection.getRng();
-            if (r.startContainer.nodeType === 3) {
-              var txt0 = r.startContainer.textContent;
-              var off0 = r.startOffset;
-              if (off0 >= d.length && txt0.slice(off0 - d.length, off0) === d) {
-                r.setStart(r.startContainer, off0 - d.length);
-                r.setEnd(r.startContainer, off0);
-                r.deleteContents();
+            var rng = page_contents_editor.selection.getRng();
+            if (rng.startContainer.nodeType === 3) {
+              var text_at_start = rng.startContainer.textContent;
+              var offset_at_start = rng.startOffset;
+              if (offset_at_start >= input_char.length && text_at_start.slice(offset_at_start - input_char.length, offset_at_start) === input_char) {
+                rng.setStart(rng.startContainer, offset_at_start - input_char.length);
+                rng.setEnd(rng.startContainer, offset_at_start);
+                rng.deleteContents();
               }
             }
-          } catch (e) {}
-          renderMenu(ed.selection.getBoundingClientRect());
+          } catch (event) {}
+          render_menu(page_contents_editor.selection.getBoundingClientRect());
         });
       });
 
       /* 멘션 메뉴 */
-      var umenu = null;
-      function openMention() {
-        if (umenu) { umenu.remove(); umenu = null; }
+      var mention_menu = null;
+      function open_mention() {
+        if (mention_menu) { mention_menu.remove(); mention_menu = null; }
         if (!MEMBER_USERS.length) return;
-        umenu = document.createElement("div");
-        umenu.className = "slashmenu mention";
-        var rect = ed.selection.getBoundingClientRect();
-        var cont = ed.container.getBoundingClientRect();
-        umenu.style.left = Math.max(6, rect.left - cont.left) + "px";
-        umenu.style.top = rect.bottom - cont.top + 6 + "px";
-        MEMBER_USERS.forEach(function (u) {
-          var b = document.createElement("button");
-          b.type = "button";
-          b.className = "srow";
-          b.innerHTML = "<span class=\"sico\">@</span><span class=\"sname\">" + me.name + "</span>";
-          b.onmousedown = function (e) { e.preventDefault(); };
-          b.onclick = function () {
-            umenu.remove(); umenu = null;
-            ed.insertContent("<span class=\"mention\">@" + me.name + "</span>&nbsp;");
+        mention_menu = document.createElement("div");
+        mention_menu.className = "slashmenu mention";
+        var rect = page_contents_editor.selection.getBoundingClientRect();
+        var editor_container_rect = page_contents_editor.container.getBoundingClientRect();
+        uslash_format_menu.style.left = Math.max(6, rect.left - editor_container_rect.left) + "px";
+        uslash_format_menu.style.top = rect.bottom - editor_container_rect.top + 6 + "px";
+        MEMBER_USERS.forEach(function (member) {
+          var button = document.createElement("button");
+          button.type = "button";
+          button.className = "srow";
+          button.innerHTML = "<span class=\"sico\">@</span><span class=\"sname\">" + member.block_name + "</span>";
+          button.onmousedown = function (event) { event.preventDefault(); };
+          button.onclick = function () {
+            mention_menu.remove(); mention_menu = null;
+            page_contents_editor.insertContent("<span class=\"mention\">@" + member.block_name + "</span>&nbsp;");
           };
-          umenu.appendChild(b);
+          mention_menu.appendChild(button);
         });
-        ed.container.appendChild(umenu);
+        page_contents_editor.container.appendChild(mention_menu);
         setTimeout(function () {
-          var off = function (ev) {
-            if (umenu && !umenu.contains(ev.target)) { umenu.remove(); umenu = null; }
-            document.removeEventListener("mousedown", off);
+          var on_outside_mousedown = function (event) {
+            if (mention_menu && !mention_menu.contains(event.target)) { mention_menu.remove(); mention_menu = null; }
+            document.removeEventListener("mousedown", on_outside_mousedown);
           };
-          document.addEventListener("mousedown", off);
+          document.addEventListener("mousedown", on_outside_mousedown);
         }, 0);
       }
 
       /* 인라인 코멘트 버블 */
-      var bubble = null, pop = null, bubbleTimer = null;
-      function hideBubble() {
-        if (bubble) { bubble.remove(); bubble = null; }
-        if (pop) { pop.remove(); pop = null; }
+      var comment_bubble = null, comment_pop = null, bubble_timer = null;
+      function hide_bubble() {
+        if (comment_bubble) { comment_bubble.remove(); comment_bubble = null; }
+        if (comment_pop) { comment_pop.remove(); comment_pop = null; }
       }
-      function selRanges() {
-        var r = ed.selection.getRng();
-        var body = ed.getBody();
-        var preRng = ed.dom.createRng();
-        preRng.selectNodeContents(body);
-        preRng.setEnd(r.startContainer, r.startOffset);
-        var postRng = ed.dom.createRng();
-        postRng.selectNodeContents(body);
-        postRng.setStart(r.endContainer, r.endOffset);
+      function selected_ranges() {
+        var rng = page_contents_editor.selection.getRng();
+        var editor_body = page_contents_editor.getBody();
+        var preRng = page_contents_editor.dom.createRng();
+        preRng.selectNodeContents(editor_body);
+        preRng.setEnd(rng.startContainer, rng.startOffset);
+        var postRng = page_contents_editor.dom.createRng();
+        postRng.selectNodeContents(editor_body);
+        postRng.setStart(rng.endContainer, rng.endOffset);
         return {
-          sel: selText(),
-          pre: preRng.toString().slice(-40),
-          post: postRng.toString().slice(0, 40),
+          selected: selected_text(),
+          before: preRng.toString().slice(-40),
+          after: postRng.toString().slice(0, 40),
         };
       }
-      function selText() {
-        var s = ed.selection;
+      function selected_text() {
+        var selection_api = page_contents_editor.selection;
         try {
-          if (s.getRng) return s.getRng().toString();
-        } catch (e) {}
-        return s.getText ? s.getText() : "";
+          if (selection_api.getRng) return selection_api.getRng().toString();
+        } catch (event) {}
+        return spot.getText ? spot.getText() : "";
       }
-      ed.on("SelectionChange", function () {
-        clearTimeout(bubbleTimer);
-        bubbleTimer = setTimeout(function () {
-          var sel = ed.selection;
-          if (!sel || sel.isCollapsed() || !selText().trim()) { hideBubble(); return; }
-          var rect = sel.getBoundingClientRect();
-          if (!rect || !rect.width) { hideBubble(); return; }
-          var cont = ed.container.getBoundingClientRect();
-          var frE = document.querySelector(".tox-edit-area__iframe");
-          var frB = frE ? frE.getBoundingClientRect() : { x: 0, y: 0 };
-          if (!bubble) {
-            bubble = document.createElement("button");
-            bubble.type = "button";
-            bubble.className = "inline-bubble";
-            bubble.textContent = "💬";
-            bubble.title = "인라인 코멘트";
-            bubble.style.position = "absolute";
-            ed.container.appendChild(bubble);
+      page_contents_editor.on("SelectionChange", function () {
+        clearTimeout(bubble_timer);
+        bubble_timer = setTimeout(function () {
+          var selection = page_contents_editor.selection;
+          if (!selection || selection.isCollapsed() || !selected_text().trim()) { hide_bubble(); return; }
+          var rect = selection.getBoundingClientRect();
+          if (!rect || !rect.width) { hide_bubble(); return; }
+          var editor_container_rect = page_contents_editor.container.getBoundingClientRect();
+          var iframe_element = document.querySelector(".tox-edit-area__iframe");
+          var iframe_rect = iframe_element ? iframe_element.getBoundingClientRect() : { candidate: 0, y: 0 };
+          if (!comment_bubble) {
+            comment_bubble = document.createElement("button");
+            comment_bubble.type = "button";
+            comment_bubble.className = "inline-bubble";
+            comment_bubble.textContent = "💬";
+            comment_bubble.title = "인라인 코멘트";
+            comment_bubble.style.position = "absolute";
+            page_contents_editor.container.appendChild(comment_bubble);
           }
-          bubble.style.left = frB.x + rect.right - cont.left + 8 + "px";
-          bubble.style.top = frB.y + rect.bottom - cont.top - 6 + "px";
-          bubble.onclick = function () {
-            if (pop) { pop.remove(); pop = null; return; }
-            var info = selRanges();
-            pop = document.createElement("div");
-            pop.className = "inline-pop";
-            pop.innerHTML =
-              "<q>" + info.sel.slice(0, 60) + "</q>" +
+          comment_bubble.style.left = iframe_rect.candidate + rect.right - editor_container_rect.left + 8 + "px";
+          comment_bubble.style.top = iframe_rect.y + rect.bottom - editor_container_rect.top - 6 + "px";
+          comment_bubble.onclick = function () {
+            if (comment_pop) { comment_pop.remove(); comment_pop = null; return; }
+            var selection_info = selected_ranges();
+            comment_pop = document.createElement("div");
+            comment_pop.className = "inline-pop";
+            comment_pop.innerHTML =
+              "<q>" + selection_info.selected.slice(0, 60) + "</q>" +
               "<textarea rows=\"2\" placeholder=\"코멘트\"></textarea>" +
               "<div><button type=\"button\" class=\"iccancel\">취소</button>" +
               "<button type=\"button\" class=\"icok\">등록</button></div>";
-            pop.style.left = bubble.style.left;
-            pop.style.position = "absolute";
-            pop.style.top = frB.y + rect.bottom - cont.top + 10 + "px";
-            ed.container.appendChild(pop);
-            var ta2 = pop.querySelector("textarea");
-            ta2.focus();
-            pop.querySelector(".iccancel").onclick = function () { pop.remove(); pop = null; };
-            pop.querySelector(".icok").onclick = function () {
-              var body2 = ta2.value.trim();
-              if (!body2) { ta2.focus(); return; }
+            comment_pop.style.left = comment_bubble.style.left;
+            comment_pop.style.position = "absolute";
+            comment_pop.style.top = iframe_rect.y + rect.bottom - editor_container_rect.top + 10 + "px";
+            page_contents_editor.container.appendChild(comment_pop);
+            var comment_textarea = comment_pop.querySelector("textarea");
+            comment_textarea.focus();
+            comment_pop.querySelector(".iccancel").onclick = function () { comment_pop.remove(); comment_pop = null; };
+            comment_pop.querySelector(".icok").onclick = function () {
+              var comment_body = comment_textarea.value.trim();
+              if (!comment_body) { comment_textarea.focus(); return; }
               fetch("/pages/" + PAGE_ID + "/inline-comments", {
                 method: "POST",
                 credentials: "same-origin",
                 headers: { "Content-Type": "application/x-www-form-urlencoded", "X-CSRF-Token": CSRF_TOKEN },
-                body: "anchor_before=" + encodeURIComponent(info.pre) +
-                      "&anchor_after=" + encodeURIComponent(info.post) +
-                      "&anchor_selected=" + encodeURIComponent(info.sel) +
-                      "&body=" + encodeURIComponent(body2),
-              }).then(function (r) { return r.json(); }).then(function (j) {
-                if (j.ok) {
-                  var rng = ed.selection.getRng();
+                "body": "anchor_before=" + encodeURIComponent(selection_info.before) +
+                      "&anchor_after=" + encodeURIComponent(selection_info.after) +
+                      "&anchor_selected=" + encodeURIComponent(selection_info.selected) +
+                      "&body=" + encodeURIComponent(comment_body),
+              }).then(function (response) { return response.json(); }).then(function (result) {
+                if (result.ok) {
+                  var rng = page_contents_editor.selection.getRng();
                   try {
-                    var span = ed.dom.create("span", { class: "inline-mark", "data-mark": j.id });
-                    rng.surroundContents(span);
-                  } catch (e) {}
+                    var marked_span = page_contents_editor.dom.create("span", { class: "inline-mark", "data-mark": result.id });
+                    rng.surroundContents(marked_span);
+                  } catch (event) {}
                 }
-                hideBubble();
+                hide_bubble();
               });
             };
           };
@@ -508,451 +508,451 @@
       });
 
       /* ── 이미지 리사이즈 핸들 (컨플루언스식) ── */
-      var handleWrap = null;
-      function selectedImage() {
-        var n = ed.selection.getNode();
-        if (!n) return null;
-        if (n.nodeName === "IMG") return n;
-        if (n.querySelector) { var inner = n.querySelector("img"); if (inner) return inner; }
+      var handle_wrap = null;
+      function selected_image_node() {
+        var node = page_contents_editor.selection.getNode();
+        if (!node) return null;
+        if (node.nodeName === "IMG") return node;
+        if (node.querySelector) { var inner_image = node.querySelector("img"); if (inner_image) return inner_image; }
         return null;
       }
-      function removeResizeHandles() { if (handleWrap) { handleWrap.remove(); handleWrap = null; } }
-      function drawResizeHandles() {
-        var img = selectedImage();
-        removeResizeHandles();
-        if (!img) return;
-        var r = img.getBoundingClientRect();
-        if (!r.width) return;
-        var cont = ed.container.getBoundingClientRect();
-        var frEl = document.querySelector(".tox-edit-area__iframe");
-        var fr = frEl ? frEl.getBoundingClientRect() : { x: 0, y: 0 };
-        handleWrap = document.createElement("div");
-        handleWrap.className = "resize-overlay";
-        handleWrap.style.position = "absolute";
-        handleWrap.style.left = fr.x + r.left - cont.left + "px";
-        handleWrap.style.top = fr.y + r.top - cont.top + "px";
-        handleWrap.style.width = r.width + "px";
-        handleWrap.style.height = r.height + "px";
-        var chip = document.createElement("div");
-        chip.className = "resize-chip";
-        chip.textContent = Math.round(r.width) + "×" + Math.round(r.height);
-        handleWrap.appendChild(chip);
-        var spots = [
+      function remove_resize_handles() { if (handle_wrap) { handle_wrap.remove(); handle_wrap = null; } }
+      function draw_resize_handles() {
+        var image_node = selected_image_node();
+        remove_resize_handles();
+        if (!image_node) return;
+        var rect = image_node.getBoundingClientRect();
+        if (!rect.width) return;
+        var editor_container_rect = page_contents_editor.container.getBoundingClientRect();
+        var iframe_element = document.querySelector(".tox-edit-area__iframe");
+        var iframe_rect = iframe_element ? iframe_element.getBoundingClientRect() : { candidate: 0, y: 0 };
+        handle_wrap = document.createElement("div");
+        handle_wrap.className = "resize-overlay";
+        handle_wrap.style.position = "absolute";
+        handle_wrap.style.left = iframe_rect.candidate + rect.left - editor_container_rect.left + "px";
+        handle_wrap.style.top = iframe_rect.y + rect.top - editor_container_rect.top + "px";
+        handle_wrap.style.width = rect.width + "px";
+        handle_wrap.style.height = rect.height + "px";
+        var size_chip = document.createElement("div");
+        size_chip.className = "resize-chip";
+        size_chip.textContent = Math.round(rect.width) + "×" + Math.round(rect.height);
+        handle_wrap.appendChild(size_chip);
+        var handle_spots = [
           ["nw", 0, 0, "nwse"], ["ne", 1, 0, "nesw"],
           ["sw", 0, 1, "nesw"], ["se", 1, 1, "nwse"],
           ["e", 1, 0.5, "ew"], ["s", 0.5, 1, "ns"],
         ];
-        spots.forEach(function (s) {
-          var h = document.createElement("div");
-          h.className = "resize-handle resize-handle-" + s[0];
-          h.style.left = s[1] * 100 + "%";
-          h.style.top = s[2] * 100 + "%";
-          h.addEventListener("mousedown", function (me) {
-            me.preventDefault();
-            me.stopPropagation();
-            var w0 = img.width || r.width, h0 = img.height || r.height;
-            var sx = me.clientX, sy = me.clientY;
+        handle_spots.forEach(function (spot) {
+          var handle_element = document.createElement("div");
+          handle_element.className = "resize-handle resize-handle-" + spot[0];
+          handle_element.style.left = spot[1] * 100 + "%";
+          handle_element.style.top = spot[2] * 100 + "%";
+          handle_element.addEventListener("mousedown", function (mouse_event) {
+            mouse_event.preventDefault();
+            mouse_event.stopPropagation();
+            var start_width = image_node.width || rect.width, start_height = image_node.height || rect.height;
+            var start_x = mouse_event.clientX, start_y = mouse_event.clientY;
             /* 마우스가 iframe 위로 가면 호스트 document가 못 받음 → 양쪽 다 리슨 */
-            var docs = [document];
-            try { docs.push(ed.getDoc()); } catch (e) {}
-            function mv(mo) {
-              window.__mv = (window.__mv || 0) + 1;
-              var nw = Math.max(40, w0 + (mo.clientX - sx));
-              var nh = Math.max(30, h0 + (mo.clientY - sy));
-              if (s[0] === "e") nh = h0;
-              else if (s[0] === "s") nw = Math.round(nh * (w0 / h0));
-              else nh = Math.round(nw * (h0 / h0 === 0 ? 1 : w0 / h0 ? h0 / w0 : 1));
-              if (s[0] === "nw" || s[0] === "sw" || s[0] === "ne" || s[0] === "se") nh = Math.round(nw * (h0 / w0));
-              ed.dom.setAttrib(img, "width", Math.round(nw) + "px");
-              ed.dom.setAttrib(img, "height", Math.round(nh) + "px");
-              chip.textContent = Math.round(nw) + "×" + Math.round(nh);
+            var listen_docs = [document];
+            try { listen_docs.push(page_contents_editor.getDoc()); } catch (event) {}
+            function on_mouse_move(move_event) {
+              window.__resize_move_count = (window.__resize_move_count || 0) + 1;
+              var new_width = Math.max(40, start_width + (move_event.clientX - start_x));
+              var new_height = Math.max(30, start_height + (move_event.clientY - start_y));
+              if (spot[0] === "e") new_height = start_height;
+              else if (spot[0] === "s") new_width = Math.round(new_height * (start_width / start_height));
+              else new_height = Math.round(new_width * (start_height / start_height === 0 ? 1 : start_width / start_height ? start_height / start_width : 1));
+              if (spot[0] === "nw" || spot[0] === "sw" || spot[0] === "ne" || spot[0] === "se") new_height = Math.round(new_width * (start_height / start_width));
+              page_contents_editor.dom.setAttrib(image_node, "width", Math.round(new_width) + "px");
+              page_contents_editor.dom.setAttrib(image_node, "height", Math.round(new_height) + "px");
+              size_chip.textContent = Math.round(new_width) + "×" + Math.round(new_height);
             }
-            function up() {
-              docs.forEach(function (d) {
-                d.removeEventListener("mousemove", mv);
-                d.removeEventListener("mouseup", up);
+            function on_mouse_up() {
+              listen_docs.forEach(function (target_doc) {
+                target_doc.removeEventListener("mousemove", on_mouse_move);
+                target_doc.removeEventListener("mouseup", on_mouse_up);
               });
-              ed.nodeChanged();
-              drawResizeHandles();
+              page_contents_editor.nodeChanged();
+              draw_resize_handles();
             }
-            docs.forEach(function (d) {
-              d.addEventListener("mousemove", mv);
-              d.addEventListener("mouseup", up);
+            listen_docs.forEach(function (target_doc) {
+              target_doc.addEventListener("mousemove", on_mouse_move);
+              target_doc.addEventListener("mouseup", on_mouse_up);
             });
           });
-          handleWrap.appendChild(h);
+          handle_wrap.appendChild(handle_element);
         });
-        ed.container.appendChild(handleWrap);
+        page_contents_editor.container.appendChild(handle_wrap);
       }
-      ed.on("NodeChange", drawResizeHandles);
-      ed.on("SelectionChange", drawResizeHandles);
-      ed.on("SetContent", drawResizeHandles);
+      page_contents_editor.on("NodeChange", draw_resize_handles);
+      page_contents_editor.on("SelectionChange", draw_resize_handles);
+      page_contents_editor.on("SetContent", draw_resize_handles);
 
       /* ── 표 셀 병합/분할 컨텍스트 바 ── */
-      var tableBar = null;
-      function removeTableBar() { if (tableBar) { tableBar.remove(); tableBar = null; } }
-      function cellGrid(table) {
-        var trs = ed.dom.select("tr", table);
-        var rows = trs.map(function (tr) {
-          return { tr: tr, cells: [].slice.call(tr.children).filter(function (c) {
-            return c.nodeName === "TD" || c.nodeName === "TH"; }) };
+      var table_bar = null;
+      function remove_table_bar() { if (table_bar) { table_bar.remove(); table_bar = null; } }
+      function build_cell_grid(table) {
+        var table_rows = page_contents_editor.dom.select("tr", table);
+        var rows = table_rows.map(function (table_row) {
+          return { row_element: table_row, cells: [].slice.call(table_row.children).filter(function (cell) {
+            return cell.nodeName === "TD" || cell.nodeName === "TH"; }) };
         });
-        var cover = rows.map(function () { return {}; });
-        rows.forEach(function (row, ri) {
-          var col = 0;
-          row.cells.forEach(function (c, i) {
-            var cs = parseInt(c.getAttribute("colspan") || "1", 10);
-            var rs = parseInt(c.getAttribute("rowspan") || "1", 10);
-            for (var dr = 0; dr < rs; dr++) {
-              var rr = ri + dr;
-              if (!cover[rr]) cover[rr] = {};
-              for (var dc = 0; dc < cs; dc++) {
-                cover[rr][col + dc] = { row: ri, el: c, top: dr === 0 && dc === 0 };
+        var cover_grid = rows.map(function () { return {}; });
+        rows.forEach(function (row, row_index) {
+          var col_index = 0;
+          row.cells.forEach(function (cell, index) {
+            var col_span = parseInt(cell.getAttribute("colspan") || "1", 10);
+            var row_span = parseInt(cell.getAttribute("rowspan") || "1", 10);
+            for (var row_offset = 0; row_offset < row_span; row_offset++) {
+              var covered_row = row_index + row_offset;
+              if (!cover_grid[covered_row]) cover_grid[covered_row] = {};
+              for (var col_offset = 0; col_offset < col_span; col_offset++) {
+                cover_grid[covered_row][col_index + col_offset] = { row_index: row_index, element: cell, top: row_offset === 0 && col_offset === 0 };
               }
             }
-            col += cs;
+            col_index += col_span;
           });
         });
-        return { rows: rows, cover: cover };
+        return { rows: rows, cover: cover_grid };
       }
-      function selectedCells() {
-        var rng = ed.selection.getRng();
-        var s = ed.dom.getParent(rng.startContainer, "td,th");
-        var f = ed.dom.getParent(rng.endContainer, "td,th");
-        if (!s || !f) return null;
-        var table = ed.dom.getParent(s, "table");
-        if (!table || ed.dom.getParent(f, "table") !== table) return null;
-        var g = cellGrid(table);
-        function rc(el) {
-          for (var ri = 0; ri < g.rows.length; ri++) {
-            for (var ci = 0; ci < 80; ci++) {
-              var cv = g.cover[ri] && g.cover[ri][ci];
-              if (cv && cv.el === el) return { r: ri, c: ci };
+      function selected_cells() {
+        var rng = page_contents_editor.selection.getRng();
+        var spot = page_contents_editor.dom.getParent(rng.startContainer, "td,th");
+        var end_cell = page_contents_editor.dom.getParent(rng.endContainer, "td,th");
+        if (!spot || !end_cell) return null;
+        var table = page_contents_editor.dom.getParent(spot, "table");
+        if (!table || page_contents_editor.dom.getParent(end_cell, "table") !== table) return null;
+        var grid = build_cell_grid(table);
+        function find_cell_rc(element) {
+          for (var row_index = 0; row_index < grid.rows.length; row_index++) {
+            for (var col_index = 0; col_index < 80; col_index++) {
+              var cover_cell = grid.cover[row_index] && grid.cover[row_index][col_index];
+              if (cover_cell && cover_cell.element === element) return { row: row_index, col_index: col_index };
             }
           }
           return null;
         }
-        var a = rc(s), b = rc(f);
-        if (!a || !b) return null;
-        var r0 = Math.min(a.r, b.r), r1 = Math.max(a.r, b.r);
-        var c0 = Math.min(a.c, b.c), c1 = Math.max(a.c, b.c);
+        var start_rc = find_cell_rc(spot), end_rc = find_cell_rc(end_cell);
+        if (!start_rc || !end_rc) return null;
+        var start_row = Math.min(start_rc.row, end_rc.row), end_row = Math.max(start_rc.row, end_rc.row);
+        var start_col = Math.min(start_rc.col_index, end_rc.col_index), end_col = Math.max(start_rc.col_index, end_rc.col_index);
         var covered = [];
-        for (var ri = r0; ri <= r1; ri++) {
-          for (var ci = c0; ci <= c1; ci++) {
-            var cv = g.cover[ri] && g.cover[ri][ci];
-            if (cv && covered.indexOf(cv.el) < 0) covered.push(cv.el);
+        for (var row_index = start_row; row_index <= end_row; row_index++) {
+          for (var col_index = start_col; col_index <= end_col; col_index++) {
+            var cover_cell = grid.cover[row_index] && grid.cover[row_index][col_index];
+            if (cover_cell && covered.indexOf(cover_cell.element) < 0) covered.push(cover_cell.element);
           }
         }
-        var firstEl = null;
-        for (var ri2 = r0; ri2 <= r1 && !firstEl; ri2++) {
-          for (var ci2 = c0; ci2 <= c1; ci2++) {
-            var cv2 = g.cover[ri2] && g.cover[ri2][ci2];
-            if (cv2 && cv2.top) { firstEl = cv2.el; break; }
+        var first_cover_cell = null;
+        for (var row_scan = start_row; row_scan <= end_row && !first_cover_cell; row_scan++) {
+          for (var col_scan = start_col; col_scan <= end_col; col_scan++) {
+            var top_cover_cell = grid.cover[row_scan] && grid.cover[row_scan][col_scan];
+            if (top_cover_cell && top_cover_cell.top) { first_cover_cell = top_cover_cell.element; break; }
           }
         }
-        return { table: table, g: g, r0: r0, r1: r1, c0: c0, c1: c1,
-                 first: firstEl || covered[0], covered: covered };
+        return { table: table, grid: grid, start_row: start_row, end_row: end_row, start_col: start_col, end_col: end_col,
+                 first_cell: first_cover_cell || covered[0], covered: covered };
       }
-      function mergeCells(sel) {
-        var first = sel.first;
-        first.setAttribute("colspan", sel.c1 - sel.c0 + 1);
-        first.setAttribute("rowspan", sel.r1 - sel.r0 + 1);
-        sel.covered.forEach(function (el) {
-          if (el !== first && el.parentNode) el.parentNode.removeChild(el);
+      function merge_table_cells(selected) {
+        var first_cell = selected.first_cell;
+        first_cell.setAttribute("colspan", selected.end_col - selected.start_col + 1);
+        first_cell.setAttribute("rowspan", selected.end_row - selected.start_row + 1);
+        selected.covered.forEach(function (element) {
+          if (element !== first_cell && element.parentNode) element.parentNode.removeChild(element);
         });
-        ed.nodeChanged();
-        removeTableBar();
+        page_contents_editor.nodeChanged();
+        remove_table_bar();
       }
-      function splitCells(sel) {
-        var first = sel.first;
-        var c = parseInt(first.getAttribute("colspan") || "1", 10);
-        var rs = parseInt(first.getAttribute("rowspan") || "1", 10);
-        first.setAttribute("colspan", 1);
-        first.setAttribute("rowspan", 1);
-        for (var ri = sel.r0; ri <= sel.r1; ri++) {
-          var row = sel.g.rows[ri];
-          var acc = 0, pos = row.cells.length;
-          for (var i = 0; i < row.cells.length; i++) {
-            var cc = row.cells[i];
-            var w = parseInt(cc.getAttribute("colspan") || "1", 10);
-            if (acc + w > sel.c0) { pos = i; break; }
-            acc += w;
+      function split_table_cells(selected) {
+        var first_cell = selected.first_cell;
+        var col_span = parseInt(first_cell.getAttribute("colspan") || "1", 10);
+        var row_span = parseInt(first_cell.getAttribute("rowspan") || "1", 10);
+        first_cell.setAttribute("colspan", 1);
+        first_cell.setAttribute("rowspan", 1);
+        for (var row_index = selected.start_row; row_index <= selected.end_row; row_index++) {
+          var row = selected.grid.rows[row_index];
+          var accumulated_width = 0, insert_at = row.cells.length;
+          for (var index = 0; index < row.cells.length; index++) {
+            var candidate_cell = row.cells[index];
+            var cell_width = parseInt(candidate_cell.getAttribute("colspan") || "1", 10);
+            if (accumulated_width + cell_width > selected.start_col) { insert_at = index; break; }
+            accumulated_width += cell_width;
           }
-          var need = ri === sel.r0 ? c - 1 : c;
-          for (var k = 0; k < need; k++) {
-            var td = ed.dom.create("td", {}, ed.dom.create("br", null, ""));
-            row.tr.insertBefore(td, row.cells[pos] || null);
-            row.cells.splice(pos, 0, td);
+          var extra_count = row_index === selected.start_row ? col_span - 1 : col_span;
+          for (var repeat = 0; repeat < extra_count; repeat++) {
+            var new_cell = page_contents_editor.dom.create("td", {}, page_contents_editor.dom.create("br", null, ""));
+            row.row_element.insertBefore(new_cell, row.cells[insert_at] || null);
+            row.cells.splice(insert_at, 0, new_cell);
           }
         }
-        ed.nodeChanged();
-        removeTableBar();
+        page_contents_editor.nodeChanged();
+        remove_table_bar();
       }
-      function mkBtn(label, fn, title) {
-        var b = document.createElement("button");
-        b.type = "button";
-        b.textContent = label;
-        if (title) b.title = title;
-        b.onmousedown = function (e) { e.preventDefault(); };
-        b.onclick = function () { fn(); };
-        return b;
+      function create_bar_button(label, run, title) {
+        var button = document.createElement("button");
+        button.type = "button";
+        button.textContent = label;
+        if (title) button.title = title;
+        button.onmousedown = function (event) { event.preventDefault(); };
+        button.onclick = function () { run(); };
+        return button;
       }
-      function clearDragSel() {
-        ed.getBody().querySelectorAll(".drag-sel").forEach(function (el) { el.classList.remove("drag-sel"); });
+      function clear_drag_selection() {
+        page_contents_editor.getBody().querySelectorAll(".drag-sel").forEach(function (element) { element.classList.remove("drag-sel"); });
       }
-      function rcOf(g, el) {
-        for (var ri = 0; ri < g.rows.length; ri++) {
-          for (var ci = 0; ci < 80; ci++) {
-            var cv = g.cover[ri] && g.cover[ri][ci];
-            if (cv && cv.el === el) return { r: ri, c: ci };
+      function cell_rc_of(grid, element) {
+        for (var row_index = 0; row_index < grid.rows.length; row_index++) {
+          for (var col_index = 0; col_index < 80; col_index++) {
+            var cover_cell = grid.cover[row_index] && grid.cover[row_index][col_index];
+            if (cover_cell && cover_cell.element === element) return { row: row_index, col_index: col_index };
           }
         }
         return null;
       }
-      function selFromRect(table, g, a, b) {
-        var r0 = Math.min(a.r, b.r), r1 = Math.max(a.r, b.r);
-        var c0 = Math.min(a.c, b.c), c1 = Math.max(a.c, b.c);
+      function selection_from_rect(table, grid, start_rc, end_rc) {
+        var start_row = Math.min(start_rc.row, end_rc.row), end_row = Math.max(start_rc.row, end_rc.row);
+        var start_col = Math.min(start_rc.col_index, end_rc.col_index), end_col = Math.max(start_rc.col_index, end_rc.col_index);
         var covered = [];
-        for (var ri = r0; ri <= r1; ri++) {
-          for (var ci = c0; ci <= c1; ci++) {
-            var cv = g.cover[ri] && g.cover[ri][ci];
-            if (cv && covered.indexOf(cv.el) < 0) covered.push(cv.el);
+        for (var row_index = start_row; row_index <= end_row; row_index++) {
+          for (var col_index = start_col; col_index <= end_col; col_index++) {
+            var cover_cell = grid.cover[row_index] && grid.cover[row_index][col_index];
+            if (cover_cell && covered.indexOf(cover_cell.element) < 0) covered.push(cover_cell.element);
           }
         }
-        var first = null;
-        for (var r2 = r0; r2 <= r1 && !first; r2++) {
-          for (var c2 = c0; c2 <= c1; c2++) {
-            var cv2 = g.cover[r2] && g.cover[r2][c2];
-            if (cv2 && cv2.top) { first = cv2.el; break; }
+        var first_cell = null;
+        for (var row_scan2 = start_row; row_scan2 <= end_row && !first_cell; row_scan2++) {
+          for (var col_scan2 = start_col; col_scan2 <= end_col; col_scan2++) {
+            var top_cover_cell = grid.cover[row_scan2] && grid.cover[row_scan2][col_scan2];
+            if (top_cover_cell && top_cover_cell.top) { first_cell = top_cover_cell.element; break; }
           }
         }
-        return { table: table, g: g, r0: r0, r1: r1, c0: c0, c1: c1,
-                 first: first || covered[0], covered: covered };
+        return { table: table, grid: grid, start_row: start_row, end_row: end_row, start_col: start_col, end_col: end_col,
+                 first_cell: first_cell || covered[0], covered: covered };
       }
-      function equalizeColumns(sel) {
-        var ncols = 0;
-        sel.g.cover.forEach(function (row) {
-          Object.keys(row).forEach(function (k) { ncols = Math.max(ncols, Number(k) + 1); });
+      function equalize_column_widths(selected) {
+        var total_columns = 0;
+        selected.grid.cover.forEach(function (row) {
+          Object.keys(row).forEach(function (key) { total_columns = Math.max(total_columns, Number(key) + 1); });
         });
-        for (var ci = 0; ci < ncols; ci++) {
-          var w = 0;
-          for (var ri = 0; ri < sel.g.rows.length; ri++) {
-            var cv = sel.g.cover[ri] && sel.g.cover[ri][ci];
-            if (cv && cv.top) w = Math.max(w, cv.el.getBoundingClientRect().width);
+        for (var col_index = 0; col_index < total_columns; col_index++) {
+          var column_width = 0;
+          for (var row_index = 0; row_index < selected.grid.rows.length; row_index++) {
+            var cover_cell = selected.grid.cover[row_index] && selected.grid.cover[row_index][col_index];
+            if (cover_cell && cover_cell.top) column_width = Math.max(column_width, cover_cell.element.getBoundingClientRect().width);
           }
-          if (!w) continue;
-          for (var rj = 0; rj < sel.g.rows.length; rj++) {
-            var cv2 = sel.g.cover[rj] && sel.g.cover[rj][ci];
-            if (cv2) cv2.el.style.width = Math.round(w) + "px";
+          if (!column_width) continue;
+          for (var row_scan2 = 0; row_scan2 < selected.grid.rows.length; row_scan2++) {
+            var top_cover_cell = selected.grid.cover[row_scan2] && selected.grid.cover[row_scan2][col_index];
+            if (top_cover_cell) top_cover_cell.element.style.width = Math.round(column_width) + "px";
           }
         }
-        ed.nodeChanged();
-        removeTableBar();
+        page_contents_editor.nodeChanged();
+        remove_table_bar();
       }
-      function setCellBg(sel, color) {
-        sel.covered.forEach(function (el) {
-          if (color) el.style.backgroundColor = color;
-          else el.style.backgroundColor = "";
+      function set_cell_background(selected, color) {
+        selected.covered.forEach(function (element) {
+          if (color) element.style.backgroundColor = color;
+          else element.style.backgroundColor = "";
         });
-        ed.nodeChanged();
-        removeTableBar();
+        page_contents_editor.nodeChanged();
+        remove_table_bar();
       }
-      function addRow(sel, below) {
-        var g = sel.g;
-        var ref = below ? g.rows[g.rows.length - 1] : g.rows[0];
-        var tr = ed.dom.create("tr", {}, ed.dom.create("br", null, ""));
-        for (var i = 0; i < ref.cells.length; i++) {
-          tr.appendChild(ed.dom.create("td", {}, ed.dom.create("br", null, "")));
+      function add_table_row(selected, below) {
+        var grid = selected.grid;
+        var reference = below ? grid.rows[grid.rows.length - 1] : grid.rows[0];
+        var table_row = page_contents_editor.dom.create("tr", {}, page_contents_editor.dom.create("br", null, ""));
+        for (var index = 0; index < reference.cells.length; index++) {
+          table_row.appendChild(page_contents_editor.dom.create("td", {}, page_contents_editor.dom.create("br", null, "")));
         }
-        ref.tr.parentNode.insertBefore(tr, below ? ref.tr.nextSibling : ref.tr);
-        ed.nodeChanged();
-        removeTableBar();
+        reference.row_element.parentNode.insertBefore(table_row, below ? reference.row_element.nextSibling : reference.row_element);
+        page_contents_editor.nodeChanged();
+        remove_table_bar();
       }
-      function addCol(sel, right) {
-        sel.g.rows.forEach(function (row) {
-          var ref = right ? row.cells[row.cells.length - 1] : row.cells[0];
-          var td = ed.dom.create("td", {}, ed.dom.create("br", null, ""));
-          ref.parentNode.insertBefore(td, right ? ref.nextSibling : ref);
+      function add_table_column(selected, right) {
+        selected.grid.rows.forEach(function (row) {
+          var reference = right ? row.cells[row.cells.length - 1] : row.cells[0];
+          var new_cell = page_contents_editor.dom.create("td", {}, page_contents_editor.dom.create("br", null, ""));
+          reference.parentNode.insertBefore(new_cell, right ? reference.nextSibling : reference);
         });
-        ed.nodeChanged();
-        removeTableBar();
+        page_contents_editor.nodeChanged();
+        remove_table_bar();
       }
-      var BG_COLORS = ["#e9f2ff", "#e3fced", "#fff0b3", "#ffebe6", "#f4f5f7"];
-      function renderBar(sel) {
-        var c = parseInt(sel.first.getAttribute("colspan") || "1", 10);
-        var rs = parseInt(sel.first.getAttribute("rowspan") || "1", 10);
-        var canMerge = sel.covered.length >= 2;
-        var canSplit = c > 1 || rs > 1;
-        var r = sel.first.getBoundingClientRect();
-        var cont = ed.container.getBoundingClientRect();
-        var frEl = document.querySelector(".tox-edit-area__iframe");
-        var fr = frEl ? frEl.getBoundingClientRect() : { x: 0, y: 0 };
-        tableBar = document.createElement("div");
-        tableBar.className = "table-bar";
-        tableBar.style.position = "absolute";
-        tableBar.style.left = Math.max(4, fr.x + r.left - cont.left) + "px";
-        tableBar.style.top = Math.max(4, fr.y + r.top - cont.top - 34) + "px";
-        tableBar.appendChild(mkBtn("⇔", function () { equalizeColumns(sel); }, "컬럼 너비 동일하게"));
-        tableBar.appendChild(mkBtn("＋행", function () { addRow(sel, true); }, "행 아래 추가"));
-        tableBar.appendChild(mkBtn("＋열", function () { addCol(sel, true); }, "열 오른쪽 추가"));
-        if (canMerge) {
-          tableBar.appendChild(mkBtn("▦ 병합 (" + sel.covered.length + "칸)", function () { mergeCells(sel); }));
+      var CELL_BACKGROUND_COLORS = ["#e9f2ff", "#e3fced", "#fff0b3", "#ffebe6", "#f4f5f7"];
+      function render_table_bar(selected) {
+        var col_span = parseInt(selected.first_cell.getAttribute("colspan") || "1", 10);
+        var row_span = parseInt(selected.first_cell.getAttribute("rowspan") || "1", 10);
+        var can_merge = selected.covered.length >= 2;
+        var can_split = col_span > 1 || row_span > 1;
+        var rect = selected.first_cell.getBoundingClientRect();
+        var editor_container_rect = page_contents_editor.container.getBoundingClientRect();
+        var iframe_element = document.querySelector(".tox-edit-area__iframe");
+        var iframe_rect = iframe_element ? iframe_element.getBoundingClientRect() : { candidate: 0, y: 0 };
+        table_bar = document.createElement("div");
+        table_bar.className = "table-bar";
+        table_bar.style.position = "absolute";
+        table_bar.style.left = Math.max(4, iframe_rect.candidate + rect.left - editor_container_rect.left) + "px";
+        table_bar.style.top = Math.max(4, iframe_rect.y + rect.top - editor_container_rect.top - 34) + "px";
+        table_bar.appendChild(create_bar_button("⇔", function () { equalize_column_widths(selected); }, "컬럼 너비 동일하게"));
+        table_bar.appendChild(create_bar_button("＋행", function () { add_table_row(selected, true); }, "행 아래 추가"));
+        table_bar.appendChild(create_bar_button("＋열", function () { add_table_column(selected, true); }, "열 오른쪽 추가"));
+        if (can_merge) {
+          table_bar.appendChild(create_bar_button("▦ 병합 (" + selected.covered.length + "칸)", function () { merge_table_cells(selected); }));
         }
-        if (canSplit) {
-          tableBar.appendChild(mkBtn("▤ 분할", function () { splitCells(sel); }));
+        if (can_split) {
+          table_bar.appendChild(create_bar_button("▤ 분할", function () { split_table_cells(selected); }));
         }
-        var sw = document.createElement("span");
-        sw.className = "bar-swatches";
-        BG_COLORS.forEach(function (col) {
-          var s = document.createElement("button");
-          s.type = "button";
-          s.className = "bar-sw";
-          s.style.background = col;
-          s.title = "배경색 " + col;
-          s.onmousedown = function (e) { e.preventDefault(); };
-          s.onclick = function () { setCellBg(sel, col); };
-          sw.appendChild(s);
+        var background_swatch = document.createElement("span");
+        background_swatch.className = "bar-swatches";
+        CELL_BACKGROUND_COLORS.forEach(function (color_value) {
+          var spot = document.createElement("button");
+          spot.type = "button";
+          spot.className = "bar-sw";
+          spot.style.background = color_value;
+          spot.title = "배경색 " + color_value;
+          spot.onmousedown = function (event) { event.preventDefault(); };
+          spot.onclick = function () { set_cell_background(selected, color_value); };
+          background_swatch.appendChild(spot);
         });
-        var s0 = document.createElement("button");
-        s0.type = "button";
-        s0.className = "bar-sw bar-sw-none";
-        s0.textContent = "∅";
-        s0.title = "배경색 지우기";
-        s0.onmousedown = function (e) { e.preventDefault(); };
-        s0.onclick = function () { setCellBg(sel, ""); };
-        sw.appendChild(s0);
-        tableBar.appendChild(sw);
-        ed.container.appendChild(tableBar);
+        var none_swatch = document.createElement("button");
+        none_swatch.type = "button";
+        none_swatch.className = "bar-sw bar-sw-none";
+        none_swatch.textContent = "∅";
+        none_swatch.title = "배경색 지우기";
+        none_swatch.onmousedown = function (event) { event.preventDefault(); };
+        none_swatch.onclick = function () { set_cell_background(selected, ""); };
+        background_swatch.appendChild(none_swatch);
+        table_bar.appendChild(background_swatch);
+        page_contents_editor.container.appendChild(table_bar);
       }
-      function showTableBar() {
-        var sel = selectedCells();
-        window.__lastSc = sel ? { covered: sel.covered.length, c0: sel.c0, c1: sel.c1 } : null;
-        removeTableBar();
-        clearDragSel();
-        if (!sel || !sel.first) return;
-        renderBar(sel);
+      function show_table_bar() {
+        var selected = selected_cells();
+        window.__last_selection = selected ? { covered: selected.covered.length, start_col: selected.start_col, end_col: selected.end_col } : null;
+        remove_table_bar();
+        clear_drag_selection();
+        if (!selected || !selected.first_cell) return;
+        render_table_bar(selected);
       }
       /* ── 표 호버 ＋ 존 (행/열 추가) ── */
-      var zones = null, hoverTable = null, zoneTimer = null;
-      function removeZones() {
-        if (zones) { zones.forEach(function (z) { z.remove(); }); zones = null; }
+      var table_zones = null, hovered_table = null, zone_timer = null;
+      function remove_table_zones() {
+        if (table_zones) { table_zones.forEach(function (zone) { zone.remove(); }); table_zones = null; }
       }
-      function frameXY(rect) {
-        var cont = ed.container.getBoundingClientRect();
-        var frEl = document.querySelector(".tox-edit-area__iframe");
-        var fr = frEl ? frEl.getBoundingClientRect() : { x: 0, y: 0 };
-        return { x: fr.x + rect.left - cont.left, y: fr.y + rect.top - cont.top };
+      function frame_xy(rect) {
+        var editor_container_rect = page_contents_editor.container.getBoundingClientRect();
+        var iframe_element = document.querySelector(".tox-edit-area__iframe");
+        var iframe_rect = iframe_element ? iframe_element.getBoundingClientRect() : { candidate: 0, y: 0 };
+        return { candidate: iframe_rect.candidate + rect.left - editor_container_rect.left, y: iframe_rect.y + rect.top - editor_container_rect.top };
       }
-      function drawZones() {
-        removeZones();
-        if (!hoverTable || !ed.getBody().contains(hoverTable)) return;
-        var g = cellGrid(hoverTable);
-        if (!g.rows.length) return;
-        zones = [];
-        function plus(left, top, fn, title) {          var b = document.createElement("button");
-          b.type = "button";
-          b.className = "table-zone";
-          b.textContent = "+";
-          b.title = title;
-          var p = frameXY({ left: left, top: top });
-          b.style.position = "absolute";
-          b.style.left = p.x + "px";
-          b.style.top = p.y + "px";
-          b.onmousedown = function (e) { e.preventDefault(); };
-          b.onclick = function () { fn(); drawZones(); };
-          ed.container.appendChild(b);
-          zones.push(b);
+      function draw_table_zones() {
+        remove_table_zones();
+        if (!hovered_table || !page_contents_editor.getBody().contains(hovered_table)) return;
+        var grid = build_cell_grid(hovered_table);
+        if (!grid.rows.length) return;
+        table_zones = [];
+        function create_zone_plus(left, top, run, title) {          var button = document.createElement("button");
+          button.type = "button";
+          button.className = "table-zone";
+          button.textContent = "+";
+          button.title = title;
+          var point = frame_xy({ left: left, top: top });
+          button.style.position = "absolute";
+          button.style.left = point.candidate + "px";
+          button.style.top = point.y + "px";
+          button.onmousedown = function (event) { event.preventDefault(); };
+          button.onclick = function () { run(); draw_table_zones(); };
+          page_contents_editor.container.appendChild(button);
+          table_zones.push(button);
         }
-        g.rows.forEach(function (row) {
-          var c = row.cells[row.cells.length - 1];
-          if (!c) return;
-          var r = c.getBoundingClientRect();
-          plus(r.right + 3, r.top + r.height / 2 - 10,
-            function () { addRow({ g: g, covered: [c] }, true); }, "행 아래 추가");
+        grid.rows.forEach(function (row) {
+          var cell = row.cells[row.cells.length - 1];
+          if (!cell) return;
+          var rect = cell.getBoundingClientRect();
+          create_zone_plus(rect.right + 3, rect.top + rect.height / 2 - 10,
+            function () { add_table_row({ grid: grid, covered: [cell] }, true); }, "행 아래 추가");
         });
-        var last = g.rows[g.rows.length - 1];
-        var tb = last.tr.getBoundingClientRect();
-        Object.keys(g.cover[g.rows.length - 1] || {}).map(Number).sort().forEach(function (ci) {
-          var cv = g.cover[g.rows.length - 1][ci];
-          var r = cv.el.getBoundingClientRect();
-          plus(r.left + r.width / 2 - 10, tb.bottom + 3,
-            function () { addCol({ g: g }, true); }, "열 오른쪽 추가");
+        var last_row = grid.rows[grid.rows.length - 1];
+        var row_rect = last_row.row_element.getBoundingClientRect();
+        Object.keys(grid.cover[grid.rows.length - 1] || {}).map(Number).sort().forEach(function (col_index) {
+          var cover_cell = grid.cover[grid.rows.length - 1][col_index];
+          var rect = cover_cell.element.getBoundingClientRect();
+          create_zone_plus(rect.left + rect.width / 2 - 10, row_rect.bottom + 3,
+            function () { add_table_column({ grid: grid }, true); }, "열 오른쪽 추가");
         });
       }
-      function scheduleZones() {
-        clearTimeout(zoneTimer);
-        zoneTimer = setTimeout(drawZones, 140);
+      function schedule_table_zones() {
+        clearTimeout(zone_timer);
+        zone_timer = setTimeout(draw_table_zones, 140);
       }
       /* ── 셀 드래그 선택 → 바 ── */
-      var dragAnchor = null;
-      ed.on("Init", function () {
-        var doc = ed.getDoc();
-        doc.addEventListener("mousedown", function (ev) {
-          var td = ev.target.closest && ev.target.closest("td,th");
-          if (!td) { dragAnchor = null; return; }
-          var table = ed.dom.getParent(td, "table");
-          if (!table) { dragAnchor = null; return; }
-          dragAnchor = { table: table, g: cellGrid(table), a: rcOf(cellGrid(table), td) };
+      var drag_anchor = null;
+      page_contents_editor.on("Init", function () {
+        var doc = page_contents_editor.getDoc();
+        doc.addEventListener("mousedown", function (event) {
+          var table_cell = event.target.closest && event.target.closest("td,th");
+          if (!table_cell) { drag_anchor = null; return; }
+          var table = page_contents_editor.dom.getParent(table_cell, "table");
+          if (!table) { drag_anchor = null; return; }
+          drag_anchor = { table: table, grid: build_cell_grid(table), anchor_rc: cell_rc_of(build_cell_grid(table), table_cell) };
         });
-        doc.addEventListener("mousemove", function (ev) {
+        doc.addEventListener("mousemove", function (event) {
           /* 호버 존 */
-          var t = ev.target.closest && ev.target.closest("table");
-          if (t) { hoverTable = t; scheduleZones(); }
-          else if (!ev.relatedTarget || !ev.relatedTarget.closest || !ev.relatedTarget.closest("table")) {
-            hoverTable = null;
-            removeZones();
+          var table_node = event.target.closest && event.target.closest("table");
+          if (table_node) { hovered_table = table_node; schedule_table_zones(); }
+          else if (!event.relatedTarget || !event.relatedTarget.closest || !event.relatedTarget.closest("table")) {
+            hovered_table = null;
+            remove_table_zones();
           }
           /* 드래그 선택 */
-          if (!dragAnchor) return;
-          var td2 = ev.target.closest && ev.target.closest("td,th");
-          if (!td2 || ed.dom.getParent(td2, "table") !== dragAnchor.table) return;
-          var b = rcOf(dragAnchor.g, td2);
-          if (!b || !dragAnchor.a) return;
-          var sel = selFromRect(dragAnchor.table, dragAnchor.g, dragAnchor.a, b);
-          clearDragSel();
-          sel.covered.forEach(function (el) { el.classList.add("drag-sel"); });
-          removeTableBar();
-          renderBar(sel);
+          if (!drag_anchor) return;
+          var cell_under = event.target.closest && event.target.closest("td,th");
+          if (!cell_under || page_contents_editor.dom.getParent(cell_under, "table") !== drag_anchor.table) return;
+          var end_rc = cell_rc_of(drag_anchor.grid, cell_under);
+          if (!end_rc || !drag_anchor.anchor_rc) return;
+          var selected = selection_from_rect(drag_anchor.table, drag_anchor.grid, drag_anchor.anchor_rc, end_rc);
+          clear_drag_selection();
+          selected.covered.forEach(function (element) { element.classList.add("drag-sel"); });
+          remove_table_bar();
+          render_table_bar(selected);
         });
-        doc.addEventListener("mouseup", function () { dragAnchor = null; });
+        doc.addEventListener("mouseup", function () { drag_anchor = null; });
       });
-      ed.on("SelectionChange", function () {
-        clearTimeout(showTableBar.timer);
-        showTableBar.timer = setTimeout(showTableBar, 260);
+      page_contents_editor.on("SelectionChange", function () {
+        clearTimeout(show_table_bar.timer);
+        show_table_bar.timer = setTimeout(show_table_bar, 260);
       });
-      window.__showTableBar = showTableBar;
-      ed.on("NodeChange", function () {
-        clearTimeout(showTableBar.timer);
-        showTableBar.timer = setTimeout(showTableBar, 260);
+      window.__show_table_bar = show_table_bar;
+      page_contents_editor.on("NodeChange", function () {
+        clearTimeout(show_table_bar.timer);
+        show_table_bar.timer = setTimeout(show_table_bar, 260);
       });
       /* ── 전체 펼침/접기 (에디터·뷰 공통, 위키 js가 호스트+iframe 둘 다 만짐) ── */
-      var origRemoveTableBar = removeTableBar;
-      removeTableBar = function () { origRemoveTableBar(); clearDragSel(); };
+      var original_remove_table_bar = remove_table_bar;
+      remove_table_bar = function () { original_remove_table_bar(); clear_drag_selection(); };
 
       /* ── 드래프트 설정 창: 끌기 + 접기 ── */
-      var card = document.querySelector("[data-draft-card]");
-      if (card) {
-        var handle = card.querySelector("[data-drag-handle]");
-        var toggle = card.querySelector("[data-draft-toggle]");
-        var dx0 = 0, dy0 = 0, dragging = false;
-        handle.addEventListener("mousedown", function (me) {
-          window.__dd = (window.__dd || 0) + 1;
-          dragging = true;
-          dx0 = me.clientX;
-          dy0 = me.clientY;
-          me.preventDefault();
+      var draft_card = document.querySelector("[data-draft-card]");
+      if (draft_card) {
+        var draft_drag_handle = draft_card.querySelector("[data-drag-handle]");
+        var draft_toggle = draft_card.querySelector("[data-draft-toggle]");
+        var drag_start_x = 0, drag_start_y = 0, is_dragging = false;
+        draft_drag_handle.addEventListener("mousedown", function (mouse_event) {
+          window.__draft_drag_count = (window.__draft_drag_count || 0) + 1;
+          is_dragging = true;
+          drag_start_x = mouse_event.clientX;
+          drag_start_y = mouse_event.clientY;
+          mouse_event.preventDefault();
         });
-        document.addEventListener("mousemove", function (me) {
-          if (dragging) window.__dm = (window.__dm || 0) + 1;
-          if (!dragging) return;
-          card.style.left = (me.clientX - dx0) + "px";
-          card.style.top = (me.clientY - dy0) + "px";
+        document.addEventListener("mousemove", function (mouse_event) {
+          if (is_dragging) window.__draft_move_count = (window.__draft_move_count || 0) + 1;
+          if (!is_dragging) return;
+          draft_card.style.left = (mouse_event.clientX - drag_start_x) + "px";
+          draft_card.style.top = (mouse_event.clientY - drag_start_y) + "px";
         });
-        document.addEventListener("mouseup", function () { dragging = false; });
-        toggle.addEventListener("click", function () {
-          var on = card.classList.toggle("draft-collapsed");
-          toggle.textContent = on ? "⤓" : "✕";
-          toggle.title = on ? "펼치기" : "접기";
+        document.addEventListener("mouseup", function () { is_dragging = false; });
+        draft_toggle.addEventListener("click", function () {
+          var is_active = draft_card.classList.toggle("draft-collapsed");
+          draft_toggle.textContent = is_active ? "⤓" : "✕";
+          draft_toggle.title = is_active ? "펼치기" : "접기";
         });
       }
 

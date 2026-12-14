@@ -11,17 +11,17 @@
     <h2 class="sec-title">내 스페이스 <span class="badge">{{ spaces|length }}</span></h2>
     {% if spaces %}
     <div class="space-cards">
-      {% for s in spaces %}
-      <a class="space-card" href="/spaces/{{ s.key }}">
+      {% for space in spaces %}
+      <a class="space-card" href="/spaces/{{ space.key }}">
         <div class="space-card-top">
-          <span class="space-card-icon">{{ s.icon }}</span>
+          <span class="space-card-icon">{{ space.icon }}</span>
           <div>
-            <div class="space-card-name">{{ s.name }}</div>
-            <div class="space-card-key">{{ s.key }} · 내 권한: {{ role_label.get(roles[s.id], '구경꾼') }}</div>
+            <div class="space-card-name">{{ space.name }}</div>
+            <div class="space-card-key">{{ space.key }} · 내 권한: {{ role_label.get(roles[space.id], '구경꾼') }}</div>
           </div>
         </div>
-        <p class="space-card-desc">{{ s.description or '설명 없음' }}</p>
-        <div class="space-card-stats">페이지 {{ stats[s.id][0] }} · 구성원 {{ stats[s.id][1] }}</div>
+        <p class="space-card-desc">{{ space.description or '설명 없음' }}</p>
+        <div class="space-card-stats">페이지 {{ stats[space.id][0] }} · 구성원 {{ stats[space.id][1] }}</div>
       </a>
       {% endfor %}
     </div>
@@ -32,26 +32,26 @@
   <section>
     <h2 class="sec-title">최근 활동</h2>
     <ul class="activity">
-      {% for a in activity %}
+      {% for activity_item in activity %}
       <li>
-        <span class="avatar sm" style="background: {{ a.user.display_name | avatarcolor }}">{{ a.user.display_name | initial }}</span>
+        <span class="avatar sm" style="background: {{ activity_item.user.display_name | avatarcolor }}">{{ activity_item.user.display_name | initial }}</span>
         <span class="activity-text">
-          <strong>{{ a.user.display_name }}</strong>
-          {% if a.kind == 'version' %}
-            {% if a.action == 'create' %}
-            <a href="/pages/{{ a.page.id }}">{{ a.page.title }}</a> 페이지를 만들었어요
-            {% elif a.action == 'restore' %}
-            <a href="/pages/{{ a.page.id }}">{{ a.page.title }}</a> 를 복원했어요
+          <strong>{{ activity_item.user.display_name }}</strong>
+          {% if activity_item.kind == 'version' %}
+            {% if activity_item.action == 'create' %}
+            <a href="/pages/{{ activity_item.page.id }}">{{ activity_item.page.title }}</a> 페이지를 만들었어요
+            {% elif activity_item.action == 'restore' %}
+            <a href="/pages/{{ activity_item.page.id }}">{{ activity_item.page.title }}</a> 를 복원했어요
             {% else %}
-            <a href="/pages/{{ a.page.id }}">{{ a.page.title }}</a> 를 수정했어요
+            <a href="/pages/{{ activity_item.page.id }}">{{ activity_item.page.title }}</a> 를 수정했어요
             {% endif %}
-          {% elif a.kind == 'comment' %}
-          <a href="/pages/{{ a.page.id }}#comments">{{ a.page.title }}</a> 에 코멘트
+          {% elif activity_item.kind == 'comment' %}
+          <a href="/pages/{{ activity_item.page.id }}#comments">{{ activity_item.page.title }}</a> 에 코멘트
           {% else %}
-          <a href="/pages/{{ a.page.id }}#attachments">{{ a.page.title }}</a> 에 첨부파일
+          <a href="/pages/{{ activity_item.page.id }}#attachments">{{ activity_item.page.title }}</a> 에 첨부파일
           {% endif %}
         </span>
-        <span class="activity-time" title="{{ a.at.strftime('%Y-%m-%d %H:%M') }}">{{ a.at | ago }}</span>
+        <span class="activity-time" title="{{ activity_item.at.strftime('%Y-%m-%d %H:%M') }}">{{ activity_item.at | ago }}</span>
       </li>
       {% else %}
       <li class="muted">활동이 아직 없어요.</li>

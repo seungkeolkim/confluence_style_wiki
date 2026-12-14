@@ -8,18 +8,18 @@ _ITER = 240_000
 
 def hash_password(password: str) -> str:
     salt = secrets.token_hex(16)
-    dk = hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(salt), _ITER)
-    return f"pbkdf2${_ITER}${salt}${dk.hex()}"
+    derived_key = hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(salt), _ITER)
+    return f"pbkdf2${_ITER}${salt}${derived_key.hex()}"
 
 
 def verify_password(password: str, stored: str) -> bool:
     try:
-        scheme, iters, salt_hex, dk_hex = stored.split("$")
+        scheme, iters, salt_hex, derived_key_hex = stored.split("$")
         if scheme != "pbkdf2":
             return False
-        dk = hashlib.pbkdf2_hmac(
+        derived_key = hashlib.pbkdf2_hmac(
             "sha256", password.encode(), bytes.fromhex(salt_hex), int(iters)
         )
-        return hmac.compare_digest(dk.hex(), dk_hex)
+        return hmac.compare_digest(derived_key.hex(), derived_key_hex)
     except (ValueError, TypeError):
         return False

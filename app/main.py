@@ -77,16 +77,16 @@ async def lifespan(app: FastAPI):
     Base.metadata.create_all(engine)
     _migrate_lite()
     if config.SEED:
-        with SessionLocal() as db:
+        with SessionLocal() as session:
             from .seed import seed
-            seed(db)
+            seed(session)
     yield
 
 
 def _migrate_lite() -> None:
     """경량 마이그레이션 — 테이블/컬럼/컨스트레인 이름 정리 + 구볼륨 호환."""
     from sqlalchemy import text
-    adds = {
+    column_adds = {
         "page_versions": {"summary": "text default ''"},
         "pages": {"view_locked": "boolean default false", "edit_locked": "boolean default false"},
         "comments": {"parent_id": "integer"},
@@ -103,66 +103,66 @@ def _migrate_lite() -> None:
                           ("page_watches", "uq_pw", "uq_page_watch"),
                           ("space_watches", "uq_sw", "uq_space_watch")]
     with engine.begin() as conn:
-        for old, new in table_renames:
-            src = conn.execute(text("select to_regclass(:t)"), {"t": old}).scalar()
-            dst = conn.execute(text("select to_regclass(:t)"), {"t": new}).scalar()
-            if src and not dst:
-                conn.execute(text(f"alter table {old} rename to {new}"))
-            if src and dst:
+        for old_table, new_table in table_renames:
+            old_regclass = conn.execute(text("select to_regclass(:t)"), {"t": old_table}).scalar()
+            new_regclass = conn.execute(text("select to_regclass(:t)"), {"t": new_table}).scalar()
+            if old_table and not new_table:
+                conn.execute(text(f"alter table {old_table} rename to {new_table}"))
+            if old_table and new_table:
                 # 구 모델명으로(','?) 만들어진 빈 잔여 테이블 제거
-                conn.execute(text(f"drop table if exists {old}"))
+                conn.execute(text(f"drop table if exists {old_table}"))
             # 인덱스명도 정리 (ix_notifs_* → ix_notifications_*)
-            idxs = conn.execute(text(
+            index_names = conn.execute(text(
                 "select relname from pg_class where relkind='i' "
                 "and relnamespace='public'::regnamespace and relname like :p || '_%'"
-            ), {"p": "ix_" + old}).scalars()
-            for ixn in idxs:
+            ), {"p": "ix_" + old_table}).scalars()
+            for index_name in index_names:
                 conn.execute(text(
-                    f"alter index {ixn} rename to ix_{new}_{ixn[len(old) + 1:]}"
+                    f"alter index {index_name} rename to ix_{new_table}_{index_name[len(old_table) + 1:]}"
                 ))
             # 구 테이블명이 박힌 컨스트레인도 정리 (notifs_pkey → notifications_pkey)
-            names = conn.execute(text(
+            constraint_names = conn.execute(text(
                 "select conname from pg_constraint "
                 "where conrelid=cast(:t as regclass) and conname like :p || '_%'"
-            ), {"t": new, "p": old}).scalars()
-            for cn in names:
+            ), {"t": new_table, "p": old_table}).scalars()
+            for constraint_name in constraint_names:
                 conn.execute(text(
-                    f"alter table {new} rename constraint {cn} to {new}_{cn[len(old) + 1:]}"
+                    f"alter table {new_table} rename constraint {constraint_name} to {new_table}_{constraint_name[len(old_table) + 1:]}"
                 ))
-        for t, spec in adds.items():
+        for table_name, column_specs in column_adds.items():
             existing = {
-                r[0] for r in conn.execute(text(
+ column_row[0] for column_row in conn.execute(text(
                     "select column_name from information_schema.columns where table_name=:t"
-                ), {"t": t})
+                ), {"t": table_name})
             }
             if not existing:
                 continue
-            for c, ddl in spec.items():
-                if c not in existing:
-                    conn.execute(text(f"alter table {t} add column {c} {ddl}"))
-        for t, items in column_renames.items():
+            for column_name, column_ddl in column_specs.items():
+                if column_name not in existing:
+                    conn.execute(text(f"alter table {table_name} add column {column_name} {column_ddl}"))
+        for table_name, renames in column_renames.items():
             existing = {
-                r[0] for r in conn.execute(text(
+ column_row[0] for column_row in conn.execute(text(
                     "select column_name from information_schema.columns where table_name=:t"
-                ), {"t": t})
+                ), {"t": table_name})
             }
             if not existing:
                 continue
-            for a, b in items:
-                if a in existing and b not in existing:
-                    conn.execute(text(f"alter table {t} rename column {a} to {b}"))
-        for t, a, b in constraint_renames:
+            for old_name, new_name in renames:
+                if old_name in existing and new_name not in existing:
+                    conn.execute(text(f"alter table {table_name} rename column {old_name} to {new_name}"))
+        for table_name, old_constraint, new_constraint in constraint_renames:
             has = conn.execute(text(
                 "select count(*) from pg_constraint where conname=:n and conrelid=cast(:t as regclass)"
-            ), {"n": a, "t": t}).scalar()
+            ), {"n": old_name, "t": table_name}).scalar()
             if has:
-                conn.execute(text(f"alter table {t} rename constraint {a} to {b}"))
+                conn.execute(text(f"alter table {table_name} rename constraint {old_name} to {new_name}"))
         # 드래프트 첨부 — attachments.page_id 는널 허용 (페이지 저장 전에 올린 첨부)
-        nn = conn.execute(text(
+        is_nullable = conn.execute(text(
             "select is_nullable from information_schema.columns "
             "where table_name='attachments' and column_name='page_id'"
         )).scalar()
-        if nn == "NO":
+        if is_nullable == "NO":
             conn.execute(text("alter table attachments alter column page_id drop not null"))
 
 
@@ -197,10 +197,10 @@ async def need_login_handler(request: Request, exc: NeedLogin):
 async def http_exception_handler(request: Request, exc: HTTPException):
     if exc.status_code in (403, 404, 413):
         user = None
-        uid = request.session.get("uid")
-        if uid:
-            with SessionLocal() as db:
-                user = db.get(User, uid)
+        user_id = request.session.get("uid")
+        if user_id:
+            with SessionLocal() as session:
+                user = session.get(User, user_id)
         return templates.TemplateResponse(
             request,
             f"{exc.status_code}.html",
@@ -212,12 +212,12 @@ async def http_exception_handler(request: Request, exc: HTTPException):
 
 @app.get("/healthz")
 def healthz():
-    with SessionLocal() as db:
-        users = db.execute(select(func.count(User.id))).scalar_one()
+    with SessionLocal() as session:
+        users = session.execute(select(func.count(User.id))).scalar_one()
     return {"ok": True, "users": users}
 
 
 @app.get("/debug-session")
 def debug_session(request: Request):
-    s = request.session
-    return {"csrf": s.get("csrf"), "uid": s.get("uid"), "keys": sorted(list(s.keys()))}
+    session = request.session
+    return {"csrf": session.get("csrf"), "uid": session.get("uid"), "keys": sorted(list(session.keys()))}

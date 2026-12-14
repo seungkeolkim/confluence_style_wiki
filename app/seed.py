@@ -79,123 +79,123 @@ _TEAM_BODY = """<h2>팀 규칙</h2>
 <ol><li>계정 받기 (관리자 → 사용자 관리)</li><li>스페이스 초대 받기 (구성원/권한)</li><li>첫 페이지 만들기</li></ol>"""
 
 
-def _mk_page(db: Session, space: Space, title: str, body: str, icon: str,
-             parent: Page | None, author: User, rank: int) -> Page:
+def _mk_page(session: Session, space: Space, title: str, body: str, icon: str,
+ parent: Page | None, author: User, rank: int) -> Page:
     clean = sanitize_html(body)
     page = Page(space_id=space.id, parent_id=parent.id if parent else None,
-                title=title, icon=icon, body_html=clean, body_text=html_to_text(clean),
-                rank=rank, created_by=author.id)
-    db.add(page)
-    db.flush()
-    db.add(PageVersion(page_id=page.id, number=1, title=title, body_html=clean,
+ title=title, icon=icon, body_html=clean, body_text=html_to_text(clean),
+ rank=rank, created_by=author.id)
+    session.add(page)
+    session.flush()
+    session.add(PageVersion(page_id=page.id, number=1, title=title, body_html=clean,
                        body_text=html_to_text(clean), summary="만들기",
                        action="create", author_id=author.id))
     return page
 
 
-def seed(db: Session) -> None:
-    if db.execute(select(func.count(User.id))).scalar_one():
+def seed(session: Session) -> None:
+    if session.execute(select(func.count(User.id))).scalar_one():
         return
     UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
-    admin_u = User(username="admin", display_name="김관리자", password_hash=hash_password("admin123"), is_admin=True)
-    editor_u = User(username="editor", display_name="박편집", password_hash=hash_password("editor123"))
-    viewer_u = User(username="viewer", display_name="최구경", password_hash=hash_password("viewer123"))
-    db.add_all([admin_u, editor_u, viewer_u])
-    db.flush()
+    admin_user = User(username="admin", display_name="김관리자", password_hash=hash_password("admin123"), is_admin=True)
+    editor_user = User(username="editor", display_name="박편집", password_hash=hash_password("editor123"))
+    viewer_user = User(username="viewer", display_name="최구경", password_hash=hash_password("viewer123"))
+    session.add_all([admin_user, editor_user, viewer_user])
+    session.flush()
 
-    dev = Space(key="DEV", name="개발 노트", icon="🛠️",
+    dev_space = Space(key="DEV", name="개발 노트", icon="🛠️",
                 description="위키 장난감 데모 스페이스. 표·이미지·히스토리·권한 시연용.",
-                created_by=admin_u.id)
-    team = Space(key="TEAM", name="팀 위키", icon="📖",
+                created_by=admin_user.id)
+    team_space = Space(key="TEAM", name="팀 위키", icon="📖",
                  description="규칙과 온보딩. 구경꾼도 들어와서 코멘트 달아보세요.",
-                 created_by=admin_u.id)
-    db.add_all([dev, team])
-    db.flush()
-    db.add_all([
-        SpaceMember(space_id=dev.id, user_id=admin_u.id, role="admin"),
-        SpaceMember(space_id=dev.id, user_id=editor_u.id, role="editor"),
-        SpaceMember(space_id=dev.id, user_id=viewer_u.id, role="viewer"),
-        SpaceMember(space_id=team.id, user_id=admin_u.id, role="admin"),
-        SpaceMember(space_id=team.id, user_id=viewer_u.id, role="viewer"),
+                 created_by=admin_user.id)
+    session.add_all([dev_space, team_space])
+    session.flush()
+    session.add_all([
+        SpaceMember(space_id=dev_space.id, user_id=admin_user.id, role="admin"),
+        SpaceMember(space_id=dev_space.id, user_id=editor_user.id, role="editor"),
+        SpaceMember(space_id=dev_space.id, user_id=viewer_user.id, role="viewer"),
+        SpaceMember(space_id=team_space.id, user_id=admin_user.id, role="admin"),
+        SpaceMember(space_id=team_space.id, user_id=viewer_user.id, role="viewer"),
     ])
 
     # 첨부파일: svg 이미지 + txt 메모
     svg_stored, txt_stored = "seed-demo.svg", "seed-memo.txt"
     (UPLOAD_DIR / svg_stored).write_text(_SVG, encoding="utf-8")
     (UPLOAD_DIR / txt_stored).write_text(_TXT, encoding="utf-8")
-    start = _mk_page(db, dev, "시작하기", _START_BODY.replace("{meeting_id}", "0"), "🚀", None, admin_u, 1)
-    tablep = _mk_page(db, dev, "표와 이미지", _TABLE_BODY.replace("{img_id}", "0"), "📊", None, editor_u, 2)
-    meeting = _mk_page(db, dev, "회의록 템플릿", _MEETING_BODY, "📝", start, editor_u, 1)
-    permp = _mk_page(db, dev, "권한 시연", _PERM_BODY, "🔐", None, admin_u, 3)
-    permp.view_locked = True
-    permp.edit_locked = True
-    db.add_all([
-        PageAccess(page_id=permp.id, role="editor", can_view=True, can_edit=True),
-        PageAccess(page_id=permp.id, role="admin", can_view=True, can_edit=True),
+    start_page = _mk_page(session, dev_space, "시작하기", _START_BODY.replace("{meeting_id}", "0"), "🚀", None, admin_user, 1)
+    table_page = _mk_page(session, dev_space, "표와 이미지", _TABLE_BODY.replace("{img_id}", "0"), "📊", None, editor_user, 2)
+    meeting_page = _mk_page(session, dev_space, "회의록 템플릿", _MEETING_BODY, "📝", start_page, editor_user, 1)
+    permission_page = _mk_page(session, dev_space, "권한 시연", _PERM_BODY, "🔐", None, admin_user, 3)
+    permission_page.view_locked = True
+    permission_page.edit_locked = True
+    session.add_all([
+        PageAccess(page_id=permission_page.id, role="editor", can_view=True, can_edit=True),
+        PageAccess(page_id=permission_page.id, role="admin", can_view=True, can_edit=True),
     ])
-    team1 = _mk_page(db, team, "팀 규칙", _TEAM_BODY.replace("{meeting_id}", "0"), "📏", None, admin_u, 1)
-    db.flush()
+    onboarding_page = _mk_page(session, team_space, "팀 규칙", _TEAM_BODY.replace("{meeting_id}", "0"), "📏", None, admin_user, 1)
+    session.flush()
 
     # 첨부파일: svg 이미지 + txt 메모
     svg_stored, txt_stored = "seed-demo.svg", "seed-memo.txt"
     (UPLOAD_DIR / svg_stored).write_text(_SVG, encoding="utf-8")
     (UPLOAD_DIR / txt_stored).write_text(_TXT, encoding="utf-8")
-    team1.body_html = _TEAM_BODY.replace("{meeting_id}", str(meeting.id))
-    team1.body_text = html_to_text(team1.body_html)
+    onboarding_page.body_html = _TEAM_BODY.replace("{meeting_id}", str(meeting_page.id))
+    onboarding_page.body_text = html_to_text(onboarding_page.body_html)
 
     # 트리 안테나: 시작하기 본문의 링크/버전 채우기 (v1은 placeholder, v2가 실제 링크)
-    start.body_html = _START_BODY.replace("{meeting_id}", str(meeting.id))
-    start.body_text = html_to_text(start.body_html)
-    img_att = Attachment(page_id=tablep.id, filename="위키-데모.svg", storage_name=svg_stored,
+    start_page.body_html = _START_BODY.replace("{meeting_id}", str(meeting_page.id))
+    start_page.body_text = html_to_text(start_page.body_html)
+    image_attachment = Attachment(page_id=table_page.id, filename="위키-데모.svg", storage_name=svg_stored,
                          size=len(_SVG.encode()), content_type="image/svg+xml",
-                         uploaded_by=editor_u.id)
-    txt_att = Attachment(page_id=tablep.id, filename="메모.txt", storage_name=txt_stored,
+                         uploaded_by=editor_user.id)
+    text_attachment = Attachment(page_id=table_page.id, filename="메모.txt", storage_name=txt_stored,
                          size=len(_TXT.encode()), content_type="text/plain",
-                         uploaded_by=editor_u.id)
-    db.add_all([img_att, txt_att])
-    db.flush()
-    real_img = str(img_att.id)
-    tablep.body_html = _TABLE_BODY.replace("{img_id}", real_img)
-    tablep.body_text = html_to_text(tablep.body_html)
+                         uploaded_by=editor_user.id)
+    session.add_all([image_attachment, text_attachment])
+    session.flush()
+    real_image_id = str(image_attachment.id)
+    table_page.body_html = _TABLE_BODY.replace("{img_id}", real_image_id)
+    table_page.body_text = html_to_text(table_page.body_html)
     # 두 번째 버전 — 히스토리/diff 시연
-    v2 = tablep.body_html.replace("<h2>코드 블록</h2>", "<h2>코드 블록</h2>\n<p>버전 2에서 문단 추가.</p>")
-    db.add(PageVersion(page_id=tablep.id, number=2, title=tablep.title, body_html=sanitize_html(v2),
-                       body_text=html_to_text(v2), summary="버전 2에서 문단 추가",
-                       action="update", author_id=editor_u.id))
-    tablep.body_html = sanitize_html(v2)
-    tablep.body_text = html_to_text(tablep.body_html)
+    version2_html = table_page.body_html.replace("<h2>코드 블록</h2>", "<h2>코드 블록</h2>\n<p>버전 2에서 문단 추가.</p>")
+    session.add(PageVersion(page_id=table_page.id, number=2, title=table_page.title, body_html=sanitize_html(version2_html),
+                       body_text=html_to_text(version2_html), summary="버전 2에서 문단 추가",
+                       action="update", author_id=editor_user.id))
+    table_page.body_html = sanitize_html(version2_html)
+    table_page.body_text = html_to_text(table_page.body_html)
     # v1도 실제 id로 고쳐야 '복원'이 placeholder(/attachments/0, /pages/0)를 되살리지 않음
-    v1t = db.execute(select(PageVersion).where(
-        PageVersion.page_id == tablep.id, PageVersion.number == 1)).scalar_one()
-    v1t.body_html = sanitize_html(_TABLE_BODY.replace("{img_id}", real_img))
-    v1t.body_text = html_to_text(v1t.body_html)
-    v1s = db.execute(select(PageVersion).where(
-        PageVersion.page_id == start.id, PageVersion.number == 1)).scalar_one()
-    v1s.body_html = sanitize_html(_START_BODY.replace("{meeting_id}", str(meeting.id)))
-    v1s.body_text = html_to_text(v1s.body_html)
-    v1m = db.execute(select(PageVersion).where(
-        PageVersion.page_id == team1.id, PageVersion.number == 1)).scalar_one()
-    v1m.body_html = sanitize_html(team1.body_html)
-    v1m.body_text = html_to_text(v1m.body_html)
-    db.add(PageVersion(page_id=start.id, number=2, title="시작하기",
-                       body_html=start.body_html, body_text=start.body_text,
-                       summary="링크 정리", action="update", author_id=admin_u.id))
-    db.add(InlineComment(page_id=tablep.id, author_id=viewer_u.id,
+    table_version1 = session.execute(select(PageVersion).where(
+ PageVersion.page_id == table_page.id, PageVersion.number == 1)).scalar_one()
+    table_version1.body_html = sanitize_html(_TABLE_BODY.replace("{img_id}", real_image_id))
+    table_version1.body_text = html_to_text(table_version1.body_html)
+    start_version1 = session.execute(select(PageVersion).where(
+ PageVersion.page_id == start_page.id, PageVersion.number == 1)).scalar_one()
+    start_version1.body_html = sanitize_html(_START_BODY.replace("{meeting_id}", str(meeting_page.id)))
+    start_version1.body_text = html_to_text(start_version1.body_html)
+    onboarding_version1 = session.execute(select(PageVersion).where(
+ PageVersion.page_id == onboarding_page.id, PageVersion.number == 1)).scalar_one()
+    onboarding_version1.body_html = sanitize_html(onboarding_page.body_html)
+    onboarding_version1.body_text = html_to_text(onboarding_version1.body_html)
+    session.add(PageVersion(page_id=start_page.id, number=2, title="시작하기",
+                       body_html=start_page.body_html, body_text=start_page.body_text,
+                       summary="링크 정리", action="update", author_id=admin_user.id))
+    session.add(InlineComment(page_id=table_page.id, author_id=viewer_user.id,
                          anchor_before=" · ", anchor_after=" · ", anchor_selected="주황색",
                          body="이 색 시연 — 본문 글자 선택으로 단 코멘트예요!"))
-    db.add(PageWatch(page_id=tablep.id, user_id=admin_u.id))
-    db.add(SpaceWatch(space_id=dev.id, user_id=admin_u.id))
+    session.add(PageWatch(page_id=table_page.id, user_id=admin_user.id))
+    session.add(SpaceWatch(space_id=dev_space.id, user_id=admin_user.id))
 
-    db.add_all([
-        Label(page_id=start.id, name="가이드"),
-        Label(page_id=tablep.id, name="데모"),
-        Label(page_id=tablep.id, name="표"),
-        Label(page_id=meeting.id, name="템플릿"),
-        Label(page_id=team1.id, name="규칙"),
-        Comment(page_id=start.id, author_id=admin_u.id,
+    session.add_all([
+        Label(page_id=start_page.id, name="가이드"),
+        Label(page_id=table_page.id, name="데모"),
+        Label(page_id=table_page.id, name="표"),
+        Label(page_id=meeting_page.id, name="템플릿"),
+        Label(page_id=onboarding_page.id, name="규칙"),
+        Comment(page_id=start_page.id, author_id=admin_user.id,
                 body="트리가 잘 보이지? 좌측 ＋ 버튼으로 하위 페이지 만들어보세요.\n표·이미지는 '표와 이미지' 페이지 참고하세요."),
-        Comment(page_id=tablep.id, author_id=viewer_u.id,
+        Comment(page_id=table_page.id, author_id=viewer_user.id,
                 body="구경꾼으로도 코멘트 달리는 중 — 편집 버튼만 없어요!"),
     ])
-    db.commit()
+    session.commit()

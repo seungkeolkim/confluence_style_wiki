@@ -16,26 +16,26 @@
   <table class="table">
     <thead><tr><th>사용자</th><th>아이디</th><th>역할</th><th></th></tr></thead>
     <tbody>
-    {% for m in members %}
+    {% for member in members %}
       <tr>
-        <td><span class="avatar sm" style="background: {{ m.user.display_name | avatarcolor }}">{{ m.user.display_name | initial }}</span> {{ m.user.display_name }}{% if m.user.is_admin %} <span class="badge">전역관리자</span>{% endif %}</td>
-        <td class="muted">{{ m.user.username }}</td>
+        <td><span class="avatar sm" style="background: {{ member.user.display_name | avatarcolor }}">{{ member.user.display_name | initial }}</span> {{ member.user.display_name }}{% if member.user.is_admin %} <span class="badge">전역관리자</span>{% endif %}</td>
+        <td class="muted">{{ member.user.username }}</td>
         <td>
           <form method="post" action="/spaces/{{ space.key }}/members" class="form-row">
             <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
-            <input type="hidden" name="user_id" value="{{ m.user_id }}">
+            <input type="hidden" name="user_id" value="{{ member.user_id }}">
             <select name="role">
-              {% for r in roles %}
-              <option value="{{ r }}" {{ 'selected' if m.role == r }}>{{ role_label[r] }}</option>
+              {% for role_key in roles %}
+              <option value="{{ role_key }}" {{ 'selected' if member.role == role_key }}>{{ role_label[role_key] }}</option>
               {% endfor %}
             </select>
             <button class="btn btn-sm" type="submit">저장</button>
           </form>
         </td>
         <td>
-          {% if not m.user.is_admin %}
-          <form method="post" action="/spaces/{{ space.key }}/members/{{ m.user_id }}/remove" class="inline"
-                data-confirm="{{ m.user.display_name }} 님을 내보낼까요?">
+          {% if not member.user.is_admin %}
+          <form method="post" action="/spaces/{{ space.key }}/members/{{ member.user_id }}/remove" class="inline"
+                data-confirm="{{ member.user.display_name }} 님을 내보낼까요?">
             <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
             <button class="btn btn-sm btn-danger-ghost" type="submit">제외</button>
           </form>
@@ -53,12 +53,12 @@
   <form method="post" action="/spaces/{{ space.key }}/members" class="form-row">
     <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
     <select name="user_id">
-      {% for ou in outsiders %}
-      <option value="{{ ome.id }}">{{ ome.display_name }} ({{ ome.username }})</option>
+      {% for outsider in outsiders %}
+      <option value="{{ outsider.id }}">{{ outsider.display_name }} ({{ outsider.username }})</option>
       {% endfor %}
     </select>
     <select name="role">
-      {% for r in roles %}<option value="{{ r }}">{{ role_label[r] }}</option>{% endfor %}
+      {% for role_key in roles %}<option value="{{ role_key }}">{{ role_label[role_key] }}</option>{% endfor %}
     </select>
     <button class="btn btn-primary btn-sm" type="submit">＋ 구성원 추가</button>
   </form>

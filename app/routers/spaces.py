@@ -27,53 +27,53 @@ router = APIRouter()
 ROLES = ["viewer", "editor", "admin"]
 
 
-def _page_count(db: Session, space: Space) -> int:
-    return db.execute(select(func.count(Page.id)).where(Page.space_id == space.id)).scalar_one()
+def _page_count(session: Session, space: Space) -> int:
+    return session.execute(select(func.count(Page.id)).where(Page.space_id == space.id)).scalar_one()
 
 
-def _member_count(db: Session, space: Space) -> int:
-    return db.execute(
-        select(func.count(SpaceMember.user_id)).where(SpaceMember.space_id == space.id)
-    ).scalar_one()
+def _member_count(session: Session, space: Space) -> int:
+    return session.execute(
+ select(func.count(SpaceMember.user_id)).where(SpaceMember.space_id == space.id)
+ ).scalar_one()
 
 
-def _my_spaces(db: Session, user: User) -> list[Space]:
-    q = select(Space)
+def _my_spaces(session: Session, user: User) -> list[Space]:
+    stmt = select(Space)
     if not user.is_admin:
-        q = q.join(SpaceMember, SpaceMember.space_id == Space.id).where(
+        stmt = stmt.join(SpaceMember, SpaceMember.space_id == Space.id).where(
             SpaceMember.user_id == user.id
         )
-    return list(db.execute(q.order_by(Space.name)).scalars())
+    return list(session.execute(stmt.order_by(Space.name)).scalars())
 
 
-def _activity(db: Session, user: User, limit: int = 12) -> list[dict]:
+def _activity(session: Session, user: User, limit: int = 12) -> list[dict]:
     """최근 활동 피드 — 버전/코멘트/첨부 병합."""
-    spaces = {s.id: s for s in _my_spaces(db, user)}
+    spaces = {space.id: space for space in _my_spaces(session, user)}
     rows: list[dict] = []
-    for v in db.execute(
+    for version in session.execute(
         select(PageVersion).order_by(PageVersion.created_at.desc()).limit(limit * 3)
     ).scalars():
-        if v.page.space_id in spaces:
-            rows.append({"at": v.created_at, "kind": "version", "page": v.page, "user": v.author, "action": v.action})
-    for c in db.execute(
+        if version.page.space_id in spaces:
+            rows.append({"at": version.created_at, "kind": "version", "page": version.page, "user": version.author, "action": version.action})
+    for comment in session.execute(
         select(Comment).order_by(Comment.created_at.desc()).limit(limit * 2)
     ).scalars():
-        if c.page and c.page.space_id in spaces:
-            rows.append({"at": c.created_at, "kind": "comment", "page": c.page, "user": c.author})
-    for a in db.execute(
+        if comment.page and comment.page.space_id in spaces:
+            rows.append({"at": comment.created_at, "kind": "comment", "page": comment.page, "user": comment.author})
+    for attachment in session.execute(
         select(Attachment).order_by(Attachment.created_at.desc()).limit(limit * 2)
     ).scalars():
-        if a.page and a.page.space_id in spaces:
-            rows.append({"at": a.created_at, "kind": "attachment", "page": a.page, "user": a.uploader})
-    rows.sort(key=lambda r: r["at"], reverse=True)
+        if attachment.page and attachment.page.space_id in spaces:
+            rows.append({"at": attachment.created_at, "kind": "attachment", "page": attachment.page, "user": attachment.uploader})
+    rows.sort(key=lambda row: row["at"], reverse=True)
     return rows[:limit]
 
 
 @router.get("/")
-def dashboard(request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
-    spaces = _my_spaces(db, user)
-    stats = {s.id: (_page_count(db, s), _member_count(db, s)) for s in spaces}
-    activity = _activity(db, user)
+def dashboard(request: Request, session: Session = Depends(get_db), user: User = Depends(current_user)):
+    spaces = _my_spaces(session, user)
+    stats = {space.id: (_page_count(session, space), _member_count(session, space)) for space in spaces}
+    activity = _activity(session, user)
     return templates.TemplateResponse(
         request,
         "dashboard.html",
@@ -83,7 +83,7 @@ def dashboard(request: Request, db: Session = Depends(get_db), user: User = Depe
             "stats": stats,
             "activity": activity,
             "flashes": pop_flash(request),
-            "roles": {s.id: role_of(db, user, s) for s in spaces},
+            "roles": {space.id: role_of(session, user, space) for space in spaces},
             "role_label": ROLE_LABEL,
         },
     )
@@ -99,7 +99,7 @@ def new_space_page(request: Request, user: User = Depends(current_user)):
 @router.post("/spaces/new")
 def create_space(
     request: Request,
-    db: Session = Depends(get_db),
+    session: Session = Depends(get_db),
     user: User = Depends(current_user),
     name: str = Form(""),
     key: str = Form(""),
@@ -111,7 +111,7 @@ def create_space(
     if not name or not (2 <= len(key) <= 20 and key.replace("A", "").isalnum()):
         flash(request, "스페이스 이름과 키(2~20자, 영문/숫자)를 입력해 주세요.", "error")
         return RedirectResponse("/spaces/new", status_code=303)
-    exists = db.execute(select(Space).where(Space.key == key)).scalar_one_or_none()
+    exists = session.execute(select(Space).where(Space.key == key)).scalar_one_or_none()
     if exists:
         flash(request, f"키 {key} 는 이미 사용 중이예요.", "error")
         return RedirectResponse("/spaces/new", status_code=303)
@@ -120,8 +120,8 @@ def create_space(
         description=description.strip(), created_by=user.id,
     )
     space.members.append(SpaceMember(user_id=user.id, role="admin"))
-    db.add(space)
-    db.commit()
+    session.add(space)
+    session.commit()
     flash(request, f"스페이스 {name} 을(를) 만들었어요.", "ok")
     return RedirectResponse(f"/spaces/{key}", status_code=303)
 
@@ -130,30 +130,31 @@ def create_space(
 def space_view(
     request: Request,
     key: str,
-    db: Session = Depends(get_db),
+    session: Session = Depends(get_db),
     user: User = Depends(current_user),
 ):
-    space = space_or_404(db, key)
-    role = role_of(db, user, space)
+    space = space_or_404(session, key)
+    role = role_of(session, user, space)
     if role is None:
         raise HTTPException(403, detail="구성원만 볼 수 있는 스페이스예요.")
     pages = list(
-        db.execute(select(Page).where(Page.space_id == space.id).order_by(Page.rank, Page.id)).scalars()
-    )
-    pages = viewable_filter(db, pages, user)
+ session.execute(select(Page).where(Page.space_id == space.id).order_by(Page.rank, Page.id))
+ .scalars()
+ )
+    pages = viewable_filter(session, pages, user)
     by_parent: dict[int | None, list[Page]] = {}
-    for p in pages:
-        by_parent.setdefault(p.parent_id, []).append(p)
-    recent = sorted(pages, key=lambda p: p.updated_at, reverse=True)[:8]
+    for page in pages:
+        by_parent.setdefault(page.parent_id, []).append(page)
+    recent = sorted(pages, key=lambda page: page.updated_at, reverse=True)[:8]
     return templates.TemplateResponse(
         request,
         "space.html",
         {
             "user": user, "space": space, "role": role,
             "pages": pages, "by_parent": by_parent, "recent": recent,
-            "ancestors_of": lambda p: ancestors(db, p),
+            "ancestors_of": lambda page: ancestors(session, page),
             "flashes": pop_flash(request),
-            "watched_space": db.execute(select(SpaceWatch).where(
+            "watched_space": session.execute(select(SpaceWatch).where(
                 SpaceWatch.space_id == space.id, SpaceWatch.user_id == user.id)).scalar_one_or_none() is not None,
         },
     )
@@ -163,16 +164,17 @@ def space_view(
 def space_members(
     request: Request,
     key: str,
-    db: Session = Depends(get_db),
+    session: Session = Depends(get_db),
     user: User = Depends(current_user),
 ):
-    space = space_or_404(db, key)
-    ensure_role(db, user, space, "admin")
-    members = list(db.execute(select(SpaceMember).where(SpaceMember.space_id == space.id)).scalars())
-    member_ids = {m.user_id for m in members}
+    space = space_or_404(session, key)
+    ensure_role(session, user, space, "admin")
+    members = list(session.execute(select(SpaceMember).where(SpaceMember.space_id == space.id)).scalars())
+    member_ids = {member.user_id for member in members}
     outsiders = list(
-        db.execute(select(User).where(User.id.not_in(member_ids)).order_by(User.username)).scalars()
-    )
+ session.execute(select(User).where(User.id.not_in(member_ids)).order_by(User.username))
+ .scalars()
+ )
     return templates.TemplateResponse(
         request,
         "space_members.html",
@@ -188,21 +190,21 @@ def space_members(
 def add_member(
     request: Request,
     key: str,
-    db: Session = Depends(get_db),
+    session: Session = Depends(get_db),
     user: User = Depends(current_user),
     user_id: int = Form(...),
     role: str = Form("viewer"),
 ):
-    space = space_or_404(db, key)
-    ensure_role(db, user, space, "admin")
+    space = space_or_404(session, key)
+    ensure_role(session, user, space, "admin")
     if role not in ROLES:
         role = "viewer"
-    m = db.get(SpaceMember, (space.id, user_id))
-    if m:
-        m.role = role
+    member = session.get(SpaceMember, (space.id, user_id))
+    if member:
+        member.role = role
     else:
-        db.add(SpaceMember(space_id=space.id, user_id=user_id, role=role))
-    db.commit()
+        session.add(SpaceMember(space_id=space.id, user_id=user_id, role=role))
+    session.commit()
     flash(request, "구성원 권한을 저장했어요.", "ok")
     return RedirectResponse(f"/spaces/{key}/members", status_code=303)
 
@@ -212,15 +214,15 @@ def remove_member(
     request: Request,
     key: str,
     member_id: int,
-    db: Session = Depends(get_db),
+    session: Session = Depends(get_db),
     user: User = Depends(current_user),
 ):
-    space = space_or_404(db, key)
-    ensure_role(db, user, space, "admin")
-    m = db.get(SpaceMember, (space.id, member_id))
-    if m:
-        db.delete(m)
-        db.commit()
+    space = space_or_404(session, key)
+    ensure_role(session, user, space, "admin")
+    member = session.get(SpaceMember, (space.id, member_id))
+    if member:
+        session.delete(member)
+        session.commit()
         flash(request, "구성원을 내보냈어요.", "ok")
     return RedirectResponse(f"/spaces/{key}/members", status_code=303)
 
@@ -229,38 +231,38 @@ def remove_member(
 def space_settings(
     request: Request,
     key: str,
-    db: Session = Depends(get_db),
+    session: Session = Depends(get_db),
     user: User = Depends(current_user),
     name: str = Form(""),
     icon: str = Form("📄"),
     description: str = Form(""),
 ):
-    space = space_or_404(db, key)
-    ensure_role(db, user, space, "admin")
+    space = space_or_404(session, key)
+    ensure_role(session, user, space, "admin")
     name = name.strip()
     if name:
         space.name = name
         space.icon = icon.strip()[:16] or space.icon
         space.description = description.strip()
-        db.commit()
+        session.commit()
         flash(request, "스페이스 설정을 저장했어요.", "ok")
     return RedirectResponse(f"/spaces/{key}", status_code=303)
 
 
 @router.get("/api/spaces-pages.json")
-def spaces_pages_json(user: User = Depends(current_user), db: Session = Depends(get_db)):
+def spaces_pages_json(user: User = Depends(current_user), session: Session = Depends(get_db)):
     """이동 모달용 — 내 스페이스 + 페이지(깊이 포함)."""
     out = []
-    for s in _my_spaces(db, user):
+    for space in _my_spaces(session, user):
         pages = list(
-            db.execute(select(Page).where(Page.space_id == s.id).order_by(Page.rank, Page.id)).scalars()
+            session.execute(select(Page).where(Page.space_id == space.id).order_by(Page.rank, Page.id)).scalars()
         )
         out.append({
-            "id": s.id,
-            "key": s.key, "name": s.name, "icon": s.icon,
+            "id": space.id,
+            "key": space.key, "name": space.name, "icon": space.icon,
             "pages": [
-                {"id": p.id, "title": f"{p.icon} {p.title}", "depth": len(ancestors(db, p))}
-                for p in pages
-            ],
+                {"id": page.id, "title": f"{page.icon} {page.title}", "depth": len(ancestors(session, page))}
+                for page in pages
+ ],
         })
     return JSONResponse(out)

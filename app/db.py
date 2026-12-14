@@ -8,8 +8,8 @@ SessionLocal = sessionmaker(bind=engine, expire_on_commit=False)
 
 
 def get_db():
-    db = SessionLocal()
+    session = SessionLocal()
     try:
-        yield db
+        yield session
     finally:
-        db.close()
+        session.close()

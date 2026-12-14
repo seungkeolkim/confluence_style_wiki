@@ -22,38 +22,38 @@
 <table class="table version-table">
   <thead><tr><th>버전</th><th>제목 · 메모</th><th>행위</th><th>작업자</th><th>시각</th><th></th></tr></thead>
   <tbody>
-  {% for v in versions %}
+  {% for version in versions %}
     <tr>
-      <td><span class="badge">v{{ v.number }}</span></td>
+      <td><span class="badge">v{{ version.number }}</span></td>
       <td>
-        {{ v.title }}
-        {% if v.summary %}<span class="version-summary" title="변경 메모">{{ v.summary }}</span>{% endif %}
+        {{ version.title }}
+        {% if version.summary %}<span class="version-summary" title="변경 메모">{{ version.summary }}</span>{% endif %}
       </td>
       <td>
-        {% if v.action == 'create' %}만듦
-        {% elif v.action == 'restore' %}복원
-        {% elif v.action == 'move' %}이동
-        {% elif v.action == 'copy' %}복사
+        {% if version.action == 'create' %}만듦
+        {% elif version.action == 'restore' %}복원
+        {% elif version.action == 'move' %}이동
+        {% elif version.action == 'copy' %}복사
         {% else %}수정{% endif %}
       </td>
       <td>
-        <span class="avatar sm" style="background: {{ v.author.display_name | avatarcolor }}">{{ v.author.display_name | initial }}</span>
-        {{ v.author.display_name }}
+        <span class="avatar sm" style="background: {{ version.author.display_name | avatarcolor }}">{{ version.author.display_name | initial }}</span>
+        {{ version.author.display_name }}
       </td>
-      <td class="muted">{{ v.created_at | ago }}</td>
+      <td class="muted">{{ version.created_at | ago }}</td>
       <td class="ver-actions">
-        <a class="btn btn-sm" href="/pages/{{ page.id }}/diff/{{ v.number }}">이전과 비교</a>
-        <a class="btn btn-sm" href="/pages/{{ page.id }}/versions/{{ v.number }}">보기</a>
+        <a class="btn btn-sm" href="/pages/{{ page.id }}/diff/{{ version.number }}">이전과 비교</a>
+        <a class="btn btn-sm" href="/pages/{{ page.id }}/versions/{{ version.number }}">보기</a>
         {% if role in ('editor', 'admin') %}
-        <form method="post" action="/pages/{{ page.id }}/restore/{{ v.number }}" class="inline version-restore"
-              data-confirm="v{{ v.number }} 내용으로 복원할까요? (새 버전으로 저장돼요)">
+        <form method="post" action="/pages/{{ page.id }}/restore/{{ version.number }}" class="inline version-restore"
+              data-confirm="v{{ version.number }} 내용으로 복원할까요? (새 버전으로 저장돼요)">
           <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
           <input name="comment" placeholder="변경 메모" maxlength="80">
           <button class="btn btn-sm" type="submit">복원</button>
         </form>
         {% if versions|length > 1 %}
-        <form method="post" action="/pages/{{ page.id }}/versions/{{ v.number }}/delete" class="inline"
-              data-confirm="v{{ v.number }} 삭제 — 뒤 버전들이 재번등돼요. 영구 삭제예요. 지울까요?">
+        <form method="post" action="/pages/{{ page.id }}/versions/{{ version.number }}/delete" class="inline"
+              data-confirm="v{{ version.number }} 삭제 — 뒤 버전들이 재번등돼요. 영구 삭제예요. 지울까요?">
           <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
           <button class="btn btn-sm btn-danger-ghost" type="submit">삭제</button>
         </form>

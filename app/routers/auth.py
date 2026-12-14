@@ -17,9 +17,9 @@ router = APIRouter()
 
 
 @router.get("/login")
-def login_page(request: Request, db: Session = Depends(get_db)):
-    uid = request.session.get("uid")
-    if uid and db.get(User, uid):
+def login_page(request: Request, session: Session = Depends(get_db)):
+    user_id = request.session.get("uid")
+    if user_id and session.get(User, user_id):
         return RedirectResponse("/", status_code=303)
     return templates.TemplateResponse(
         request, "login.html", {"next": request.query_params.get("next")}
@@ -29,12 +29,12 @@ def login_page(request: Request, db: Session = Depends(get_db)):
 @router.post("/login")
 def login(
     request: Request,
-    db: Session = Depends(get_db),
+    session: Session = Depends(get_db),
     username: str = Form(""),
     password: str = Form(""),
     next: str = Form(""),
 ):
-    user = db.execute(select(User).where(User.username == username.strip())).scalar_one_or_none()
+    user = session.execute(select(User).where(User.username == username.strip())).scalar_one_or_none()
     if user is None or not verify_password(password, user.password_hash):
         flash(request, "아이디 또는 비밀번호가 틀렸어요.", "error")
         return RedirectResponse(f"/login?next={next or ''}", status_code=303)

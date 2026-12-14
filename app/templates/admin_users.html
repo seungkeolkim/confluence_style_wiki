@@ -26,19 +26,19 @@
 <table class="table">
   <thead><tr><th>사용자</th><th>아이디</th><th>활동</th><th>생성</th><th>수정</th></tr></thead>
   <tbody>
-  {% for u2 in users %}
+  {% for each_user in users %}
     <tr>
-      <td><span class="avatar sm" style="background: {{ u2.display_name | avatarcolor }}">{{ u2.display_name | initial }}</span>
-          {{ u2.display_name }} {% if u2.is_admin %}<span class="badge">관리자</span>{% endif %}</td>
-      <td class="muted">{{ u2.username }}</td>
-      <td class="muted">페이지 {{ counts[u2.id][0] }} · 스페이스 {{ counts[u2.id][1] }}</td>
-      <td class="muted">{{ u2.created_at | ago }}</td>
+      <td><span class="avatar sm" style="background: {{ each_user.display_name | avatarcolor }}">{{ each_user.display_name | initial }}</span>
+          {{ each_user.display_name }} {% if each_user.is_admin %}<span class="badge">관리자</span>{% endif %}</td>
+      <td class="muted">{{ each_user.username }}</td>
+      <td class="muted">페이지 {{ counts[each_user.id][0] }} · 스페이스 {{ counts[each_user.id][1] }}</td>
+      <td class="muted">{{ each_user.created_at | ago }}</td>
       <td>
-        <form method="post" action="/admin/users/{{ u2.id }}" class="user-edit">
+        <form method="post" action="/admin/users/{{ each_user.id }}" class="user-edit">
           <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
-          <input name="display_name" value="{{ u2.display_name }}" title="이름" style="width:90px">
+          <input name="display_name" value="{{ each_user.display_name }}" title="이름" style="width:90px">
           <input name="password" placeholder="변경할 때만" title="새 비밀번호" style="width:110px">
-          <label class="check" title="전역 관리자"><input type="checkbox" name="is_admin" value="1" {{ 'checked' if u2.is_admin }}> 관리</label>
+          <label class="check" title="전역 관리자"><input type="checkbox" name="is_admin" value="1" {{ 'checked' if each_user.is_admin }}> 관리</label>
           <button class="btn btn-sm" type="submit">저장</button>
         </form>
       </td>

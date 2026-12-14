@@ -3,36 +3,36 @@
 {% block crumbs %}
 <nav class="crumbs">
   <a href="/spaces/{{ space.key }}">{{ space.icon }} {{ space.name }}</a>
-  {% for a in chain %}<span>/</span> <a href="/pages/{{ a.id }}">{{ a.icon }} {{ a.title }}</a>{% endfor %}
+  {% for link in chain %}<span>/</span> <a href="/pages/{{ link.id }}">{{ link.icon }} {{ link.title }}</a>{% endfor %}
   <span>/</span> <strong>{{ page.icon }} {{ page.title }}</strong>
 </nav>
 {% endblock %}
 
 {% block content %}
-{% macro comment_row(c, depth) %}
+{% macro comment_row(comment, depth) %}
   <div class="comment {{ 'reply' if depth else '' }}">
-    <span class="avatar" style="background: {{ c.author.display_name | avatarcolor }}">{{ c.author.display_name | initial }}</span>
+    <span class="avatar" style="background: {{ comment.author.display_name | avatarcolor }}">{{ comment.author.display_name | initial }}</span>
     <div class="comment-body">
-      <div class="comment-head"><strong>{{ c.author.display_name }}</strong> · {{ c.created_at | ago }}</div>
-      <div>{{ c.body | autolink }}</div>
-      <form method="post" action="/pages/{{ c.page_id }}/comments" class="reply-form" hidden>
+      <div class="comment-head"><strong>{{ comment.author.display_name }}</strong> · {{ comment.created_at | ago }}</div>
+      <div>{{ comment.body | autolink }}</div>
+      <form method="post" action="/pages/{{ comment.page_id }}/comments" class="reply-form" hidden>
         <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
-        <input type="hidden" name="parent_id" value="{{ c.id }}">
+        <input type="hidden" name="parent_id" value="{{ comment.id }}">
         <textarea name="body" rows="2" placeholder="대답"></textarea>
         <div class="comment-box-actions"><button class="btn btn-sm" type="submit">등록</button></div>
       </form>
     </div>
     <span class="inline-ops">
-      <button type="button" class="btn btn-sm" data-reply-for="{{ c.id }}">대답</button>
-      {% if role == 'admin' or c.author_id == user.id %}
-      <form method="post" action="/comments/{{ c.id }}/delete" class="inline" data-confirm="코멘트(대답 포함)를 지울까요?">
+      <button type="button" class="btn btn-sm" data-reply-for="{{ comment.id }}">대답</button>
+      {% if role == 'admin' or comment.author_id == user.id %}
+      <form method="post" action="/comments/{{ comment.id }}/delete" class="inline" data-confirm="코멘트(대답 포함)를 지울까요?">
         <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
         <button class="btn btn-sm btn-danger-ghost" type="submit">삭제</button>
       </form>
       {% endif %}
     </span>
-    {% if c.children %}
-    <div class="replies">{% for rc in c.children %}{{ comment_row(rc, depth + 1) }}{% endfor %}</div>
+    {% if comment.children %}
+    <div class="replies">{% for reply in comment.children %}{{ comment_row(reply, depth + 1) }}{% endfor %}</div>
     {% endif %}
   </div>
   {% endmacro %}
@@ -91,11 +91,11 @@
     </div>
 
     <div class="labels">
-      {% for lb in labels %}
+      {% for label in labels %}
       <span class="label-chip">
-        <a href="/search?label={{ lb.name | urlencode }}">#{{ lb.name }}</a>
+        <a href="/search?label={{ label.name | urlencode }}">#{{ label.name }}</a>
         {% if role in ('editor', 'admin') %}
-        <form method="post" action="/pages/{{ page.id }}/labels/{{ lb.id }}/delete" class="inline">
+        <form method="post" action="/pages/{{ page.id }}/labels/{{ label.id }}/delete" class="inline">
           <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
           <button class="label-x" type="button" title="라벨 지우기" onclick="this.form.submit()">×</button>
         </form>
@@ -119,10 +119,10 @@
     <section class="subpages">
       <h3 class="sec-title">하위 페이지 <span class="badge">{{ children|length }}</span></h3>
       <ul>
-        {% for c in children %}
+        {% for child in children %}
         <li>
-          <a href="/pages/{{ c.id }}">{{ c.icon }} {{ c.title }}</a>
-          <span class="muted">{{ c.updated_at | ago }}</span>
+          <a href="/pages/{{ child.id }}">{{ child.icon }} {{ child.title }}</a>
+          <span class="muted">{{ child.updated_at | ago }}</span>
         </li>
         {% endfor %}
       </ul>
@@ -131,23 +131,23 @@
 
     <section class="panel" id="inline">
       <h3>〰 인라인 코멘트 <span class="badge">{{ inline_comments|length }}</span></h3>
-      {% for ic in inline_comments %}
-      <div class="comment inline-row {{ 'done' if ic.resolved }}">
-        <span class="avatar" style="background: {{ ic.author.display_name | avatarcolor }}">{{ ic.author.display_name | initial }}</span>
+      {% for inline_comment in inline_comments %}
+      <div class="comment inline-row {{ 'done' if inline_comment.resolved }}">
+        <span class="avatar" style="background: {{ inline_comment.author.display_name | avatarcolor }}">{{ inline_comment.author.display_name | initial }}</span>
         <div class="comment-body">
-          <div class="comment-head"><strong>{{ ic.author.display_name }}</strong> · {{ ic.created_at | ago }}
-            <q class="inline-quote">{{ ic.anchor_selected }}</q>
+          <div class="comment-head"><strong>{{ inline_comment.author.display_name }}</strong> · {{ inline_comment.created_at | ago }}
+            <q class="inline-quote">{{ inline_comment.anchor_selected }}</q>
           </div>
-          <div>{{ ic.body | autolink }}</div>
+          <div>{{ inline_comment.body | autolink }}</div>
         </div>
         <span class="inline-ops">
-          <button type="button" class="btn btn-sm" data-jump-mark="{{ ic.id }}">본문으로</button>
-          {% if role == 'admin' or ic.author_id == user.id %}
-          <form method="post" action="/inline-comments/{{ ic.id }}/resolve" class="inline">
+          <button type="button" class="btn btn-sm" data-jump-mark="{{ inline_comment.id }}">본문으로</button>
+          {% if role == 'admin' or inline_comment.author_id == user.id %}
+          <form method="post" action="/inline-comments/{{ inline_comment.id }}/resolve" class="inline">
             <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
-            <button class="btn btn-sm" type="submit">{{ '재오픈' if ic.resolved else '해결' }}</button>
+            <button class="btn btn-sm" type="submit">{{ '재오픈' if inline_comment.resolved else '해결' }}</button>
           </form>
-          <form method="post" action="/inline-comments/{{ ic.id }}/delete" class="inline" data-confirm="인라인 코멘트를 지울까요?">
+          <form method="post" action="/inline-comments/{{ inline_comment.id }}/delete" class="inline" data-confirm="인라인 코멘트를 지울까요?">
             <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
             <button class="btn btn-sm btn-danger-ghost" type="submit">삭제</button>
           </form>
@@ -172,15 +172,15 @@
       <table class="table">
         <thead><tr><th>파일</th><th>크기</th><th>올린이</th><th>시각</th><th></th></tr></thead>
         <tbody>
-        {% for a in attachments %}
+        {% for attachment in attachments %}
           <tr>
-            <td><a href="/attachments/{{ a.id }}">📄 {{ a.filename }}</a></td>
-            <td class="muted">{{ a.size | hsize }}</td>
-            <td class="muted">{{ a.uploader.display_name }}</td>
-            <td class="muted">{{ a.created_at | ago }}</td>
+            <td><a href="/attachments/{{ attachment.id }}">📄 {{ attachment.filename }}</a></td>
+            <td class="muted">{{ attachment.size | hsize }}</td>
+            <td class="muted">{{ attachment.uploader.display_name }}</td>
+            <td class="muted">{{ attachment.created_at | ago }}</td>
             <td>
-              {% if role == 'admin' or a.uploaded_by == user.id %}
-              <form method="post" action="/attachments/{{ a.id }}/delete" class="inline" data-confirm="{{ a.filename }} 을(를) 지울까요?">
+              {% if role == 'admin' or attachment.uploaded_by == user.id %}
+              <form method="post" action="/attachments/{{ attachment.id }}/delete" class="inline" data-confirm="{{ attachment.filename }} 을(를) 지울까요?">
                 <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
                 <button class="btn btn-sm btn-danger-ghost" type="submit">삭제</button>
               </form>
@@ -197,7 +197,7 @@
 
     <section class="panel" id="comments">
       <h3>💬 코멘트 <span class="badge">{{ comment_total }}</span></h3>
-      {% for c in comments %}{{ comment_row(c, 0) }}{% endfor %}
+      {% for comment in comments %}{{ comment_row(comment, 0) }}{% endfor %}
       {% if not comments %}
       <p class="muted">첫 코멘트를 달아보세요.</p>
       {% endif %}
@@ -222,7 +222,7 @@
       <div><dt>마지막 수정</dt><dd>{{ page.updated_at | ago }}{% if last_editor %} · {{ last_editor.display_name }}{% endif %}</dd></div>
       <div><dt>버전</dt><dd>{{ version_count }}개</dd></div>
       <div><dt>본문</dt><dd>{{ word_count }}단어</dd></div>
-      <div><dt>라벨</dt><dd>{% for lb in labels %}#{{ lb.name }} {% else %}—{% endfor %}</dd></div>
+      <div><dt>라벨</dt><dd>{% for label in labels %}#{{ label.name }} {% else %}—{% endfor %}</dd></div>
       <div><dt>첨부</dt><dd>{{ attachments|length }}개</dd></div>
       <div><dt>코멘트</dt><dd>{{ comments|length }}개 (인라인 {{ inline_comments|length }})</dd></div>
       <div><dt>스페이스</dt><dd><a href="/spaces/{{ space.key }}">{{ space.icon }} {{ space.name }}</a></dd></div>
@@ -241,8 +241,8 @@
       <p class="muted">‘{{ page.title }}’ 을(를) 어디로 옮길까요?</p>
       <label>스페이스
         <select name="space_id" data-move-space>
-          {% for s in side_spaces(request) %}
-          <option value="{{ s.id }}" {{ 'selected' if s.id == space.id }}>{{ s.icon }} {{ s.name }}</option>
+          {% for space_option in side_spaces(request) %}
+          <option value="{{ space_option.id }}" {{ 'selected' if space_option.id == space.id }}>{{ space_option.icon }} {{ space_option.name }}</option>
           {% endfor %}
         </select>
       </label>
@@ -277,15 +277,15 @@
       <p class="muted restrict-hint">잠그면 아래 허용 목록만 지나가요. 체크 없는 잠금 = 아무도 못 지나가지 않아요(관리자 제외).</p>
       <div class="check-grid">
         <span class="check-head">역할</span><span>보기</span><span>편집</span>
-        {% for r in ('viewer', 'editor', 'admin') %}
-        <span>{{ role_label[r] }}</span>
-        <label><input type="checkbox" name="role_view_{{ r }}" value="1" {{ 'checked' if r in role_view_set }}></label>
-        <label><input type="checkbox" name="role_edit_{{ r }}" value="1" {{ 'checked' if r in role_edit_set }}></label>
+        {% for role_key in ('viewer', 'editor', 'admin') %}
+        <span>{{ role_label[role_key] }}</span>
+        <label><input type="checkbox" name="role_view_{{ role_key }}" value="1" {{ 'checked' if role_key in role_view_set }}></label>
+        <label><input type="checkbox" name="role_edit_{{ role_key }}" value="1" {{ 'checked' if role_key in role_edit_set }}></label>
         {% endfor %}
-        {% for m in members %}
-        <span>{{ m.user.display_name }}</span>
-        <label><input type="checkbox" name="user_view_{{ m.user_id }}" value="1" {{ 'checked' if m.user_id in user_view_set }}></label>
-        <label><input type="checkbox" name="user_edit_{{ m.user_id }}" value="1" {{ 'checked' if m.user_id in user_edit_set }}></label>
+        {% for member in members %}
+        <span>{{ member.user.display_name }}</span>
+        <label><input type="checkbox" name="user_view_{{ member.user_id }}" value="1" {{ 'checked' if member.user_id in user_view_set }}></label>
+        <label><input type="checkbox" name="user_edit_{{ member.user_id }}" value="1" {{ 'checked' if member.user_id in user_edit_set }}></label>
         {% endfor %}
       </div>
       <div class="modal-actions">

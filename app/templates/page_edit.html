@@ -52,8 +52,8 @@
     <input name="icon" value="{{ page.icon }}" class="inline-markon-input" maxlength="4" title="페이지 아이콘 (이모지)">
     <select name="parent_id" title="상위 페이지">
       <option value="">— 트리 루트 —</option>
-      {% for p, depth in parent_choices %}
-      <option value="{{ p.id }}" {{ 'selected' if page.parent_id == p.id }}>{{ '— ' * depth }}{{ p.icon }} {{ p.title }}</option>
+      {% for parent_page, depth in parent_choices %}
+      <option value="{{ parent_page.id }}" {{ 'selected' if page.parent_id == parent_page.id }}>{{ '— ' * depth }}{{ parent_page.icon }} {{ parent_page.title }}</option>
       {% endfor %}
     </select>
     <input name="labels" value="{{ label_names }}" class="labels-input" placeholder="라벨 (쉼표로 구분)">

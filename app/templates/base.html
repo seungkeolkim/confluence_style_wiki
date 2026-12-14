@@ -25,8 +25,8 @@
       <span class="caret">▾</span>
     </button>
     <span class="menu-pop">
-      {% for s in nav.spaces %}
-      <a class="{{ 'on' if nav.space and s.id == nav.space.id }}" href="/spaces/{{ s.key }}">{{ s.icon }} {{ s.name }}</a>
+      {% for space in nav.spaces %}
+      <a class="{{ 'on' if nav.space and space.id == nav.space.id }}" href="/spaces/{{ space.key }}">{{ space.icon }} {{ space.name }}</a>
       {% endfor %}
       <span class="sep"></span>
       <a href="/spaces/new">＋ 새 스페이스</a>
@@ -55,10 +55,10 @@
             <button type="submit">모두 읽음</button>
           </form>
         </div>
-        {% for n in notif.rows %}
-        <a class="notif-item {{ '' if n.read else 'unread' }}" href="{{ n.href }}" data-notif="{{ n.id }}">
-          <span class="notif-text"><strong>{{ n.actor }}</strong> {{ n.text }}</span>
-          <span class="notif-time">{{ n.ago }}</span>
+        {% for notification in notif.rows %}
+        <a class="notif-item {{ '' if notification.read else 'unread' }}" href="{{ notification.href }}" data-notif="{{ notification.id }}">
+          <span class="notif-text"><strong>{{ notification.actor }}</strong> {{ notification.text }}</span>
+          <span class="notif-time">{{ notification.ago }}</span>
         </a>
         {% else %}
         <p class="muted notif-empty">새소식 없어요.</p>
@@ -127,25 +127,25 @@
         {% endif %}
       </div>
       <div class="side-section"><span>단축키</span></div>
-      {% for p in nav.recent[:4] %}
-      <a class="side-item side-recent" href="/pages/{{ p.id }}">{{ p.icon }} {{ p.title }}</a>
+      {% for page in nav.recent[:4] %}
+      <a class="side-item side-recent" href="/pages/{{ page.id }}">{{ page.icon }} {{ page.title }}</a>
       {% endfor %}
     {% else %}
       <a class="side-item {{ 'on' if request.url.path == '/' }}" href="/"><span class="side-ico">🏠</span> 대시보드</a>
       <a class="side-item {{ 'on' if request.url.path.startswith('/search') }}" href="/search"><span class="side-ico">⌕</span> 검색</a>
       <div class="side-section"><span>최근</span></div>
-      {% for p in nav.recent %}
-      <a class="side-item side-recent" href="/pages/{{ p.id }}">{{ p.icon }} {{ p.title }}</a>
+      {% for page in nav.recent %}
+      <a class="side-item side-recent" href="/pages/{{ page.id }}">{{ page.icon }} {{ page.title }}</a>
       {% endfor %}
       <div class="side-section"><span>별</span></div>
-      {% for p in nav.starred %}
-      <a class="side-item side-recent" href="/pages/{{ p.id }}">{{ p.icon }} {{ p.title }}</a>
+      {% for page in nav.starred %}
+      <a class="side-item side-recent" href="/pages/{{ page.id }}">{{ page.icon }} {{ page.title }}</a>
       {% else %}
       <p class="muted side-empty">워치한 페이지가 여기 모여요.</p>
       {% endfor %}
       <div class="side-section"><span>스페이스</span></div>
-      {% for s in nav.spaces %}
-      <a class="side-item" href="/spaces/{{ s.key }}"><span class="side-ico">{{ s.icon }}</span> {{ s.name }}</a>
+      {% for space in nav.spaces %}
+      <a class="side-item" href="/spaces/{{ space.key }}"><span class="side-ico">{{ space.icon }}</span> {{ space.name }}</a>
       {% endfor %}
       <a class="side-item side-new" href="/spaces/new"><span class="side-ico">＋</span> 새 스페이스</a>
       {% if me.is_admin %}
@@ -156,8 +156,8 @@
   </aside>
 {% endif %}
   <main class="content">
-    {% for kind, msg in flashes %}
-    <div class="flash flash-{{ kind }}" data-flash>{{ msg }}</div>
+    {% for flash_kind, flash_message in flashes %}
+    <div class="flash flash-{{ flash_kind }}" data-flash>{{ flash_message }}</div>
     {% endfor %}
     {% block crumbs %}{% endblock %}
     {% block content %}{% endblock %}
