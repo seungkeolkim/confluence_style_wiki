@@ -468,7 +468,9 @@ details.cur > summary > .tree-row .tree-title, .tree-row.cur .tree-title { color
 
 /* ── 슬래시 메뉴/멘션/인라인 코멘트 ── */
 .slashmenu { position: absolute; z-index: 70; min-width: 250px; max-width: 330px; background: #fff;
-  border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 6px 18px rgba(9,30,66,.16); padding: 4px; }
+  border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 6px 18px rgba(9,30,66,.16); padding: 4px;
+  max-height: 340px; overflow-y: auto; }
+.slashmenu .shead { padding: 5px 8px 2px; font-size: 10.5px; font-weight: 700; letter-spacing: .3px; color: var(--muted); }
 .slashmenu .srow { display: flex; gap: 8px; align-items: center; width: 100%; border: 0; background: none;
   padding: 6px 8px; border-radius: 4px; cursor: pointer; font: inherit; font-size: 12.5px; color: var(--text); text-align: left; }
 .slashmenu .srow.on, .slashmenu .srow:hover { background: var(--primary-soft); }

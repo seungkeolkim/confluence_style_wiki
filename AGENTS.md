@@ -4,7 +4,7 @@
 원격: `origin` → <https://github.com/seungkeolkim/confluence_style_wiki.git> (main, 커밋 메시지 한국어, 일감 끝나면 push).
 
 ## 상태
-- **구현 완료 + 브라우저 검증 125/125 PASS** (2026-12-15). `docker compose up -d` → <http://127.0.0.1:9088>.
+- **구현 완료 + 브라우저 검증 159/159 PASS** (2026-12-15). `docker compose up -d` → <http://127.0.0.1:9088>.
 - 에디터 = **직접 제작**(contenteditable + HTML in/out, tinymce 호환 스킨) — `window.tinymce.get("body")` 심·`.tox-*` 클래스·`.tox-edit-area__iframe`=본문 div. 벤더링(`app/static/tinymce`)·`tools/fetch-tinymce.*` 폐기.
 - 에디터 UX: **드래프트 생성**(＋새 페이지=에디터 즉시, 저장 전 무저장·취소·설정창 끌기/접기) · 슬래시 `/`(포맷+위젯) · `@` 멘션 · 인라인 코멘트 · **표 호버 ＋존/셀 바(너비동일·행·열·병합·분할·배경색)·셀 드래그** · **펼침/접기 전체 토글** · 위젯(하위 페이지·목차·패널·상태) · 트리 DnD·행 메뉴 · 히스토리 diff/복원/버전삭제 · 워치+벨 · 페이지 제한 · 포커스 모드·컬럼·핸들.
 - 본문 위젯: **결정 패널/라벨 목록(결정보고서)/액션 항목** — 슬래시 `결정`·`라벨`·`액션 항목`, 뷰+에디터 본문 채움(`wiki.js`), 액션 체크는 DB(`ActionItem`) 영속.
@@ -50,7 +50,8 @@ docker exec confluence-toy-db psql -U wiki -d wiki -c '\dt'
 - **권한**: 전역 `is_admin` >> 스페이스 `SpaceMember.role`(viewer<editor<admin). 미구성원=403, 코멘트는 viewer도.
 - **정렬**: `Page.rank` — 이동/신규=형제 끝, ▲▼=인접 스왑.
 - **세션/플래시**: `request.session`, `dependencies.flash/pop_flash`, 템플릿 `request.session.get('csrf')`.
-- **에디터 내부**(editor.js): 슬래시 `SLASH_FORMAT_ITEMS`(포맷+위젯) — 메뉴는 단문자/IME keydown에서 **유지**(input 이벤트가 쿼리 이음), 스페이스/`/`에 닫힘, 쿼리 글자는 "실제 삽입된 것일 때만" 역삭제. 표 존=`mousemove` 호버 오버레이, 셀 바=`render_table_bar`(셀 선택 시 항상: ⇔/＋행/＋열/병합/분할/스워치), 셀 드래그=앵커+`selection_from_rect`. 펼침 전체=`[data-expand]`(wiki.js가 호스트+본문). 설정창 끌기/접기=setup 끝 배선.
+- **에디터 내부**(editor.js): 슬래시 `SLASH_FORMAT_ITEMS`(포맷+위젯) — 메뉴는 단문자/IME keydown에서 **유지**(input 이벤트가 쿼리 이음), 스페이스/`/`에 닫힘, 쿼리 글자는 "실제 삽입된 것일 때만" 역삭제. 메뉴 = 그룹 헤더(형식/미디어/위젯/템플릿)+스크롤(max-height) — 위젯까지 노출, 화살표는 필터 목록 기준. 표 존=`mousemove` 호버 오버레이(존/바/핸들 위로 가면 **유지** — 사라지면 클릭 불가), 셀 바=`render_table_bar`(셀 선택 시 항상: ⇔/＋행/＋열/병합/분할/스워치), 셀 드래그=앵커+`selection_from_rect`. 행/열 추가 = 열 지도 기준(위쪽 rowspan 덮음 스킵·colspan/너비/배경색 따라감·`<tr>`에 `<br>` 금지) 후 `equalize` — 정사각형 유지. 펼침 전체=`[data-expand]`(wiki.js가 호스트+본문). 설정창 끌기/접기=setup 끝 배선.
+- **되돌리기**(editor.js): baseline 스택 — `push_undo_state()`가 "변화 이전"을 밀고(`html===baseline` 이면 무시), `undo_editor/redo_editor`가 본문을 되감음. 훅 = body input·insertContent·execCommand·표 연산·배경색. 키 = Ctrl+Z/Ctrl+Shift+Z/Ctrl+Y(본문 keydown), 툴바 ↺↻, `undoManager` API. 루트 캐럿 무반응 커맨드 = `exec_and_check` 폴백(인용/코드 샘플 = 블록 삽입, 본문 = 블록 삽입, 글꼴 = `apply_font_family`, 서식 지우기 = 본문 전체 스타일/강조 해제).
 - **본문 위젯**: 계약 = `.wiki-widget[data-widget=labels][data-label|data-since|data-user|data-sort]`(라벨 목록) · `.wiki-decision`(결정 패널) · `.wiki-actions[data-page] > .wiki-action[data-key|data-done|data-user]`(액션) — sanitize가 `data-widget/label/since/user/sort/key/done/page` 허용. 엔드포인트: `GET /api/widgets/labels.json`(라벨 필터 나열) · `GET /pages/{id}/actions.json` · `POST /api/widgets/actions`(**get_db가 commit 안 함 → 핸들러 수동 commit**). 채움=`wiki.js fill_widgets_in`(뷰+에디터 본문+폴 900ms) — 칩(전체/7일/30일/정렬) 재페치. 슬래시 쿼리는 **스페이스에 닫힘** → 공백 있는 쿼리("라벨 목록")는 도중 사망, "라벨"로 친다.
 - **작성 폭**: `[data-width-toggle]` 버튼이 좁게→넓게→최대 순환(`wiki.js`), 본문 클래스 `pw-narrow|pw-wide|pw-max` — base 인라인 스크립트가 페인트 전 반영(`wiki-width` localStorage). CSS: `.content > *`/`.space-main` 중앙(`margin auto`) + `body.pw-*`가 `.wiki-content` 폭 오버라이드(880/1040/none).
 - **에디터 버튼 검증**: 툴바 33종·표 피커(툴바 테이블→`.tox-collection__item`→hover→`.tox-insert-table-picker`)·병합/분할/존/스워치까지 verify가 커버.
@@ -68,7 +69,7 @@ docker exec confluence-toy-db psql -U wiki -d wiki -c '\dt'
 - **치환 규칙 함정**(1회용 스크래처는 검증 후 삭제): 세그먼트 단위 치환 — 문자열/정규식/템플릿 리터럴 경계에서 잘림 → `b`-측은 세그먼트 순수 코드만 타격 · 치환 패턴 `$$`는 `$`로 접힘(`page.$$$$eval(` 필요) · 점보/파이스트 string 내부 `{X}`도 코드화(라우트 `{aid}` 파라미터명 따라감) · protectProp(점·`:` 키 보호)/lookbehind(따옴표·점) 로 메서드·키 보존 · CRLF 파일은 `\n?`에 `\r?` 추가 · 단어 키가 메서드명(`goto/up/on/toggle/img/spaceKey/pos/sel...`)과 겹치면 protectProp.
 
 ## 검증 체크리스트 (바꿀 때 돌릴 것)
-- 라우터/모델/에디터 수정 → `node verify.mjs` (148체크). sanitize/템플릿 수정 → 시드 '표와 이미지'(/pages/2) 표·색상·이미지 뷰 생존. 시드 수정 → 볼륨 삭제 재시작.
+- 라우터/모델/에디터 수정 → `node verify.mjs` (159체크). sanitize/템플릿 수정 → 시드 '표와 이미지'(/pages/2) 표·색상·이미지 뷰 생존. 시드 수정 → 볼륨 삭제 재시작.
 - **에디터 헤드리스 함정**(verify.mjs에 박힌 교훈):
   - 슬래시 오픈 = `editor.dispatch("KeyDown",{key:"/",preventDefault:…,isImmediatePropagationStopped:…,isPropagationStopped:…,isDefaultPrevented:…})` — 스텁 없으면 tinymce가 터짐. 쿼리 = `InputEvent("input",{data})`. 행 클릭·바·존·토글·발행 모두 `evaluate(...click())`/`requestSubmit()`(quickbar·포커스 유실 대비).
   - **프레임 클릭 직후 첫 실 마우스 move가 삼켜짐**(호스트/iframe 양쪽 무음) → 드래그 검증은 실 마우스 후 합성 마우스트리(mousedown+mousemove+mouseup) 폴백. **스페이스 키 press도 삼켜짐** → 글자는 `keyboard.type`, 스페이스는 `insertContent(" ")`/CDP insertText.
@@ -86,6 +87,7 @@ docker exec confluence-toy-db psql -U wiki -d wiki -c '\dt'
 - **채움 레이스**: 시드 마크업의 `done` 클래스는 fill 전에 `waitForSelector`를 통과시킴 → 채움 후에만 붙는 클래스(`.wa-box.on`)로 대기.
 - **삭제 클릭 레이스**: verify 환경에서 버튼 클릭+confirm 경로의 submit이 유실됨(프로브는 통과) → 삭제 체크는 `form.submit()` 우회(이벤트 리스너 스킵). 업로드/삭제 후 카운트는 리다이렉트 목표(뷰 `#attachments`)에서.
 - **본문 호스트 셀렉터**: 채움계(위젯/이미지/링크)는 `.wiki-content[data-page]`(뷰) 또는 `.tox-editor-body[data-page]`(에디터)만 — 트리 행 `data-page`가 문서 앞에서 이김.
+- **23.9 에디터 점검**(버튼 스윕/셀렉트/이미지 선택기/존/형상/되돌리기): 콤보(`down("Control")+press("z")`)는 포커스 유실 시 무반응 → `press_combo`가 먼저 `body.focus()` + 실패 시 `KeyboardEvent("keydown",{ctrlKey})` 디스패치 폴백. 프롬프트 버튼(미디어/링크)은 `window.prompt` 동기 스텁으로 측정. 이미지 선택기 = 버튼→인풋→실 마우스 재시도 체인. 존 클릭 = 실 마우스 후 합성 폴백. 되돌리기는 위치(`가나`/`<b>다</b>` 인덱스)로 판정.
 
 ## TODO (개발 후 지울 메모)
 

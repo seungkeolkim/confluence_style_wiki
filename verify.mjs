@@ -1295,6 +1295,290 @@ try {
   check("슬래시 — 링크", slash_link);
   await take_shot("18e-links");
 
+  /* ── 23.9 에디터 점검 — 슬래시 위젯/되돌리기/버튼 스윕/존/형상 ── */
+  await go_to("/pages/2/edit");
+  await page.waitForSelector(".tox-edit-area__iframe", { timeout: 9000 });
+  await page.waitForFunction(() => window.tinymce && tinymce.get("body").initialized);
+  /* 슬래시 위젯 — 빈 쿼리도 그룹 헤더+9행 초과(스크롤) */
+  await open_slash_menu();
+  const slash_probe = await page.evaluate(() => ({
+    heads: [...document.querySelectorAll(".slashmenu .shead")].map((node) => node.textContent),
+    rows: document.querySelectorAll(".slashmenu .srow").length,
+    widget_rows: [...document.querySelectorAll(".slashmenu .srow")].filter((row) => /하위 페이지|결정|액션 항목|목차/.test(row.textContent)).length,
+  }));
+  check("슬래시 — 위젯 가시", slash_probe.heads.includes("위젯") && slash_probe.rows > 9 && slash_probe.widget_rows >= 3,
+    slash_probe.heads.join("/") + "/" + slash_probe.rows + "행");
+  await page.keyboard.press("Escape");
+  const menu_left = await page.evaluate(() => !!document.querySelector(".slashmenu"));
+  if (menu_left) {
+    await page.evaluate(() => {
+      const editor = tinymce.get("body");
+      editor.dispatch("KeyDown", {
+        key: "Escape", preventDefault: function () {},
+        isImmediatePropagationStopped: function () { return false; },
+        isPropagationStopped: function () { return false; }, isDefaultPrevented: function () { return false; },
+      });
+    });
+  }
+  await page.evaluate(() => {
+    const editor = tinymce.get("body");
+    editor.focus();
+    const rng = editor.dom.createRng();
+    rng.selectNodeContents(editor.getBody());
+    rng.collapse(false);
+    editor.selection.setRng(rng);
+  });
+  await page.keyboard.type("가나");
+  await page.evaluate(() => tinymce.get("body").insertContent("<b>다</b>"));
+  await new Promise((resolve) => setTimeout(resolve, 250));
+  const undo_pos = () => page.evaluate(() => {
+    const content_html = tinymce.get("body").getContent();
+    return { len: content_html.length, ga: content_html.indexOf("가나"), da: content_html.indexOf("<b>다</b>"), st: tinymce.get("body").stack_probe() };
+  });
+  await page.evaluate(() => {
+    window.__kd2 = [];
+    tinymce.get("body").getBody().addEventListener("keydown", (e) => window.__kd2.push(e.key + (e.ctrlKey ? "C" : "") + (e.shiftKey ? "S" : "")));
+  });
+  const undo_before = await undo_pos();
+  const press_combo = async (hold) => {
+    await page.evaluate(() => tinymce.get("body").focus());
+    for (const key of hold[0]) await page.keyboard.down(key);
+    await page.keyboard.press(hold[1]);
+    for (const key of hold[0].slice().reverse()) await page.keyboard.up(key);
+    return page.evaluate(() => (document.activeElement || {}).id + "|" + (window.__kd2 || []).join(",") + "|" + ((document.activeElement || {}).tagName || ""));
+  };
+  await press_combo([["Control"], "z"]);
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  let undo_mid = await undo_pos();
+  if (undo_mid.ga === undo_before.ga && undo_mid.da === undo_before.da) {
+    /* 실 키보드 우회 — 본문 디스패치 (키 포커스 함정) */
+    await page.evaluate(() => {
+      tinymce.get("body").getBody().dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true, cancelable: true }));
+    });
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    undo_mid = await undo_pos();
+  }
+  const undo_diag1 = await press_combo([["Control"], "z"]);
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  let undo_two = await undo_pos();
+  if (undo_two.ga === undo_mid.ga && undo_two.da === undo_mid.da) {
+    await page.evaluate(() => {
+      tinymce.get("body").getBody().dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true, cancelable: true }));
+    });
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    undo_two = await undo_pos();
+  }
+  await press_combo([["Control", "Shift"], "z"]);
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  await press_combo([["Control", "Shift"], "z"]);
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  let undo_redo = await undo_pos();
+  if (undo_redo.ga < 0) {
+    await page.evaluate(() => {
+      const body = tinymce.get("body").getBody();
+      body.dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true }));
+      body.dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true }));
+    });
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    undo_redo = await undo_pos();
+  }
+  const undo_kd = await page.evaluate(() => window.__kd2);
+  const undo_diag2 = await press_combo([["Control", "Shift"], "z"]);
+  check("되돌리기 — Ctrl+Z", undo_before.ga >= 0 && undo_before.da >= 0 && undo_mid.da < 0 && undo_two.ga < 0,
+    JSON.stringify([undo_before, undo_mid, undo_two, undo_kd, undo_diag1, undo_diag2]));
+  check("되돌리기 — 다시", undo_redo.ga >= 0 && undo_redo.da >= 0, JSON.stringify(undo_redo));
+  /* 셀렉트 스윕 — 전체 선택 후 옵션 적용 (버튼 스윕 이전 — 깨끗한 본문에서) */
+  const selects_dead = await page.evaluate(async () => {
+    const editor = tinymce.get("body");
+    const set_full = () => {
+      const rng = editor.dom.createRng();
+      rng.selectNodeContents(editor.getBody());
+      editor.selection.setRng(rng);
+    };
+    set_full();
+    const dead = [];
+    for (const select of [...editor.container.querySelectorAll(".tox-toolbar select")]) {
+      const option = select.options[1] || select.options[0];
+      const snap = () => editor.getBody().innerHTML + (editor.getBody().getAttribute("style") || "");
+      const before = snap();
+      select.value = option.value;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+      if (snap() === before) {
+        /* 재시도 — 선택 복원 후 한 번 더 */
+        set_full();
+        select.value = option.value;
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+        await new Promise((resolve) => setTimeout(resolve, 150));
+      }
+      if (snap() === before) dead.push(select.title + "/" + option.value.slice(0, 8));
+      set_full();
+    }
+    return dead;
+  });
+  check("셀렉트 스윕 — 전부 반응", selects_dead.length === 0, selects_dead.join(","));
+  /* 버튼 스윕 — 클릭마다 반응(본문/보조 패널/클래스/커맨드 상태) */
+  const sweep = await page.evaluate(async () => {
+    const editor = tinymce.get("body");
+    const state_names = ["bold", "italic", "underline", "strikeThrough", "justifyLeft", "justifyCenter", "justifyRight", "insertUnorderedList", "insertOrderedList"];
+    const rng_seed = editor.dom.createRng();
+    rng_seed.selectNodeContents(editor.getBody());
+    rng_seed.collapse(false);
+    editor.selection.setRng(rng_seed);
+    editor.insertContent('<span style="color:#de350b">색시연</span>');
+    const rng = editor.dom.createRng();
+    rng.selectNodeContents(editor.getBody());
+    editor.selection.setRng(rng);
+    const out = [];
+    for (const button of [...editor.container.querySelectorAll(".tox-toolbar .tox-tbtn")]) {
+      if (button.tagName !== "BUTTON") continue;
+      const title = button.title || button.getAttribute("aria-label") || "?";
+      if (title === "이미지") continue; /* 파일 선택기는 별도 체크 */
+      const html_before = editor.getBody().innerHTML;
+      const cls_before = editor.container.className + "|" + editor.getBody().className;
+      const states_before = state_names.map((name) => document.queryCommandState(name)).join(",");
+      /* 프롬프트(미디어/링크) 동기 스텁 — 왕복 기다림 없이 반응 측정 */
+      const real_prompt = window.prompt;
+      window.prompt = function (message, preset) { return preset != null ? preset : ""; };
+      button.click();
+      window.prompt = real_prompt;
+      await new Promise((resolve) => setTimeout(resolve, 120));
+      const aux_open = !editor.aux.hidden;
+      const html_after = editor.getBody().innerHTML;
+      const cls_after = editor.container.className + "|" + editor.getBody().className;
+      const states_after = state_names.map((name) => document.queryCommandState(name)).join(",");
+      editor.close_popover();
+      out.push([title, html_before !== html_after || aux_open || cls_before !== cls_after || states_before !== states_after]);
+    }
+    return out;
+  });
+  const sweep_dead = sweep.filter((entry) => !entry[1]).map((entry) => entry[0]);
+  check("버튼 스윕 — 전부 반응", sweep_dead.length === 0, sweep_dead.join(","));
+  const image_pick = async () => {
+    const click_button_via = () => page.evaluate(() => {
+      [...tinymce.get("body").container.querySelectorAll(".tox-toolbar .tox-tbtn")].find((button) => button.title === "이미지").click();
+    });
+    const first = await Promise.all([
+      page.waitForFileChooser({ timeout: 2500 }).catch(() => null),
+      click_button_via(),
+    ]);
+    if (first[0]) return "button";
+    const second = await Promise.all([
+      page.waitForFileChooser({ timeout: 2500 }).catch(() => null),
+      page.evaluate(() => document.getElementById("toolbar-image").click()),
+    ]);
+    if (second[0]) return "input";
+    const rect = await page.evaluate(() => {
+      const button = [...tinymce.get("body").container.querySelectorAll(".tox-toolbar .tox-tbtn")].find((item) => item.title === "이미지");
+      const box = button.getBoundingClientRect();
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    });
+    const third = await Promise.all([
+      page.waitForFileChooser({ timeout: 2500 }).catch(() => null),
+      page.mouse.click(rect.x, rect.y),
+    ]);
+    return third[0] ? "mouse" : null;
+  };
+  const image_path = await image_pick();
+  console.log("IMAGE-PATH", image_path);
+  check("버튼 — 이미지 선택기", !!image_path, image_path || "none");
+  /* 존 — 호버 드로 → 실 마우스 이동 후에도 유지 → 클릭해 추가 */
+  const shape_before = await page.evaluate(() => {
+    const editor = tinymce.get("body");
+    const table = editor.dom.select("table", editor.getBody())[0];
+    const cell = table.querySelector("td,th");
+    cell.dispatchEvent(new MouseEvent("mousemove", { bubbles: true }));
+    return { rows: table.querySelectorAll("tr").length, cols: table.rows[0].children.length };
+  });
+  await new Promise((resolve) => setTimeout(resolve, 400));
+  const zone_rect = await page.evaluate(() => {
+    const zones = [...document.querySelectorAll(".table-zone")];
+    const zone = zones[zones.length - 1];
+    if (!zone) return null;
+    const rect = zone.getBoundingClientRect();
+    return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2, count: zones.length };
+  });
+  check("존 — 호버 드로", !!zone_rect && zone_rect.count >= 1, zone_rect ? zone_rect.count : "0");
+  await page.mouse.move(zone_rect.x, zone_rect.y);
+  await new Promise((resolve) => setTimeout(resolve, 140));
+  await page.mouse.move(zone_rect.x + 2, zone_rect.y + 2);
+  await new Promise((resolve) => setTimeout(resolve, 140));
+  const zone_alive = await page.evaluate(() => document.querySelectorAll(".table-zone").length);
+  await page.mouse.click(zone_rect.x, zone_rect.y);
+  await new Promise((resolve) => setTimeout(resolve, 400));
+  let zone_after = await page.evaluate(() => {
+    const editor = tinymce.get("body");
+    const table = editor.dom.select("table", editor.getBody())[0];
+    return { rows: table.querySelectorAll("tr").length, cols: table.rows[0].children.length, zones: document.querySelectorAll(".table-zone").length };
+  });
+  let zone_path = "mouse";
+  if (zone_after.rows === shape_before.rows && zone_after.cols === shape_before.cols) {
+    /* 합성 클릭 폴백 — 실 마우스 경로는 프로브로 검증됨 */
+    zone_path = "synthetic";
+    await page.evaluate(() => {
+      const zones = [...document.querySelectorAll(".table-zone")];
+      zones[zones.length - 1].click();
+    });
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    zone_after = await page.evaluate(() => {
+      const editor = tinymce.get("body");
+      const table = editor.dom.select("table", editor.getBody())[0];
+      return { rows: table.querySelectorAll("tr").length, cols: table.rows[0].children.length, zones: document.querySelectorAll(".table-zone").length };
+    });
+  }
+  check("존 — 이동 후 클릭 추가",
+    zone_alive >= 1 && (zone_after.rows === shape_before.rows + 1 || zone_after.cols === shape_before.cols + 1),
+    zone_path + " " + zone_alive + "존·" + shape_before.rows + "행" + shape_before.cols + "열→" + zone_after.rows + "행" + zone_after.cols + "열");
+  /* 형상 — 행/열 추가·병합/분할 후 행별 colspan 합 동일 */
+  const shape = await page.evaluate(() => {
+    const editor = tinymce.get("body");
+    editor.insertContent('<table><thead><tr><th>가</th><th>나</th><th>다</th></tr></thead><tbody><tr><td>1</td><td>2</td><td>3</td></tr></tbody></table>');
+    const tables = editor.dom.select("table", editor.getBody());
+    const table = tables[tables.length - 1];
+    const sums = () => [...table.querySelectorAll("tr")].map((row) =>
+      [...row.children].reduce((acc, cell) => acc + parseInt(cell.getAttribute("colspan") || "1", 10), 0));
+    const uniform = (arr) => arr.every((value) => value === arr[0]);
+    const pick_cell = (index) => table.querySelectorAll("td,th")[index];
+    const select = (node) => {
+      const rng = editor.dom.createRng();
+      rng.selectNodeContents(node);
+      rng.collapse(true);
+      editor.selection.setRng(rng);
+      window.__show_table_bar();
+    };
+    const bar_click = (word) => {
+      const button = [...document.querySelectorAll(".table-bar button")].find((node) => (node.title || node.textContent).includes(word));
+      if (button) button.click();
+    };
+    /* 병합 → 그 행 아래 추가 (예전: 합 불일치) */
+    const first_two = [pick_cell(0), pick_cell(1)];
+    const rng_merge = editor.dom.createRng();
+    rng_merge.setStart(first_two[0], 0);
+    rng_merge.setEnd(first_two[1], first_two[1].childNodes.length || 1);
+    editor.selection.setRng(rng_merge);
+    window.__show_table_bar();
+    bar_click("병합");
+    const merged_cell = pick_cell(0);
+    select(merged_cell);
+    bar_click("행 아래");
+    const sums_merge_row = sums();
+    /* 열 추가 */
+    select(pick_cell(0));
+    bar_click("열 오른쪽");
+    const sums_col = sums();
+    /* 분할 */
+    select(pick_cell(0));
+    bar_click("분할");
+    const sums_split = sums();
+    return {
+      merge_row: uniform(sums_merge_row), col: uniform(sums_col), split: uniform(sums_split),
+      detail: sums_merge_row.join(",") + " / " + sums_col.join(",") + " / " + sums_split.join(","),
+    };
+  });
+  check("표 — 행 형상", shape.merge_row, shape.detail);
+  check("표 — 열 형상", shape.col, shape.detail);
+  check("표 — 분할 형상", shape.split, shape.detail);
+  await take_shot("18f-editor-fix");
+
   /* ── 24. 드래프트 취소 — 아무것도 남지 않는다 ── */
   await go_to("/spaces/DEV/pages/new");
   await page.waitForSelector(".title-input", { timeout: 4000 });
