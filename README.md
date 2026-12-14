@@ -3,7 +3,11 @@
 컨플루언스(Confluence)와 비슷하게 생긴 **문서화·협업 장난감 서비스**.
 파이썬(FastAPI + Jinja2) + 전용 PostgreSQL, 도커로 로컬 구동.
 
+저장소: <https://github.com/seungkeolkim/confluence_style_wiki.git>
+
 ## 실행
+
+### Windows (PowerShell)
 
 ```powershell
 # 최초 1회 — 에디터(TinyMCE 6.8.6 + 한국어 팩)를 호스트로 내려받기
@@ -13,10 +17,36 @@ powershell -ExecutionPolicy Bypass -File tools\fetch-tinymce.ps1
 docker compose up -d --build   # requirements 바뀔 때만 --build
 ```
 
+### Linux / macOS
+
+```bash
+./run.sh            # 기동: TinyMCE 없으면 자동 벤더링 → compose up → healthz 대기
+./run.sh --logs     # 웹 로그 따라가기
+./run.sh --down     # 정지
+./run.sh --reset    # 정지 + DB 볼륨/업로드 삭제 (시드 재실행)
+```
+
+`run.sh` 안쪽 = `bash tools/fetch-tinymce.sh`(필요 시) + `docker compose up -d --build` + `/healthz` 대기.
+
 - 웹: <http://127.0.0.1:9088> (localhost만 노출)
-- DB: <http://127.0.0.1:9032> — `wiki/wiki/wiki` (사용자/비밀번호/DB명)
-- 기존 도커 자산(librechat MongoDB 등)과 **완전 격리**: 별도 포트·별도 볼륨 `confluence-toy_pgdata`·첨부파일은 `./data/uploads` 바운트
-- 이미지는 pip 의존성만 담고, `./app` 전체(코드+템플릿+정적)를 마운트
+- DB: `postgres://wiki:wiki@127.0.0.1:9032/wiki` — 사용자/비밀번호/DB명 모두 `wiki`
+- 기존 도커 자산(librechat MongoDB 등)과 **완전 격리**: 별도 포트 · 별도 볼륨 `confluence-toy_pgdata` · 첨부파일은 `./data/uploads` 바운트
+- 시드: **사용자 0명일 때만** 데모 데이터 생성 (`WIKI_SEED=0`으로 끄기)
+- 시드 리셋: `./run.sh --reset`(리눅스) 또는 `docker compose down && docker volume rm confluence-toy_pgdata && docker compose up -d`
+
+### 환경 변수
+
+| 변수 | 기본값 | 설명 |
+|---|---|---|
+| `DATABASE_URL` | `postgresql+psycopg://wiki:wiki@127.0.0.1:9032/wiki` | 컨테이너 안에서는 `@db:5432` |
+| `SECRET_KEY` | compose 폴백 | 세션 서명 (`.env`에 두며 gitignore) |
+| `PORT` | `9088` | 웹 포트 |
+| `UPLOAD_DIR` / `UPLOAD_MAX_MB` | `./data/uploads` / `20` | 첨부 저장 위치/상한(MB) |
+| `DATA_DIR` | `./data` | 업로드/스크린샷 루트 |
+| `WIKI_NAME` / `WIKI_EMOJI` | `위키` / `📚` | 브랜딩 |
+| `WIKI_SEED` | `1` | `0`이면 시드 생략 |
+
+표준 변수는 접두사 없이, 앱 특화만 `WIKI_*`.
 
 ### 데모 계정
 
@@ -57,13 +87,16 @@ docker compose up -d --build   # requirements 바뀔 때만 --build
 - **라벨** — 칩, 클릭하면 라벨 검색 · **검색** — 제목+본문 전문, 하이라이트, 스페이스/라벨 필터
 - **뷰어** — 좌측 트리, 브레크럼, ⋯ 메뉴(링크 복사/페이지 정보/이동/복사/히스토리/삭제), 하위 페이지, 첨부, 코멘트
 - **대시보드** — 내 스페이스 카드 + 최근 활동 피드 · **관리자** — 사용자 생성/이름/비밀번호/관리자 권한
+- **도움말 톤** — 힌트/빈 상태/플래시/확인 문구 전부 존댓말("~요/세요"), 시드 데모 본문도 존댓말
 - 세션 쿠키 로그인 + CSRF(전 POST), 본문/코멘트 새니타이즈(bleach)
+- **경량 마이그레이션** — 기동 시 `_migrate_lite()`가 테이블/컬럼/컨스트레인/인덱스 이름 변경 + 컬럼 추가 (구 볼륨도 그대로 기동)
 
 ## 검증
 
 ```powershell
 npm install            # 최초 1회 (puppeteer-core)
 node verify.mjs        # 브라우저 전 과정 검증 — 스크린샷 data/shots/
+# $env:CHROME_PATH="C:\Program Files\Google\Chrome\Application\chrome.exe"  # 오버라이드
 ```
 
 `verify.mjs`가 105체크: 로그인→트리→에디터(슬래시/포커스/컬럼/핸들/병합분할/표/이미지)→저장→코멘트+스레드→라벨→첨부→히스토리(메모/diff/복원/버전삭제)→검색→새 스페이스→정렬→삭제→목차·펼침·패널→인라인 코멘트→이동 모달→트리 드래그→이름 변경→페이지 정보→제한 모달→권한(뷰어 트리 숨김·403/편집자/관리자)→벨(배지·모두읽음)→관리자→다운로드 헤더까지 확인하고 PASS/FAIL을 출력한다. 스크린샷 `data/shots/`.
@@ -72,20 +105,27 @@ node verify.mjs        # 브라우저 전 과정 검증 — 스크린샷 data/sh
 
 ```
 app/
-  main.py          앱·미들웨어(세션/CSRF)·예외페이지
-  templating.py    템플릿 환경 단일본 (필터/글로블)
-  models.py        User/Space/SpaceMember/Page/PageVersion/Comment/Label/Attachment
-  dependencies.py          현재사용자/역할/플래시/트리 헬퍼
-  security.py      pbkdf2 해시
+  main.py            앱·미들웨어(세션/CSRF)·_migrate_lite·예외페이지
+  config.py          환경 변수 (표준 무접두 + WIKI_*)
+  db.py              엔진/세션
+  templating.py      템플릿 환경 단일본 (필터/글로블)
+  models.py          User/Space/SpaceMember/Page/PageVersion/Comment/Label/
+                     Attachment/InlineComment/PageAccess/PageWatch/SpaceWatch/Notification
+  dependencies.py    현재사용자/역할/플래시/트리 헬퍼
+  security.py        pbkdf2 해시
   text_utils.py      sanitize/평문화/하이라이트/diff/포맷터
-  seed.py          데모 데이터 (사용자 0명일 때만)
-  routers/         auth · spaces · pages · attachments · search · admin
-  templates/       base + 화면 (한국어)
-  static/          wiki.css · editor.css · wiki.js · editor.js · tinymce/(fetch 스크립트)
+  notifiers.py       알림 생성 (벨/워치)
+  seed.py            데모 데이터 (사용자 0명일 때만)
+  routers/           auth · spaces · pages · attachments · search · admin
+  templates/         base + 화면 (한국어, 존댓말)
+  static/            wiki.css · editor.css · wiki.js · editor.js · tinymce/(fetch 스크립트)
 tools/
-  fetch-tinymce.ps1   TinyMCE 6.8.6 + ko_KR 호스트 벤더링
-compose.yaml       db(9032) + web(9088, 소스 마운트+reload)
-Dockerfile         pip만 — 재빌드는 requirements 변경 시
-verify.mjs         브라우저 검증 (puppeteer-core + Chrome)
-data/uploads/      첨부파일 (바운 마운트)
+  fetch-tinymce.ps1  TinyMCE 6.8.6 + ko_KR 호스트 벤더링 (Windows)
+  fetch-tinymce.sh   동일 (Linux/macOS)
+run.sh               기동/정지/리셋 (Linux/macOS)
+compose.yaml         db(9032) + web(9088, 소스 마운트+reload)
+Dockerfile           pip만 — 재빌드는 requirements 변경 시
+verify.mjs           브라우저 검증 (puppeteer-core + Chrome, 105체크)
+AGENTS.md            상태/함정/체크리스트
+data/uploads/        첨부파일 (바운 마운트)
 ```

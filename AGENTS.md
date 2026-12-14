@@ -43,6 +43,7 @@ docker exec confluence-toy-db psql -U wiki -d wiki -c '\dt'
 - **권한**: 전역 `is_admin` >> 스페이스 `SpaceMember.role`(viewer<editor<admin). 스페이스 미구성원=403. 코멘트는 viewer도.
 - **정렬**: `Page.rank` — 이동/신규는 형제 끝으로, ▲▼는 인접 스왑.
 - **도움말 톤**: 힌트/빈 상태/플래시/확인(`data-confirm`) 문구 = 존댓말 "~요/세요" (예: "달아보세요.", "복원할까요?", "지울까요?") — 시드 데모 본문도 존댓말.
+- **기동 스크립트**: 리눅스/macOS는 `./run.sh`(기동/`--logs`/`--down`/`--reset`), TinyMCE 벤더링은 `tools/fetch-tinymce.{ps1,sh}` — `.sh`는 `.gitattributes`로 LF 고정.
 - **세션/플래시**: `request.session`, 플래시 `dependencies.flash/pop_flash`. 템플릿에서 `request.session.get('csrf')`로 hidden input.
 
 ## 환경
