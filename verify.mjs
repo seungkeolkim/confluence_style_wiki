@@ -32,7 +32,7 @@ const page = await browser.newPage();
 page.setDefaultTimeout(9000);
 const page_errors = [];
 page.on("pageerror", (element) => page_errors.push(String(element)));
-page.on("dialog", (details) => details.accept());
+page.on("dialog", (details) => { details.accept(details.defaultValue()).catch(() => {}); });
 
 const take_shot = (node) => page.screenshot({ path: path.join(SHOTS, node + ".png") });
 const go_to = (page_path) => page.goto(BASE + page_path, { waitUntil: "domcontentloaded" });
@@ -1108,6 +1108,44 @@ try {
   const kid_links = await page.$$eval(".wiki-children ul li a", (anchors) => anchors.map((anchor) => anchor.textContent.trim()));
   check("위젯 — 자식 링크", kid_links.length >= 1, kid_links.join(","));
   await take_shot("18-widget");
+
+  /* ── 23.5 위젯 — 결정 패널/라벨 목록(결정보고서)/액션 항목 ── */
+  await go_to("/pages/1");
+  const widget_view_html = await body_html();
+  check("뷰 — 결정 패널", widget_view_html.includes("wiki-decision"));
+  await page.waitForSelector(".wiki-widget .wl-rows li a", { timeout: 4000 }).catch(() => {});
+  const wl_rows = await page.$$eval(".wiki-widget .wl-rows li a", (anchors) => anchors.length);
+  check("뷰 — 라벨 위젯 채움", wl_rows >= 2, wl_rows);
+  await page.evaluate(() => {
+    [...document.querySelectorAll(".wl-chip")].find((chip) => chip.textContent.includes("7일")).click();
+  });
+  await new Promise((resolve) => setTimeout(resolve, 450));
+  const wl_rows_7 = await page.$$eval(".wiki-widget .wl-rows li a", (anchors) => anchors.length);
+  check("뷰 — 라벨 필터 칩", wl_rows_7 >= 2, wl_rows_7);
+  await page.evaluate(() => document.querySelector(".wiki-action .wa-box").click());
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  await go_to("/pages/1");
+  await page.waitForSelector(".wiki-action.done", { timeout: 3000 }).catch(() => {});
+  const action_done = await page.evaluate(() => {
+    const row = document.querySelector(".wiki-action");
+    return !!(row && row.classList.contains("done") && row.querySelector(".wa-box.on"));
+  });
+  check("액션 — 토글 저장", action_done);
+  /* 슬래시 — 결정/라벨 목록 삽입 */
+  await go_to("/pages/2/edit");
+  await page.waitForSelector(".tox-edit-area__iframe", { timeout: 9000 });
+  await page.waitForFunction(() => window.tinymce && tinymce.get("body").initialized);
+  await open_slash_menu();
+  await type_slash_query("결정");
+  await press_slash_enter();
+  const slash_decision = await page.evaluate(() => tinymce.get("body").getContent().includes("wiki-decision"));
+  check("슬래시 — 결정", slash_decision);
+  await open_slash_menu();
+  await type_slash_query("라벨");
+  await press_slash_enter();
+  const slash_label = await page.evaluate(() => tinymce.get("body").getContent().includes("wiki-widget"));
+  check("슬래시 — 라벨 목록", slash_label);
+  await take_shot("18b-widgets");
 
   /* ── 24. 드래프트 취소 — 아무것도 남지 않는다 ── */
   await go_to("/spaces/DEV/pages/new");

@@ -224,6 +224,23 @@ class Label(Base):
     page: Mapped[Page] = relationship(back_populates="labels")
 
 
+class ActionItem(Base):
+    """액션 항목(체크리스트) — 본문 위젯의 체크 상태."""
+
+    __tablename__ = "action_items"
+    __table_args__ = (UniqueConstraint("page_id", "key", name="uq_action_page_key"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    page_id: Mapped[int] = mapped_column(ForeignKey("pages.id"), index=True)
+    key: Mapped[str] = mapped_column(String(40))
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    done: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+
+    page: Mapped[Page] = relationship()
+    user: Mapped[User] = relationship()
+
+
 class Attachment(Base):
     __tablename__ = "attachments"
 

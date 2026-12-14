@@ -131,3 +131,26 @@ span.inline-mark-done { background: #e9f2ff; opacity: .55; }
 .tox-visualblocks p, .tox-visualblocks li, .tox-visualblocks blockquote, .tox-visualblocks pre,
 .tox-visualblocks table, .tox-visualblocks td, .tox-visualblocks th, .tox-visualblocks details {
   outline: 1px dashed #b3d4ff; }
+
+/* ── 본문 위젯 — 결정 패널/라벨 목록/액션 항목 ─────────────────── */
+.wiki-decision { background: #f4f5f7; border-left: 4px solid #36b37e; border-radius: 4px;
+  padding: 8px 12px; margin: .6em 0; }
+.wiki-decision .wd-ico { color: #36b37e; font-weight: 700; margin-right: 6px; }
+.wiki-widget { border: 1px solid #dfe1e6; border-radius: 6px; padding: 10px 12px;
+  margin: .7em 0; background: #fafbfc; }
+.wl-title { font-size: 14px; }
+.wl-chips { display: flex; gap: 4px; margin: 6px 0; flex-wrap: wrap; }
+.wl-chip { border: 1px solid #dfe1e6; background: #fff; border-radius: 10px;
+  padding: 2px 8px; font: inherit; font-size: 12px; color: #172b4d; cursor: pointer; }
+.wl-chip.on { background: #e9f2ff; border-color: #4c9aff; color: #1d6fdc; }
+.wl-rows { margin: 6px 0 0; padding-left: 18px; }
+.wl-rows li { margin: 4px 0; }
+.wl-sum { color: #44546f; font-size: 13px; }
+.wl-meta { font-size: 12px; }
+.wiki-actions { margin: .6em 0; }
+.wiki-action { display: flex; align-items: center; gap: 6px; padding: 3px 0; }
+.wa-box { width: 15px; height: 15px; border: 1.5px solid #626f86; border-radius: 3px;
+  display: inline-block; cursor: pointer; position: relative; flex: none; }
+.wa-box.on { background: #36b37e; border-color: #36b37e; }
+.wa-box.on::after { content: "✓"; color: #fff; font-size: 11px; position: absolute; left: 2px; top: -2px; }
+.wiki-action.done { color: #626f86; text-decoration: line-through; }

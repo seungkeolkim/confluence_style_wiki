@@ -35,7 +35,11 @@ _START_BODY = """<h2>인트로</h2>
 <ul><li>왼쪽 트리에서 페이지를 골라보세요.</li><li>상단 검색창으로 제목/본문을 찾아보세요.</li><li><span style="font-size:20px">큰 글자</span>도 <span style="color:#de350b">색상</span>도 <code>인라인 코드</code>도 가능해요</li></ul>
 <blockquote> tip — 페이지 우측 위 '편집' 버튼으로 들어간 뒤 표·이미지·코드블록도 넣어보세요. </blockquote>
 <h2>페이지 트리</h2>
-<p>하위 페이지는 트리에서 <mark>＋</mark> 버튼으로 만들 수 있어요. <a href="/pages/{meeting_id}">회의록 템플릿</a>이 하위 페이지 예시예요.</p>"""
+<p>하위 페이지는 트리에서 <mark>＋</mark> 버튼으로 만들 수 있어요. <a href="/pages/{meeting_id}">회의록 템플릿</a>이 하위 페이지 예시예요.</p>
+<h2>위젯</h2>
+<div class="wiki-decision"><span class="wd-ico">✔</span><b>결정</b> — 결정事项은 아래 라벨 목록 위젯으로 모아요.</div>
+<div class="wiki-widget" data-widget="labels" data-label="결정" data-sort="updated"></div>
+<div class="wiki-actions" data-page="0"><div class="wiki-action" data-key="seed-check" data-done="0" data-user=""><span class="wa-box"></span>&nbsp;위젯 하나씩 눌러보기</div><div class="wiki-action" data-key="seed-label" data-done="1" data-user=""><span class="wa-box"></span>&nbsp;이 페이지에 라벨 붙이기</div></div>"""
 
 _TABLE_BODY = """<h2>표 (Table)</h2>
 <p>컨플루언스 에디터처럼 표를 넣고 편집할 수 있어요.</p>
@@ -136,6 +140,12 @@ def seed(session: Session) -> None:
     ])
     onboarding_page = _mk_page(session, team_space, "팀 규칙", _TEAM_BODY.replace("{meeting_id}", "0"), "📏", None, admin_user, 1)
     session.flush()
+    session.add_all([
+        Label(page_id=start_page.id, name="시작"),
+        Label(page_id=table_page.id, name="결정"),
+        Label(page_id=meeting_page.id, name="결정"),
+        Label(page_id=meeting_page.id, name="회의"),
+    ])
 
     # 첨부파일: svg 이미지 + txt 메모
     svg_stored, txt_stored = "seed-demo.svg", "seed-memo.txt"

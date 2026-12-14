@@ -95,6 +95,7 @@
     body.className = "tox-edit-area__iframe tox-editor-body";
     body.id = "tox";
     body.setAttribute("contenteditable", "true");
+    body.setAttribute("data-page", PAGE_ID);
     var statusbar = document.createElement("div");
     statusbar.className = "tox-statusbar";
     var status_text = document.createElement("span");
@@ -587,6 +588,20 @@
         { label: "구분선", description: "가로 줄", icon: "—", run: function () { page_contents_editor.insertContent("<hr>"); } },
         { label: "하위 페이지", description: "자식 페이지 목록 위젯", icon: "🌿", run: function () {
             page_contents_editor.insertContent("<div class=\"wiki-children\" data-parent=\"" + PAGE_ID + "\"></div><p><br data-mce-bogus=\"1\"/></p>");
+          } },
+        { label: "결정", description: "의사결정 패널", icon: "✔", run: function () {
+            page_contents_editor.insertContent("<div class=\"wiki-decision\"><span class=\"wd-ico\">✔</span><b>결정</b>&nbsp;</div><p><br data-mce-bogus=\"1\"/></p>");
+          } },
+        { label: "라벨 목록", description: "라벨로 페이지 나열", icon: "🏷", run: function () {
+            var label_name = (window.prompt("라벨 이름", "결정") || "결정").replace(/[\"<>]/g, "");
+            page_contents_editor.insertContent("<div class=\"wiki-widget\" data-widget=\"labels\" data-label=\"" + label_name + "\" data-sort=\"updated\"></div><p><br data-mce-bogus=\"1\"/></p>");
+          } },
+        { label: "결정보고서", description: "결정 라벨 필터 리포트", icon: "📋", run: function () {
+            page_contents_editor.insertContent("<div class=\"wiki-widget\" data-widget=\"labels\" data-label=\"결정\" data-sort=\"updated\"></div><p><br data-mce-bogus=\"1\"/></p>");
+          } },
+        { label: "액션 항목", description: "체크리스트", icon: "☐", run: function () {
+            var action_key = "a" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+            page_contents_editor.insertContent("<div class=\"wiki-actions\" data-page=\"" + PAGE_ID + "\"><div class=\"wiki-action\" data-key=\"" + action_key + "\" data-done=\"0\" data-user=\"\"><span class=\"wa-box\"></span>&nbsp;할 일</div></div><p><br data-mce-bogus=\"1\"/></p>");
           } },
         { label: "2컬럼 레이아웃", description: "좌우 2칸", icon: "▥", run: function () { insert_column_layout(2); } },
         { label: "3컬럼 레이아웃", description: "좌우 3칸", icon: "▦", run: function () { insert_column_layout(3); } },

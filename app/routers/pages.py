@@ -26,7 +26,7 @@ from ..dependencies import (
     viewable_filter,
 )
 from ..models import (
-    Attachment, Comment, InlineComment, Label, Notification, Page, PageAccess, PageVersion,
+    ActionItem, Attachment, Comment, InlineComment, Label, Notification, Page, PageAccess, PageVersion,
     PageWatch, Space, SpaceMember, SpaceWatch, User, utcnow,
 )
 from ..notifiers import notify_inline_author, notify_page, notify_space
@@ -238,6 +238,94 @@ def page_children_json(
     return JSONResponse([
         {"id": page.id, "title": page.title, "icon": page.icon} for child in child_pages
     ])
+
+
+@router.get("/api/widgets/labels.json")
+def widget_labels_json(
+    label: str = "", since: str = "", user_name: str = "", sort: str = "updated",
+    session: Session = Depends(get_db), user: User = Depends(current_user),
+):
+    """라벨 목록 위젯(결정보고서) — 라벨 달린 페이지를 필터해 나열."""
+    label_name = label.strip()[:50]
+    if not label_name:
+        return JSONResponse([])
+    stmt = select(Page).where(Page.labels.any(Label.name == label_name))
+    since_at = None
+    if since:
+        try:
+            since_at = datetime.fromisoformat(since)
+        except ValueError:
+            since_at = None
+    if since_at:
+        stmt = stmt.where(Page.updated_at >= since_at)
+    candidates = list(session.execute(stmt.order_by(Page.updated_at.desc(), Page.id)).scalars())
+    visible = viewable_filter(session, candidates, user)
+    if user_name.strip():
+        want = user_name.strip()
+        kept = []
+        for page in visible:
+            actor_names = set(session.execute(
+                select(User.display_name).join(PageVersion, PageVersion.author_id == User.id)
+                .where(PageVersion.page_id == page.id)
+            ).scalars())
+            actor_names.add(page.creator.display_name)
+            if want in actor_names:
+                kept.append(page)
+        visible = kept
+    rows = []
+    for page in visible:
+        last_version = session.execute(
+            select(PageVersion).where(PageVersion.page_id == page.id)
+            .order_by(PageVersion.number.desc()).limit(1)
+        ).scalar_one_or_none()
+        rows.append({
+            "id": page.id,
+            "title": page.title,
+            "icon": page.icon,
+            "summary": (page.body_text or "").replace("\n", " ").strip()[:90],
+            "actor": (last_version.author.display_name if last_version else page.creator.display_name),
+            "updated": page.updated_at.strftime("%Y-%m-%d %H:%M"),
+            "labels": [label.name for label in page.labels],
+        })
+    if sort == "old":
+        rows.reverse()
+    return JSONResponse(rows)
+
+
+@router.get("/pages/{page_id}/actions.json")
+def page_actions_json(
+    page_id: int, session: Session = Depends(get_db), user: User = Depends(current_user),
+):
+    """액션 위젯 — 체크 상태 JSON."""
+    page = page_or_404(session, page_id)
+    if role_of(session, user, page.space) is None:
+        raise HTTPException(403, detail="구성원만 볼 수 있는 스페이스예요.")
+    items = list(session.execute(
+        select(ActionItem).where(ActionItem.page_id == page_id)
+    ).scalars())
+    return JSONResponse({item.key: {"done": item.done, "user": item.user.display_name} for item in items})
+
+
+@router.post("/api/widgets/actions")
+def widget_actions_post(
+    request: Request,
+    page_id: int = Form(...), key: str = Form(...), done: str = Form(""),
+    session: Session = Depends(get_db), user: User = Depends(current_user),
+):
+    """액션 위젯 — 체크 토글 저장."""
+    page = page_or_404(session, page_id)
+    ensure_role(session, user, page.space, "editor")
+    item = session.execute(
+        select(ActionItem).where(ActionItem.page_id == page_id, ActionItem.key == key[:40])
+    ).scalar_one_or_none()
+    if item is None:
+        item = ActionItem(page_id=page_id, key=key[:40], user_id=user.id, done=done == "1")
+        session.add(item)
+    else:
+        item.done = done == "1"
+        item.user_id = user.id
+    session.commit()
+    return JSONResponse({"done": item.done})
 
 
 @router.get("/pages/{page_id}")

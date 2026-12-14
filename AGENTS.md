@@ -7,6 +7,7 @@
 - **구현 완료 + 브라우저 검증 125/125 PASS** (2026-12-15). `docker compose up -d` → <http://127.0.0.1:9088>.
 - 에디터 = **직접 제작**(contenteditable + HTML in/out, tinymce 호환 스킨) — `window.tinymce.get("body")` 심·`.tox-*` 클래스·`.tox-edit-area__iframe`=본문 div. 벤더링(`app/static/tinymce`)·`tools/fetch-tinymce.*` 폐기.
 - 에디터 UX: **드래프트 생성**(＋새 페이지=에디터 즉시, 저장 전 무저장·취소·설정창 끌기/접기) · 슬래시 `/`(포맷+위젯) · `@` 멘션 · 인라인 코멘트 · **표 호버 ＋존/셀 바(너비동일·행·열·병합·분할·배경색)·셀 드래그** · **펼침/접기 전체 토글** · 위젯(하위 페이지·목차·패널·상태) · 트리 DnD·행 메뉴 · 히스토리 diff/복원/버전삭제 · 워치+벨 · 페이지 제한 · 포커스 모드·컬럼·핸들.
+- 본문 위젯: **결정 패널/라벨 목록(결정보고서)/액션 항목** — 슬래시 `결정`·`라벨`·`액션 항목`, 뷰+에디터 본문 채움(`wiki.js`), 액션 체크는 DB(`ActionItem`) 영속.
 - 내비: 톱바(`⧉`토글`[`·스위처·＋·검색·벨·프로필) + 좌측 컨텍스트 사이드바(스페이스 안=헤더+트리+단축키, 밖=대시보드/검색/최근/별/스페이스/관리).
 - 데모 계정: `admin/admin123` · `editor/editor123` · `viewer/viewer123` (+검증 중 `testuser/test1234`). 시드 **사용자 0명일 때만** (`app/seed.py`).
 - 도움말 톤 = 존댓말 "~요/세요"(힌트/빈 상태/플래시/`data-confirm`/시드 본문) — 새 문구도 동일 톤.
@@ -45,6 +46,7 @@ docker exec confluence-toy-db psql -U wiki -d wiki -c '\dt'
 - **정렬**: `Page.rank` — 이동/신규=형제 끝, ▲▼=인접 스왑.
 - **세션/플래시**: `request.session`, `dependencies.flash/pop_flash`, 템플릿 `request.session.get('csrf')`.
 - **에디터 내부**(editor.js): 슬래시 `SLASH_FORMAT_ITEMS`(포맷+위젯) — 메뉴는 단문자/IME keydown에서 **유지**(input 이벤트가 쿼리 이음), 스페이스/`/`에 닫힘, 쿼리 글자는 "실제 삽입된 것일 때만" 역삭제. 표 존=`mousemove` 호버 오버레이, 셀 바=`render_table_bar`(셀 선택 시 항상: ⇔/＋행/＋열/병합/분할/스워치), 셀 드래그=앵커+`selection_from_rect`. 펼침 전체=`[data-expand]`(wiki.js가 호스트+본문). 설정창 끌기/접기=setup 끝 배선.
+- **본문 위젯**: 계약 = `.wiki-widget[data-widget=labels][data-label|data-since|data-user|data-sort]`(라벨 목록) · `.wiki-decision`(결정 패널) · `.wiki-actions[data-page] > .wiki-action[data-key|data-done|data-user]`(액션) — sanitize가 `data-widget/label/since/user/sort/key/done/page` 허용. 엔드포인트: `GET /api/widgets/labels.json`(라벨 필터 나열) · `GET /pages/{id}/actions.json` · `POST /api/widgets/actions`(**get_db가 commit 안 함 → 핸들러 수동 commit**). 채움=`wiki.js fill_widgets_in`(뷰+에디터 본문+폴 900ms) — 칩(전체/7일/30일/정렬) 재페치. 슬래시 쿼리는 **스페이스에 닫힘** → 공백 있는 쿼리("라벨 목록")는 도중 사망, "라벨"로 친다.
 - **에디터 버튼 검증**: 툴바 33종·표 피커(툴바 테이블→`.tox-collection__item`→hover→`.tox-insert-table-picker`)·병합/분할/존/스워치까지 verify가 커버.
 - **Confluence 레퍼런스**: 지원 문서 "Keyboard shortcuts and autocomplete"(테이블 단축키·셀 옵션·리사이즈 핸들) + features 페이지 — 앱 브라우저 탭으로 스크린샷 가능.
 
@@ -60,7 +62,7 @@ docker exec confluence-toy-db psql -U wiki -d wiki -c '\dt'
 - **치환 규칙 함정**(1회용 스크래처는 검증 후 삭제): 세그먼트 단위 치환 — 문자열/정규식/템플릿 리터럴 경계에서 잘림 → `b`-측은 세그먼트 순수 코드만 타격 · 치환 패턴 `$$`는 `$`로 접힘(`page.$$$$eval(` 필요) · 점보/파이스트 string 내부 `{X}`도 코드화(라우트 `{aid}` 파라미터명 따라감) · protectProp(점·`:` 키 보호)/lookbehind(따옴표·점) 로 메서드·키 보존 · CRLF 파일은 `\n?`에 `\r?` 추가 · 단어 키가 메서드명(`goto/up/on/toggle/img/spaceKey/pos/sel...`)과 겹치면 protectProp.
 
 ## 검증 체크리스트 (바꿀 때 돌릴 것)
-- 라우터/모델/에디터 수정 → `node verify.mjs` (125체크). sanitize/템플릿 수정 → 시드 '표와 이미지'(/pages/2) 표·색상·이미지 뷰 생존. 시드 수정 → 볼륨 삭제 재시작.
+- 라우터/모델/에디터 수정 → `node verify.mjs` (131체크). sanitize/템플릿 수정 → 시드 '표와 이미지'(/pages/2) 표·색상·이미지 뷰 생존. 시드 수정 → 볼륨 삭제 재시작.
 - **에디터 헤드리스 함정**(verify.mjs에 박힌 교훈):
   - 슬래시 오픈 = `editor.dispatch("KeyDown",{key:"/",preventDefault:…,isImmediatePropagationStopped:…,isPropagationStopped:…,isDefaultPrevented:…})` — 스텁 없으면 tinymce가 터짐. 쿼리 = `InputEvent("input",{data})`. 행 클릭·바·존·토글·발행 모두 `evaluate(...click())`/`requestSubmit()`(quickbar·포커스 유실 대비).
   - **프레임 클릭 직후 첫 실 마우스 move가 삼켜짐**(호스트/iframe 양쪽 무음) → 드래그 검증은 실 마우스 후 합성 마우스트리(mousedown+mousemove+mouseup) 폴백. **스페이스 키 press도 삼켜짐** → 글자는 `keyboard.type`, 스페이스는 `insertContent(" ")`/CDP insertText.
@@ -74,11 +76,11 @@ docker exec confluence-toy-db psql -U wiki -d wiki -c '\dt'
 - **검증 문구 함정**: '권한 시연'은 스페이스 설명문에도 → 트리 체크는 `.tree-panel` 텍스트. 트리는 사이드바(`base.html`+`_side_ctx`), 접기=`body.side-collapsed`+`[`.
 - **PageWatch/SpaceWatch에 `page`/`space` 관계 필수**(사이드바 '별'). **page_edit 컨텍스트에 `role` 필수**(삭제 버튼).
 - **대시보드 `_activity`**: 드래프트 첨부(`page_id NULL`)가 `page.space_id`를 때림 → `attachment.page and`/`comment.page and` 가드 유지.
+- **POST 커밋/상향 탐색**: `get_db`는 close만 → POST 핸들러 `session.commit()` 필수. `closest("[data-page]")`는 **자기 자신**(data-page="0")을 반환 → `parentElement` 루프로 상향(뷰 article=1, 에디터 본문=PAGE_ID 심음).
 
 ## TODO (개발 후 지울 메모)
 
-1. **컨플루언스식 위젯 + 본문 article 작성 시스템** — 태그/라벨 기반 본문 컴포넌트(예: '결정보고서' = 필터 적용된 '결정' 태그 본문 리스트업). 공식 문서·스크린샷 적극 참고. 나중응용: 티켓 관리(노션형).
-2. **페이지 중앙 정렬 + 작성 폭 버튼** — 뷰/에디터 컨테이너 브라우저 중앙 정렬, 폭 좁게(a4)/넓게/최대 버튼 하나로 전환.
-3. **첨부파일 관리 페이지** — 버전 연동 별개 페이지, 삭제·다운로드, 본문 첨부+이미지 인라인 유지, 문서/이미지 사이즈·형식 조정, 용량 무제한, 별개 마운트 공간, fs 구조화+DB 등록.
-4. **링크 표시** — 카드/단순 URL/텍스트 등 표시 방식 전환(외부 웹·컨플루언스 페이지).
+1. **페이지 중앙 정렬 + 작성 폭 버튼** — 뷰/에디터 컨테이너 브라우저 중앙 정렬, 폭 좁게(a4)/넓게/최대 버튼 하나로 전환.
+2. **첨부파일 관리 페이지** — 버전 연동 별개 페이지, 삭제·다운로드, 본문 첨부+이미지 인라인 유지, 문서/이미지 사이즈·형식 조정, 용량 무제한, 별개 마운트 공간, fs 구조화+DB 등록.
+3. **링크 표시** — 카드/단순 URL/텍스트 등 표시 방식 전환(외부 웹·컨플루언스 페이지).
 

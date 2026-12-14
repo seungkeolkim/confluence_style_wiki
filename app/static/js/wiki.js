@@ -352,9 +352,129 @@
   }
   function fill_children() {
     fill_children_in(document);
+    fill_widgets_in(document);
     var editor_frame = document.querySelector(".tox-edit-area__iframe");
-    if (editor_frame && editor_frame.contentDocument) fill_children_in(editor_frame.contentDocument);
+    if (editor_frame && editor_frame.contentDocument) {
+      fill_children_in(editor_frame.contentDocument);
+      fill_widgets_in(editor_frame.contentDocument);
+    }
   }
+  /* ── 위젯: 라벨 목록(결정보고서) / 액션 항목 ── */
+  function fill_widgets_in(root) {
+    root.querySelectorAll(".wiki-widget[data-widget=labels]").forEach(function (widget) {
+      if (widget.dataset.filled) return;
+      widget.dataset.filled = "1";
+      var state = { since: "", sort: widget.dataset.sort === "old" ? "old" : "updated" };
+      function render() {
+        widget.innerHTML = "";
+        var title = document.createElement("b");
+        title.className = "wl-title";
+        title.textContent = "🏷 #" + widget.dataset.label;
+        widget.appendChild(title);
+        var chips = document.createElement("div");
+        chips.className = "wl-chips";
+        var periods = [["전체", ""], ["7일", "7"], ["30일", "30"]];
+        periods.forEach(function (pair) {
+          var chip = document.createElement("button");
+          chip.type = "button";
+          chip.className = "wl-chip" + ((state.since === pair[1]) ? " on" : "");
+          chip.textContent = pair[0];
+          chip.onmousedown = function (event) { event.preventDefault(); };
+          chip.onclick = function () { state.since = pair[1]; render(); };
+          chips.appendChild(chip);
+        });
+        var sort_chip = document.createElement("button");
+        sort_chip.type = "button";
+        sort_chip.className = "wl-chip" + (state.sort === "old" ? " on" : "");
+        sort_chip.textContent = state.sort === "old" ? "오래된" : "최신";
+        sort_chip.onmousedown = function (event) { event.preventDefault(); };
+        sort_chip.onclick = function () { state.sort = state.sort === "old" ? "updated" : "old"; render(); };
+        chips.appendChild(sort_chip);
+        widget.appendChild(chips);
+        var list = document.createElement("ul");
+        list.className = "wl-rows";
+        list.innerHTML = "<li class=\"muted\">불러오는 중…</li>";
+        widget.appendChild(list);
+        var since_iso = "";
+        if (state.since) {
+          var since_date = new Date(Date.now() - Number(state.since) * 86400000);
+          since_iso = since_date.toISOString().slice(0, 10) + "T00:00:00";
+        }
+        fetch("/api/widgets/labels.json?label=" + encodeURIComponent(widget.dataset.label) +
+          "&since=" + since_iso + "&sort=" + state.sort, { credentials: "same-origin" })
+          .then(function (response) { return response.ok ? response.json() : []; })
+          .then(function (rows) {
+            if (!rows.length) { list.innerHTML = "<li class=\"muted\">라벨된 페이지가 없어요.</li>"; return; }
+            list.innerHTML = rows.map(function (row) {
+              return "<li><a href=\"/pages/" + row.id + "\">" + row.icon + " " + row.title + "</a>" +
+                (row.summary ? " <span class=\"wl-sum\">" + row.summary + "</span>" : "") +
+                "<br><span class=\"muted wl-meta\">" + row.actor + " · " + row.updated + "</span></li>";
+            }).join("");
+          })
+          .catch(function () { list.innerHTML = "<li class=\"muted\">불러오기에 실패했어요.</li>"; });
+      }
+      render();
+    });
+    root.querySelectorAll(".wiki-actions").forEach(function (group) {
+      if (group.dataset.filled) return;
+      group.dataset.filled = "1";
+      var group_page_id = group.dataset.page || "";
+      if (!group_page_id || group_page_id === "0") {
+        var host_group = group;
+        while (host_group && (!host_group.dataset.page || host_group.dataset.page === "0")) {
+          host_group = host_group.parentElement;
+        }
+        group_page_id = host_group ? host_group.dataset.page : "";
+      }
+      if (!group_page_id || group_page_id === "0") {
+        group.querySelectorAll(".wiki-action").forEach(function (row) {
+          if (row.dataset.done === "1") { row.classList.add("done"); row.querySelector(".wa-box").classList.add("on"); }
+        });
+        var note = document.createElement("span");
+        note.className = "muted";
+        note.textContent = " 저장하면 체크가 저장돼요.";
+        group.appendChild(note);
+        return;
+      }
+      fetch("/pages/" + group_page_id + "/actions.json", { credentials: "same-origin" })
+        .then(function (response) { return response.ok ? response.json() : {}; })
+        .then(function (state_map) {
+          group.querySelectorAll(".wiki-action").forEach(function (row) {
+            var stored = state_map[row.dataset.key];
+            var is_done = stored ? stored.done : row.dataset.done === "1";
+            row.classList.toggle("done", !!is_done);
+            row.querySelector(".wa-box").classList.toggle("on", !!is_done);
+            if (stored && stored.user) row.dataset.user = stored.user;
+          });
+        })
+        .catch(function () {});
+    });
+  }
+  document.addEventListener("click", function (event) {
+    var box = event.target.closest(".wa-box");
+    if (!box) return;
+    var row = box.closest(".wiki-action");
+    var group = row && row.closest(".wiki-actions");
+    var page_id = group && group.dataset.page;
+    if (!page_id || page_id === "0") {
+      var host_group = group;
+      while (host_group && (!host_group.dataset.page || host_group.dataset.page === "0")) {
+        host_group = host_group.parentElement;
+      }
+      page_id = host_group ? host_group.dataset.page : "";
+    }
+    if (!page_id || page_id === "0") return;
+    var done = !row.classList.contains("done");
+    row.classList.toggle("done", done);
+    box.classList.toggle("on", done);
+    var token = (document.querySelector('meta[name="csrf-token"]') || {}).content || "";
+    var formdata = new FormData();
+    formdata.append("csrf", token);
+    formdata.append("page_id", page_id);
+    formdata.append("key", row.dataset.key);
+    formdata.append("done", done ? "1" : "0");
+    fetch("/api/widgets/actions", { method: "POST", body: formdata, credentials: "same-origin" }).catch(function () {});
+  });
   /* ── 전체 펼침/접기 ── */
   document.addEventListener("click", function (event) {
     var button = event.target.closest("[data-expand]");
