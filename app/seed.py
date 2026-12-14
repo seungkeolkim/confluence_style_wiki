@@ -85,6 +85,58 @@ _TEAM_BODY = """<h2>팀 규칙</h2>
 <ol><li>계정 받기 (관리자 → 사용자 관리)</li><li>스페이스 초대 받기 (구성원/권한)</li><li>첫 페이지 만들기</li></ol>"""
 
 
+_GUIDE_EDITOR = """<h2>에디터</h2>
+<p>툴바·슬래시(<code>/</code>)·단축기로 써요. <b>되돌리기</b>는 <code>Ctrl+Z</code>(<code>Ctrl+Shift+Z</code> 다시), 슬래시 메뉴는 형식/미디어/위젯/템플릿 그룹으로 스크롤돼요.</p>
+<ul><li>슬래시 <code>/</code> — 포맷·위젯·템플릿</li>
+<li>멘션 <code>@</code> — 사람 태그</li>
+<li>본문 선택 — 인라인 코멘트 버블</li>
+<li>우측 폭 버튼 — 좁게/넓게/최대</li></ul>
+<p>본문 글자 선택 후 툴바 색/글꼴/크기/줄 간격도 바꿔 보세요.</p>"""
+
+_GUIDE_WIDGETS = """<h2>위젯</h2>
+<div class="wiki-decision"><span class="wd-ico">✔</span><b>결정</b> — 회색 패널 + 초록 아이콘으로 결정 사항을 강조해요.</div>
+<div class="wiki-widget" data-widget="labels" data-label="위젯" data-sort="updated"></div>
+<div class="wiki-actions" data-page="0"><div class="wiki-action" data-key="g1" data-done="0" data-user=""><span class="wa-box"></span>&nbsp;위젯 눌러보기</div><div class="wiki-action" data-key="g2" data-done="1" data-user=""><span class="wa-box"></span>&nbsp;라벨 붙이기</div></div>
+<p>라벨 목록 위젯은 라벨 달린 페이지를 칩(전체/7일/30일/정렬)으로 걸러 줘요.</p>"""
+
+_GUIDE_TABLE = """<h2>표</h2>
+<p>툴바 표 버튼·슬래시 표·호버 ＋존(행/열 추가)·셀 드래그 선택(병합/분할/배경색).</p>
+<table><thead><tr><th>기능</th><th>동작</th></tr></thead>
+<tbody><tr><td>＋존</td><td>행/열 끝 ＋ 클릭으로 추가</td></tr><tr><td>셀 바</td><td>너비 동일·병합·분할·배경색</td></tr></tbody></table>
+<h2>색상·코드</h2>
+<p><span style="color:#0052cc">파랑</span> · <span style="background-color:#fff0b3">노란 밑줄</span> · <code>인라인 코드</code></p>
+<pre><code>def hello():
+    return "위키"</code></pre>"""
+
+_GUIDE_FILES = """<h2>첨부</h2>
+<p>에디터 이미지 버튼·패널 업로드 — 관리 페이지(버전 배지/삭제/다운로드)에서 보고 지워요. 본문 이미지는 클릭 바(폭/정렬/캡션)로 다듬어요.</p>
+<h2>링크</h2>
+<p>카드 · <a class="wiki-link" data-style="text" data-label="표와 이미지" href="/pages/2">표와 이미지</a> · <a class="wiki-link" data-style="url" data-label="위키 대시보드" href="http://127.0.0.1:9088/">위키 대시보드</a> — 링크 클릭으로 전환 바(카드/주소/글자/열기).</p>"""
+
+_GUIDE_HISTORY = """<h2>히스토리·코멘트·라벨</h2>
+<ul><li>버전 — 저장할 때마다 번호가 쌓이고 diff/복원/삭제</li>
+<li>코멘트 — 페이지 코멘트 + 본문 선택 인라인 코멘트</li>
+<li>라벨 — 위 칩으로 추가/삭제, 검색 <code>?label=</code></li>
+<li>워치 — 벨 아이콘으로 변경 알림</li></ul>"""
+
+_SAMPLE_REPORT = """<h2>결정 보고서</h2>
+<p>라벨 <code>결정</code> 달린 페이지를 자동 목록 — 칩으로 기간/정렬을 바꿔 보세요.</p>
+<div class="wiki-widget" data-widget="labels" data-label="결정" data-sort="updated"></div>"""
+
+_SAMPLE_ACTIONS = """<h2>액션 보드</h2>
+<p>체크는 DB에 저장돼요(누가 켰는지 기록).</p>
+<div class="wiki-actions" data-page="0"><div class="wiki-action" data-key="s1" data-done="0" data-user=""><span class="wa-box"></span>&nbsp;샘플 페이지 읽어보기</div><div class="wiki-action" data-key="s2" data-done="0" data-user=""><span class="wa-box"></span>&nbsp;자기 스페이스 만들기</div><div class="wiki-action" data-key="s3" data-done="1" data-user=""><span class="wa-box"></span>&nbsp;이 페이지 열기</div></div>"""
+
+_SAMPLE_LINKS = """<h2>링크 표시</h2>
+<div class="wiki-decision"><span class="wd-ico">✔</span><b>결정</b> — 링크는 카드/주소/글자 셋 중 고르는대요.</div>
+<a class="wiki-link" data-style="card" data-label="결정 보고서" href="{report}">결정 보고서</a>
+<a class="wiki-link" data-style="text" data-label="액션 보드" href="{actions}">액션 보드</a>
+<a class="wiki-link" data-style="url" data-label="외부 예시" href="https://example.com">example.com</a>"""
+
+_SAMPLE_WIDTH = """<h2>폭과 중앙 정렬</h2>
+<p>우측 <b>폭</b> 버튼(좁게/넓게/최대)으로 본문 폭을 고르고, 본문은 항상 가운데 정렬이에요. 포커스 모드(🎯)는 사이드바를 내려줘요.</p>"""
+
+
 def _mk_page(session: Session, space: Space, title: str, body: str, icon: str,
  parent: Page | None, author: User, rank: int) -> Page:
     clean = sanitize_html(body)
@@ -118,6 +170,14 @@ def seed(session: Session) -> None:
                  created_by=admin_user.id)
     session.add_all([dev_space, team_space])
     session.flush()
+    guide_space = Space(key="GUIDE", name="가이드 — 사용법", icon="📖",
+                        description="첫 기동 참고용 샘플 — 에디터/위젯/첨부/링크 사용법을 담았어요.",
+                        created_by=admin_user.id, is_global=True)
+    sample_space = Space(key="SAMPLE", name="샘플 — 기능 시연", icon="🧪",
+                         description="새 기능 시연 샘플 — 이 문서를 참고해 자기 페이지를 만들어 보세요.",
+                         created_by=admin_user.id, is_global=True)
+    session.add_all([guide_space, sample_space])
+    session.flush()
     session.add_all([
         SpaceMember(space_id=dev_space.id, user_id=admin_user.id, role="admin"),
         SpaceMember(space_id=dev_space.id, user_id=editor_user.id, role="editor"),
@@ -138,12 +198,33 @@ def seed(session: Session) -> None:
         PageAccess(page_id=permission_page.id, role="admin", can_view=True, can_edit=True),
     ])
     onboarding_page = _mk_page(session, team_space, "팀 규칙", _TEAM_BODY.replace("{meeting_id}", "0"), "📏", None, admin_user, 1)
+    guide_editor = _mk_page(session, guide_space, "에디터 시작하기", _GUIDE_EDITOR, "🚀", None, admin_user, 1)
+    guide_widgets = _mk_page(session, guide_space, "위젯과 본문", _GUIDE_WIDGETS, "🧩", None, admin_user, 2)
+    guide_table = _mk_page(session, guide_space, "표·색상·이미지·코드", _GUIDE_TABLE, "📊", None, editor_user, 3)
+    guide_files = _mk_page(session, guide_space, "첨부·링크·카드", _GUIDE_FILES, "📎", None, editor_user, 4)
+    guide_history = _mk_page(session, guide_space, "히스토리·코멘트·라벨", _GUIDE_HISTORY, "🕘", None, admin_user, 5)
+    sample_report = _mk_page(session, sample_space, "결정 보고서", _SAMPLE_REPORT, "📋", None, admin_user, 1)
+    sample_actions = _mk_page(session, sample_space, "액션 보드", _SAMPLE_ACTIONS, "✅", None, editor_user, 2)
+    sample_links = _mk_page(session, sample_space, "링크 카드", _SAMPLE_LINKS.replace("{report}", "0").replace("{actions}", "0"), "🔗", None, editor_user, 3)
+    sample_width = _mk_page(session, sample_space, "폭과 중앙 정렬", _SAMPLE_WIDTH, "↔", None, admin_user, 4)
     session.flush()
     session.add_all([
         Label(page_id=start_page.id, name="시작"),
         Label(page_id=table_page.id, name="결정"),
         Label(page_id=meeting_page.id, name="결정"),
         Label(page_id=meeting_page.id, name="회의"),
+        Label(page_id=guide_editor.id, name="가이드"),
+        Label(page_id=guide_widgets.id, name="가이드"),
+        Label(page_id=guide_widgets.id, name="위젯"),
+        Label(page_id=guide_table.id, name="가이드"),
+        Label(page_id=guide_files.id, name="가이드"),
+        Label(page_id=guide_history.id, name="가이드"),
+        Label(page_id=sample_report.id, name="결정"),
+        Label(page_id=sample_report.id, name="샘플"),
+        Label(page_id=sample_actions.id, name="결정"),
+        Label(page_id=sample_actions.id, name="액션"),
+        Label(page_id=sample_links.id, name="링크"),
+        Label(page_id=sample_width.id, name="샘플"),
     ])
 
     # 첨부파일: svg 이미지 + txt 메모
@@ -154,6 +235,8 @@ def seed(session: Session) -> None:
     (UPLOAD_DIR / txt_relative).write_text(_TXT, encoding="utf-8")
     onboarding_page.body_html = _TEAM_BODY.replace("{meeting_id}", str(meeting_page.id))
     onboarding_page.body_text = html_to_text(onboarding_page.body_html)
+    sample_links.body_html = _SAMPLE_LINKS.replace("{report}", str(sample_report.id)).replace("{actions}", str(sample_actions.id))
+    sample_links.body_text = html_to_text(sample_links.body_html)
 
     # 트리 안테나: 시작하기 본문의 링크/버전 채우기 (v1은 placeholder, v2가 실제 링크)
     start_page.body_html = _START_BODY.replace("{meeting_id}", str(meeting_page.id))

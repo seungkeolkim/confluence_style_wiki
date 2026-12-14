@@ -90,6 +90,7 @@ def _migrate_lite() -> None:
         "page_versions": {"summary": "text default ''"},
         "pages": {"view_locked": "boolean default false", "edit_locked": "boolean default false"},
         "comments": {"parent_id": "integer"},
+        "spaces": {"is_global": "boolean default false"},
     }
     table_renames = [("notifs", "notifications"),
                      ("page_watchers", "page_watches"),

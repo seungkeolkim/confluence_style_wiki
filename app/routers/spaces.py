@@ -40,10 +40,10 @@ def _member_count(session: Session, space: Space) -> int:
 def _my_spaces(session: Session, user: User) -> list[Space]:
     stmt = select(Space)
     if not user.is_admin:
-        stmt = stmt.join(SpaceMember, SpaceMember.space_id == Space.id).where(
-            SpaceMember.user_id == user.id
+        stmt = stmt.outerjoin(SpaceMember, SpaceMember.space_id == Space.id).where(
+            (SpaceMember.user_id == user.id) | (Space.is_global == True)  # noqa: E712
         )
-    return list(session.execute(stmt.order_by(Space.name)).scalars())
+    return list(session.execute(stmt.order_by(Space.is_global.desc(), Space.name)).scalars())
 
 
 def _activity(session: Session, user: User, limit: int = 12) -> list[dict]:

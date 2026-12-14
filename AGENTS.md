@@ -11,6 +11,7 @@
 - 작성 폭: **좁게(a4)/넓게/최대** 순환 버튼(뷰+편집) — 본문 클래스 `pw-*`+localStorage, 콘텐츠 중앙 정렬.
 - 첨부: **관리 페이지** `/pages/{id}/attachments`(버전 배지·목록·삭제·다운로드·총 용량) — 용량 무제한(`UPLOAD_MAX_MB=0`), fs 구조화 `스페이스/페이지/파일`(드래프트 저장 시 재배치), 이미지 형식(폭%/정렬/캡션) = 에디터 이미지 바+뷰 채움.
 - 링크: **카드/주소/글자** 표시 전환 — `a.wiki-link[data-style|data-label]` + `LinkStyle`(페이지+href) 저장, 링크 클릭 바(카드/주소/글자/열기), 외부 주소는 서버 1회 fetch 캐시(내부 페이지는 행에서).
+- 샘플 스페이스: **GUIDE(사용법 5면)/SAMPLE(시연 4면)** — `Space.is_global`로 권한 상관 없이 전체 가시(`role_of` 비구성원=viewer, `_my_spaces` outerjoin+or, 목록은 global 우선). **신규 기능 개발 시 시드 샘플 페이지도 함께 업데이트** — 가이드/샘플이 사용법 문서이자 회귀 레퍼런스.
 - 내비: 톱바(`⧉`토글`[`·스위처·＋·검색·벨·프로필) + 좌측 컨텍스트 사이드바(스페이스 안=헤더+트리+단축키, 밖=대시보드/검색/최근/별/스페이스/관리).
 - 데모 계정: `admin/admin123` · `editor/editor123` · `viewer/viewer123` (+검증 중 `testuser/test1234`). 시드 **사용자 0명일 때만** (`app/seed.py`).
 - 도움말 톤 = 존댓말 "~요/세요"(힌트/빈 상태/플래시/`data-confirm`/시드 본문) — 새 문구도 동일 톤.
@@ -88,6 +89,7 @@ docker exec confluence-toy-db psql -U wiki -d wiki -c '\dt'
 - **삭제 클릭 레이스**: verify 환경에서 버튼 클릭+confirm 경로의 submit이 유실됨(프로브는 통과) → 삭제 체크는 `form.submit()` 우회(이벤트 리스너 스킵). 업로드/삭제 후 카운트는 리다이렉트 목표(뷰 `#attachments`)에서.
 - **본문 호스트 셀렉터**: 채움계(위젯/이미지/링크)는 `.wiki-content[data-page]`(뷰) 또는 `.tox-editor-body[data-page]`(에디터)만 — 트리 행 `data-page`가 문서 앞에서 이김.
 - **23.9 에디터 점검**(버튼 스윕/셀렉트/이미지 선택기/존/형상/되돌리기): 콤보(`down("Control")+press("z")`)는 포커스 유실 시 무반응 → `press_combo`가 먼저 `body.focus()` + 실패 시 `KeyboardEvent("keydown",{ctrlKey})` 디스패치 폴백. 프롬프트 버튼(미디어/링크)은 `window.prompt` 동기 스텁으로 측정. 이미지 선택기 = 버튼→인풋→실 마우스 재시도 체인. 존 클릭 = 실 마우스 후 합성 폴백. 되돌리기는 위치(`가나`/`<b>다</b>` 인덱스)로 판정.
+- **시드 샘플 스페이스**: 신규 기능(위젯/버튼/단축키/링크) 추가 → 시드 본문(`_GUIDE_*`/`_SAMPLE_*`) + 23.9/23.95 체크와 함께 갱신. 글로벌 가시 = `is_global`(모델+`_migrate_lite` 컬럼 추가+`role_of`+`_my_spaces`) — 시드 수정은 볼륨 리셋으로만 반영.
 
 ## TODO (개발 후 지울 메모)
 

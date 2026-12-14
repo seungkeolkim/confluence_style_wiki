@@ -1579,6 +1579,26 @@ try {
   check("표 — 분할 형상", shape.split, shape.detail);
   await take_shot("18f-editor-fix");
 
+  /* ── 23.95 글로벌 샘플 스페이스 — 구경꾼 가시 ── */
+  await login_as("viewer", "viewer123");
+  await go_to("/spaces/GUIDE");
+  const guide_links = await page.$$eval(".space-main a[href^='/pages/'], .sidebar-tree a[href^='/pages/']", (anchors) => anchors.length);
+  check("샘플 — 가이드 가시(구경꾼)", guide_links >= 5, guide_links);
+  const report_href = await page.evaluate(async () => {
+    const response = await fetch("/spaces/SAMPLE", { credentials: "same-origin" });
+    const html = await response.text();
+    const match = /href="(\/pages\/\d+)"[^>]*>[^<]*결정 보고서/.exec(html);
+    return match ? match[1] : "";
+  });
+  await go_to("/spaces/SAMPLE");
+  const sample_links_count = await page.$$eval(".space-main a[href^='/pages/'], .sidebar-tree a[href^='/pages/']", (anchors) => anchors.length);
+  check("샘플 — 시연 가시(구경꾼)", sample_links_count >= 4, sample_links_count);
+  await go_to(report_href || "/spaces/SAMPLE");
+  await page.waitForSelector(".wiki-widget .wl-rows li a", { timeout: 4000 }).catch(() => {});
+  const report_rows = await page.$$eval(".wiki-widget .wl-rows li a", (anchors) => anchors.length);
+  check("샘플 — 결정 보고서 채움", report_rows >= 2, report_rows);
+  await login_as("admin", "admin123");
+
   /* ── 24. 드래프트 취소 — 아무것도 남지 않는다 ── */
   await go_to("/spaces/DEV/pages/new");
   await page.waitForSelector(".title-input", { timeout: 4000 });

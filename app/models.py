@@ -41,6 +41,7 @@ class Space(Base):
     name: Mapped[str] = mapped_column(String(100))
     description: Mapped[str] = mapped_column(Text, default="")
     icon: Mapped[str] = mapped_column(String(16), default="📄")
+    is_global: Mapped[bool] = mapped_column(Boolean, default=False)  # 전체 유저 가시(샘플/가이드)
     created_by: Mapped[int] = mapped_column(ForeignKey("users.id"))
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
 

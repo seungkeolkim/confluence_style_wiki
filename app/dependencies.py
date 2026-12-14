@@ -46,13 +46,15 @@ def current_user_optional(request: Request, session: Session = Depends(get_db)) 
 
 
 def role_of(session: Session, user: User, space: Space) -> str | None:
-    """유저의 스페이스 역할. 전역 관리자는 무조건 admin."""
+    """유저의 스페이스 역할. 전역 관리자는 무조건 admin. 글로벌 스페이스(샘플/가이드)는 누구나 viewer."""
     if user.is_admin:
         return "admin"
     member = session.execute(
  select(SpaceMember).where(SpaceMember.space_id == space.id, SpaceMember.user_id == user.id)
  ).scalar_one_or_none()
-    return member.role if member else None
+    if member:
+        return member.role
+    return "viewer" if space.is_global else None
 
 
 def ensure_role(session: Session, user: User, space: Space, required_role: str) -> str:
