@@ -54,7 +54,7 @@ docker exec confluence-toy-db psql -U wiki -d wiki -c '\dt'
 - 환경변수: 표준 무접두 `DATABASE_URL SECRET_KEY PORT UPLOAD_DIR UPLOAD_MAX_MB DATA_DIR` + 앱 특화 `WIKI_*`(`WIKI_SEED WIKI_NAME WIKI_EMOJI`).
 
 ## 네이밍 규칙
-- 컨테이너/서비스/네트워크 kebab · 볼륨 풀네임 `confluence-toy_pgdata` · 모듈/파일 snake · 클래스 Pascal · 테이블 복수 snake · 컨스트레인 `uq_*`/`ix_*`/`{table}_{col}_fkey` · 컬럼 snake · JS 상수 UPPER/지역 camel · CSS kebab · 템플릿 컨텍스트 `{% set nav/notif/me %}`.
+- 컨테이너/서비스/네트워크 kebab · 볼륨 풀네임 `confluence-toy_pgdata` · 모듈/파일 snake · 클래스 Pascal · 테이블 복수 snake · 컨스트레인 `uq_*`/`ix_*`/`{table}_{col}_fkey` · 컬럼 snake · JS 상수 UPPER/지역 camel(**TODO①**: JS 함수/지역도 snake+의미 토큰으로 통일) · CSS kebab · 템플릿 컨텍스트 `{% set nav/notif/me %}`.
 - **치환 스크립트 함정**: `u.`가 `menu.`/`state.` 중간을 노림 · 매크로 이름에 대시 금지 · `sc.`·`sc ?`·`(sc)` 형태 누락 주의 · 헤더 키 `X-CSRF-Token` 중간 `CSRF` · `__tablename__`은 클래스 치환과 별개.
 
 ## 검증 체크리스트 (바꿀 때 돌릴 것)
@@ -74,12 +74,15 @@ docker exec confluence-toy-db psql -U wiki -d wiki -c '\dt'
 
 ## TODO (개발 후 지울 메모)
 
-1. **한 글자 변수명 + 약자 → 풀네임** — 길어져도 상관 없으니 읽히는 이름으로.
-   - 타깃: `app/static/js/editor.js`·`wiki.js`·`verify.mjs`의 지역변수 — `ed`→`editor`, `ta`→`textarea`, `fd`→`formdata`, `fr`→`frameRect`, `cont`→`containerRect`, `cv`→`coverCell`, `ri/ci`→`rowIdx/colIdx`, `rr/dc/cs/rs`→`rowOffset/colDelta/colSpan/rowSpan`, `tr/td/tb`→`tableRow/tableCell/tableBody`, `dt`→`draftTime`, `nn`→`isNullable`, `sw`→`swatch`, `mv/up`→`moveHandler/upHandler`, `umenu`→`mentionMenu`, `pop`→`bubblePop` 등.
-   - Python: `main.py`의 `nn`, `has`, `cn`, `ixn` → `nullableNow/constraintName/indexName`. 라우터 `request`·`db`는 유지.
-   - 주의: 치환 스크립트 함정(위 네이밍 절) — `u.`/`sc.` 중간 타격, 매크로 이름, 헤더 키 `X-CSRF-Token`. 바꾼 뒤 `node verify.mjs` 125체크로 회수 확인.
-2. **TinyMCE 교체 (GPL → MIT/Apache)** — 오픈소스 TinyMCE는 GPL이라 상용 배포 시 귀찮아질 수 있음.
-   - 후보: **TipTap/ProseMirror(MIT)** 또는 **Lexical(MIT)** — 슬래시 메뉴·표 존/셀 바·펼침 위젯이 전부 커스텀 오버레이라 새 편집기 위로 재배선이 핵심.
-   - 갈아탈 때 건드릴 곳: `editor.js`(init 설정·`images_upload_handler`·툴바·플러그인·quickbars·`content_css`), `app/static/tinymce/` 벤더링(`tools/fetch-tinymce.{ps1,sh}` 폐기), `editor.css`의 `body`→`#tox` 셀렉터, `page_edit.html` script 태그, **`verify.mjs` 셀렉터**(`.tox-edit-area__iframe`·`.tox-tbtn`·`.tox-collection__item`·`.tox-insert-table-picker`·`translate('Bold')`), 오버레이 좌표계(`ed.container`/iframe rect 앵커).
-   - 유지할 것: 한국어(`ko_KR`), 업로드 API(`X-CSRF-Token`), `convert_urls:false` 효과(상대경로), 표 셀 병합 rect 알고리즘(`cellGrid`/`mergeCells`/`splitCells`는 편집기 비의존 — 그대로 이식).
-   - 교체 전 준비: 위 오버레이 3종(핸들/바/버블/존)을 편집기 비의존 함수로 분리해 두기 — `cellGrid`·`selFromRect`·`frameXY`가 그 시작점.
+1. **변수/함수/클래스/상수 이름 재정비 (PEP8 케이스 + 의미 토큰)** — 한 글자·약자 금지, 길어져도 읽히는 이름.
+   - 케이스: 변수·함수 = `snake_case`, 클래스 = `PascalCase`, 상수 = `CAPITAL_SNAKE_CASE` — **JS/Python 공통**(JS 함수도 `drawZones`→`draw_table_zones`, `fillChildrenIn`→`fill_children`).
+   - 의미 토큰 예시(도메인-속성-역할): `ed`→`page_contents_editor`, `ta`→`page_body_textarea`, `fd`→`upload_formdata`, `fr`→`editor_frame_rect`, `cont`→`editor_container_rect`, `g`→`table_cell_grid`, `cv`→`cover_cell`, `ri/ci`→`row_index/col_index`, `cs/rs`→`col_span/row_span`, `tr/td`→`table_row/table_cell`, `dt`→`draft_started_at`, `nn`→`is_nullable_now`, `sw`→`background_swatch`, `menu`→`slash_format_menu`, `umenu`→`mention_menu`, `pop`→`bubble_pop`, `dragId`→`dragged_page_id`.
+   - 상수: `ITEMS`→`SLASH_FORMAT_ITEMS`, `TEMPLATES`→`PAGE_TEMPLATES`, `COLOR_MAP`→`THEME_COLOR_MAP`, `BG_COLORS`→`CELL_BACKGROUND_COLORS`, `BLANK_TABLE`/`CSRF_TOKEN`/`MEMBER_USERS` 유지.
+   - 함수 예시: `cols`→`insert_column_layout`, `block`→`switch_block_format`, `pick`→`open_file_picker`, `clickBtn`→`click_toolbar_button`, `rcOf`→`cell_rc_of`, `plus`→`create_zone_plus`, `setVal`→`set_input_value`, `clickNav`→`click_and_wait_nav`.
+   - 주의: 치환 함정(네이밍 절) — `u.`/`sc.` 중간 타격, 매크로 이름, 헤더 키 `X-CSRF-Token`, 템플릿 `{{ }}` 변수. 파일별 일괄 치환 후 `node verify.mjs` 125체크로 회수.
+2. **오픈소스 IDE 재조사 후 교체 (GPL → 상용 안전 라이선스)** — 후보를 지금 정하지 말 것.
+   - 재조사 기준: **라이선스(MIT/Apache/BSD — GPL·상용 듀얼 제외 또는 명확한 상용 경로)**, **GitHub stars·커밋 빈도·유지보수 조직**, 커뮤니티(다운로드/이슈 반응), 한국어 지원, 표·펼침·위젯 이식성, 번들 크기, 문서 품질.
+   - 출발점(고정 아님): TipTap/ProseMirror, Lexical, Quill, Milkdown, Plate, BlockNote, Slate, CKEditor5(라이선스 확인 필수), Editor.js — **별점/커뮤니티 재조사로 다시 뽑고 결정 이유를 여기(또는 커밋)에 기록**.
+   - 갈아탈 때 건드릴 곳: `editor.js`(init·`images_upload_handler`·툴바·플러그인·quickbars·`content_css`), `app/static/tinymce/` 벤더링(`tools/fetch-tinymce.{ps1,sh}` 폐기), `editor.css`의 `body`→`#tox` 셀렉터, `page_edit.html` script 태그, **`verify.mjs` 셀렉터**(`.tox-edit-area__iframe`·`.tox-tbtn`·`.tox-collection__item`·`.tox-insert-table-picker`·`translate('Bold')`), 오버레이 좌표계 앵커(`ed.container`/iframe rect).
+   - 유지할 것: 한국어(`ko_KR`), 업로드 API(`X-CSRF-Token`), 상대경로(`convert_urls:false` 효과), 표 셀 병합 rect 알고리즘(`cellGrid`/`mergeCells`/`splitCells` — 편집기 비의존이라 그대로 이식).
+   - 교체 전 준비: 핸들/바/버블/존 오버레이를 편집기 비의존 함수로 분리 — `cellGrid`·`selFromRect`·`frameXY`가 시작점.
