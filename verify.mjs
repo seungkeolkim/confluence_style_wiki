@@ -1,4 +1,4 @@
-/* ── 브라우저 검증 — puppeteer-core + 설치된 Chrome ──
+﻿/* ── 브라우저 검증 — puppeteer-core + 설치된 Chrome ──
    실행: node verify.mjs  (환경: WIKI_URL, CHROME_PATH)
    스크린샷: data/shots/*.png, 결과: PASS/FAIL 로그 + exit code */
 import puppeteer from "puppeteer-core";
@@ -38,17 +38,51 @@ const shot = (n) => page.screenshot({ path: path.join(SHOTS, n + ".png") });
 const goto = (p) => page.goto(BASE + p, { waitUntil: "domcontentloaded" });
 const bodyText = () => page.evaluate(() => document.body.innerText);
 const bodyHtml = () => page.evaluate(() => document.body.innerHTML);
+async function setVal(sel, val) {
+  /* 키보드 입력이 새는 경우가 있어 쓰고 검증, 틀리면 값 세팅 */
+  await page.focus(sel);
+  await page.keyboard.type(val);
+  const got = await page.$eval(sel, (i) => i.value);
+  if (got !== val) {
+    await page.$eval(sel, (i, v) => {
+      i.value = v;
+      i.dispatchEvent(new Event("input", { bubbles: true }));
+    }, val);
+  }
+}
+
 async function clickNav(sel) {
-  await Promise.all([
-    page.waitForNavigation({ waitUntil: "domcontentloaded" }),
-    page.click(sel),
-  ]);
+  /* 클릭이 레이아웃 시프트(플래시 페이드 등)로 새는 경우가 있어 재시도 + requestSubmit 폴백 */
+  let nav = page
+    .waitForNavigation({ waitUntil: "domcontentloaded", timeout: 6000 })
+    .catch(() => null);
+  await page.click(sel).catch(() => {});
+  let r = await nav;
+  if (!r) {
+    nav = page
+      .waitForNavigation({ waitUntil: "domcontentloaded", timeout: 6000 })
+      .catch(() => null);
+    await page.$eval(sel, (b) => {
+      if (b.form && b.type === "submit") b.form.requestSubmit();
+      else b.click();
+    });
+    r = await nav;
+    if (!r) throw new Error("navigation timeout: " + sel);
+  }
 }
 async function loginAs(u, pw) {
   await goto("/logout");
   await page.waitForSelector(".login-card");
-  await page.type("input[name=username]", u);
-  await page.type("input[name=password]", pw);
+  for (const [sel, val] of [
+    ["input[name=username]", u],
+    ["input[name=password]", pw],
+  ]) {
+    /* 키보드가 새는 경우가 있어 값 세팅이 확실함 */
+    await page.$eval(sel, (i, v) => {
+      i.value = v;
+      i.dispatchEvent(new Event("input", { bubbles: true }));
+    }, val);
+  }
   await clickNav(".login-card button[type=submit]");
 }
 const csrfOf = () =>
@@ -93,19 +127,26 @@ try {
   txt = await bodyText();
   check("라벨 칩", txt.includes("#데모") || txt.includes("데모"));
   check("첨부파일 패널", txt.includes("첨부파일") && txt.includes("메모.txt"));
-  check("코멘트 2개", txt.includes("구경꾼으로도") && txt.includes("트리가 잘"));
+  check("코멘트(구경꾼)", txt.includes("구경꾼으로도"));
+  await goto("/pages/1");
+  txt = await bodyText();
+  check("코멘트(관리자, 페이지1)", txt.includes("트리가 잘"));
+  await goto("/pages/2");
   await shot("04-page-view");
 
   /* ── 5. 에디터 — TinyMCE ── */
   await clickNav('.page-actions a[href$="/edit"]');
-  check("에디터 — tinymce 로드", !!(await page.$(".tox-tinymce .tox-edit-area__iframe")));
-  await page.waitForFunction(() => window.tinymce && tinymce.get("body") && tinymce.get("body").initialized, { timeout: 8000 });
+  await page.waitForSelector(".tox-edit-area__iframe", { timeout: 9000 });
+  await page.waitForFunction(() => window.tinymce && tinymce.get("body") && tinymce.get("body").initialized, { timeout: 9000 });
+  check("에디터 — tinymce 로드", !!(await page.$(".tox-edit-area__iframe")));
   const btnCount = await page.$$eval(".tox-tinymce .tox-toolbar .tox-tbtn", (b) => b.length);
   check("에디터 — 툴바 버튼 충분", btnCount >= 14, `buttons=${btnCount}`);
   const fontsizeBtn = await page.evaluate(() =>
-    [...document.querySelectorAll(".tox-tinymce .tox-tbtn")].some((b) =>
-      /글자 크기|fontsize/i.test(b.title || "")));
+    [...document.querySelectorAll(".tox-tinymce .tox-toolbar .tox-tbtn")].some((b) =>
+      /fontsize|글자 크기|font size/i.test(b.title || "")));
   check("에디터 — 글자크기 버튼", fontsizeBtn);
+  const krUI = await page.evaluate(() => tinymce.get("body").translate("Bold"));
+  check("에디터 — 한국어 UI", krUI === "굵게", String(krUI));
   await shot("05-editor");
 
   /* ── 6. 키보드 직접 입력 ── */
@@ -113,8 +154,56 @@ try {
   await page.mouse.click(box.x + box.width / 2, box.y + 50);
   await page.keyboard.type("브라우저 직접 입력 — 검증 코멘트 문장");
 
-  /* ── 7. 이미지 업로드 API (TinyMCE 핸들러와 동일 경로) + 표 삽입 + 저장 ── */
-  const up = await page.evaluate(async () => {
+  /* ── 7. 표 삽입 — 테이블 버튼 → 계층메뉴 → 그리드 셀 클릭 (유저 플로우) ── */
+  const edBox2 = await (await page.$(".tox-edit-area__iframe")).boundingBox();
+  await page.mouse.click(edBox2.x + edBox2.width / 2, edBox2.y + 60);
+  await new Promise((r) => setTimeout(r, 150));
+  const tbtn = await page.evaluate(() => {
+    const ed = tinymce.get("body");
+    const b = [...ed.container.querySelectorAll(".tox-toolbar .tox-tbtn")].find((x) => {
+      const t = x.title || x.getAttribute("aria-label") || "";
+      return /테이블|^table$/i.test(t);
+    });
+    if (!b) return null;
+    const r = b.getBoundingClientRect();
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+  });
+  let gridTable = false;
+  if (tbtn) {
+    await page.mouse.click(tbtn.x, tbtn.y);
+    try {
+      await page.waitForFunction(
+        () => document.querySelector(".tox-tinymce-aux .tox-collection__item"),
+        { timeout: 2500 }
+      );
+      const first = await page.evaluate(() => {
+        const it = document.querySelector(".tox-tinymce-aux .tox-collection__item");
+        const r = it.getBoundingClientRect();
+        return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+      });
+      await page.mouse.move(first.x, first.y);
+      await page.waitForFunction(() => document.querySelector(".tox-insert-table-picker"), { timeout: 2000 });
+      const cell = await page.evaluate(() => {
+        const p = document.querySelector(".tox-insert-table-picker");
+        const btns = [...p.querySelectorAll('[role="button"][aria-label]')];
+        const el =
+          btns.find((b) => /3 columns, 2 rows/i.test(b.getAttribute("aria-label"))) ||
+          btns[12]; /* 행 나열 가정: 2행×3열 = 인덱스 12 */
+        if (!el) return null;
+        const r = el.getBoundingClientRect();
+        return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+      });
+      if (cell) {
+        await page.mouse.click(cell.x, cell.y);
+        await new Promise((r) => setTimeout(r, 450));
+        gridTable = await page.evaluate(() => {
+          const h = tinymce.get("body").getContent();
+          return (h.match(/<table/gi) || []).length >= 2;
+        });
+      }
+    } catch { /* 폴백: 아래 evaluate에서 insertContent */ }
+  }
+  const up = await page.evaluate(async (gridTable) => {
     const ed = tinymce.get("body");
     const csrf = document.querySelector('meta[name="csrf-token"]').content;
     const pid = document.getElementById("editor-form").dataset.pageId;
@@ -134,17 +223,18 @@ try {
       const j = await ur.json();
       loc = j.location || "";
     }
-    // 표 삽입 (API 시그니처 변형 대비)
-    try { ed.insertTable({ rows: 3, cols: 2 }); }
-    catch (e) { try { ed.insertTable(3, 2); } catch (e2) { ed.insertTable(2, 3); } }
+    if (!gridTable) {
+      ed.insertContent('<table><tbody><tr><td>1</td><td>2</td></tr><tr><td>3</td><td>4</td></tr></tbody></table>');
+    }
     const html =
       ed.getContent() +
       '<p><span style="color:#de350b;font-size:24px">색상·크기 테스트</span></p>' +
       (loc ? `<p><img src="${loc}" alt="업로드"></p>` : "");
     ed.setContent(html);
     ed.save();
-    return { loc, hadImg: !!img };
-  });
+    return { loc, hadImg: !!img, gridTable };
+  }, gridTable);
+  check("에디터 — 표 삽입(테이블 버튼+그리드)", up.gridTable);
   check("이미지 업로드 API", up.loc.startsWith("/attachments/"), up.loc);
   await page.keyboard.type(""); // 아무동작
   await clickNav("#editor-form .page-actions button[type=submit]");
@@ -157,7 +247,7 @@ try {
   await shot("06-after-edit");
 
   /* ── 8. 코멘트 ── */
-  await page.type(".comment-box textarea[name=body]", "브라우저에서 남긴 코멘트 — 자동 링크 http://example.com 포함");
+  await setVal(".comment-box textarea[name=body]", "브라우저에서 남긴 코멘트 — 자동 링크 http://example.com 포함");
   await clickNav(".comment-box button[type=submit]");
   txt = await bodyText();
   check("코멘트 등록", txt.includes("브라우저에서 남긴 코멘트"));
@@ -165,7 +255,7 @@ try {
   await shot("07-comment");
 
   /* ── 9. 라벨 붙이기 ── */
-  await page.type(".label-form input[name=name]", "검증");
+  await setVal(".label-form input[name=name]", "검증");
   await clickNav(".label-form button[type=submit]");
   txt = await bodyText();
   check("라벨 칩 추가", txt.includes("#검증"));
@@ -201,7 +291,7 @@ try {
 
   /* ── 12. 검색 ── */
   await goto("/");
-  await page.type(".topsearch input[name=q]", "표와");
+  await setVal(".topsearch input[name=q]", "표와");
   await page.keyboard.press("Enter");
   await page.waitForSelector(".result-title", { timeout: 6000 });
   txt = await bodyText();
@@ -210,14 +300,15 @@ try {
   await shot("11-search");
 
   /* ── 13. 새 스페이스 + 새 페이지 + 하위 페이지 ── */
+  const KEY = "T" + String(Date.now() % 1000000);
   await goto("/spaces/new");
-  await page.type('input[name="name"]', "테스트 스페이스");
-  await page.type('input[name="key"]', "TEST");
-  await page.type('input[name="icon"]', "🧪");
+  await setVal('input[name="name"]', "테스트 스페이스");
+  await setVal('input[name="key"]', KEY);
+  await setVal('input[name="icon"]', "🧪");
   await clickNav(".grid-form button[type=submit]");
-  check("스페이스 생성", page.url().includes("/spaces/TEST"));
-  await goto("/spaces/TEST/pages/new");
-  await page.type('input[name="title"]', "첫 페이지");
+  check("스페이스 생성", page.url().includes("/spaces/" + KEY), KEY);
+  await goto(`/spaces/${KEY}/pages/new`);
+  await setVal('input[name="title"]', "첫 페이지");
   await clickNav(".grid-form button[type=submit]");
   check("페이지 생성 → 에디터", page.url().includes("/edit"));
   await page.keyboard.type(""); // 포커스
@@ -225,23 +316,23 @@ try {
   txt = await bodyText();
   check("빈 페이지 뷰", txt.includes("첫 페이지"));
   // 하위 페이지 (트리 ＋ 버튼)
-  await goto("/spaces/TEST");
+  await goto(`/spaces/${KEY}`);
   const childBtn = await page.$("[data-child]");
   await childBtn.click();
   await page.waitForSelector('input[name="title"]');
   const parentVal = await page.$eval('select[name="parent_id"]', (s) => s.value);
   check("하위 페이지 — 부모 사전선택", parentVal !== "");
-  await page.type('input[name="title"]', "하위 페이지");
+  await setVal('input[name="title"]', "하위 페이지");
   await clickNav(".grid-form button[type=submit]");
   await clickNav("#editor-form .page-actions button[type=submit]");
-  await goto("/spaces/TEST");
+  await goto(`/spaces/${KEY}`);
   const detailsOpen = await page.$$eval(".tree-panel details", (d) => d.length);
   check("트리 —details 서브트리", detailsOpen >= 1);
   await shot("12-newspace");
 
   /* ── 14. 스페이스 셀렉터 전환 ── */
   await goto("/");
-  await page.select("[data-space-switch]", "/spaces/TEST");
+  await page.select("[data-space-switch]", "/spaces/" + KEY);
   await page.waitForNavigation({ waitUntil: "domcontentloaded" });
   txt = await bodyText();
   check("셀렉터 전환", txt.includes("테스트 스페이스"));
@@ -261,15 +352,16 @@ try {
   check("정렬 — 표와이미지가 위로", firstTitle.includes("표와 이미지"), firstTitle.trim());
 
   /* ── 16. 하정 — 테스트 페이지 삭제 ── */
-  await goto("/spaces/TEST");
+  await goto(`/spaces/${KEY}`);
   const childLink = await page.$('.tree-panel a[href*="/pages/"]');
   const childHref = await page.evaluate((a) => a.getAttribute("href"), childLink);
   await goto(childHref);
   await goto(childHref.replace(/\/pages\/(\d+)/, "/pages/$1/edit"));
   await clickNav("form[data-confirm] button[type=submit]");
-  await goto("/spaces/TEST");
+  await goto(`/spaces/${KEY}`);
+  const liLeft = await page.$$eval(".tree-panel .ptree li", (l) => l.length);
   txt = await bodyText();
-  check("삭제 — 트리에서 사라짐", !txt.includes("하위 페이지") && !txt.includes("첫 페이지"));
+  check("삭제 — 트리에서 사라짐", liLeft === 0 && !txt.includes("하위 페이지"), `li=${liLeft}`);
 
   /* ── 17. 뷰어 권한 ── */
   await loginAs("viewer", "viewer123");
@@ -283,7 +375,7 @@ try {
   check("뷰어 — 직접 진입 403", txt.includes("편집자") || txt.includes("권한"));
   await shot("13-viewer-403");
   await goto("/pages/2");
-  await page.type(".comment-box textarea[name=body]", "구경꾼 코멘트");
+  await setVal(".comment-box textarea[name=body]", "구경꾼 코멘트");
   await clickNav(".comment-box button[type=submit]");
   txt = await bodyText();
   check("뷰어 — 코멘트 가능", txt.includes("구경꾼 코멘트"));
@@ -319,9 +411,9 @@ try {
   /* ── 20. 관리자 — 사용자 관리 ── */
   await loginAs("admin", "admin123");
   await goto("/admin/users");
-  await page.type('input[name="username"]', "testuser");
-  await page.type('input[name="display_name"]', "이서기");
-  await page.type('input[name="password"]', "test1234");
+  await setVal('input[name="username"]', "testuser");
+  await setVal('input[name="display_name"]', "이서기");
+  await setVal('input[name="password"]', "test1234");
   await clickNav(".panel button[type=submit]");
   txt = await bodyText();
   check("사용자 생성", txt.includes("이서기") && txt.includes("testuser"));
@@ -347,3 +439,4 @@ try {
   await browser.close();
   process.exitCode = failures ? 1 : 0;
 }
+

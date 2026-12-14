@@ -3,18 +3,21 @@
 컨플루언스 흉내 위키/협업툴 장난감 서비스. 파이썬(FastAPI+Jinja2), 도커 구동.
 
 ## 상태
-- **구현 완료 + 브라우저 검증** (2026-12-14). `docker compose up -d --build` → <http://127.0.0.1:9088>.
-- 데모 계정: `admin/admin123`(전역관리자) · `editor/editor123`(편집자) · `viewer/viewer123`(구경꾼). 시드는 **사용자 0명일 때만** 동작 (`app/seed.py`).
+- **구현 완료 + 브라우저 검증 55/55 PASS** (2026-12-14). `docker compose up -d` → <http://127.0.0.1:9088>.
+- 데모 계정: `admin/admin123`(전역관리자) · `editor/editor123`(편집자) · `viewer/viewer123`(구경꾼) + 검증 중 생성된 `testuser/test1234`. 시드는 **사용자 0명일 때만** 동작 (`app/seed.py`).
 - git 저장소 있음 (main). 커밋 메시지는 한국어 관례.
 
 ## 실행/검증 명령
 ```powershell
-docker compose up -d --build        # 빌드+기동 (TinyMCE 다운로드가 빌드 단계에 있음)
-docker compose logs web --tail 30   # 기동 로그
+powershell -ExecutionPolicy Bypass -File tools\fetch-tinymce.ps1  # 최초 1회: TinyMCE 6.8.6+ko_KR → app/static/tinymce (gitignore됨)
+docker compose up -d --build   # 이미지는 requirements 바뀔 때만 재빌드
+docker compose up -d           # 기동
+docker compose logs web --tail 30
 curl.exe -s http://127.0.0.1:9088/healthz
-node verify.mjs                     # 브라우저 전 과정 검증 → data/shots/*.png, PASS/FAIL
-docker exec confluence-toy-db psql -U wiki -d wiki -c '\dt'   # 스키마 확인
+node verify.mjs                # 브라우저 전 과정 검증 → data/shots/*.png, PASS/FAIL
+docker exec confluence-toy-db psql -U wiki -d wiki -c '\dt'
 ```
+- **소스/정적은 마운트** (`./app:/app/app`) + `uvicorn --reload` → 코드/템플릿/CSS/JS 고치면 자동 반영, 재빌드 불필요. requirements.txt 바뀔 때만 `build`.
 - 스키마 마이그레이션 도구 **없음** — `Base.metadata.create_all` (시작 시). 모델 바꿀 때 컨테이너 재생성 + 필요시 볼륨 삭제: `docker compose down && docker volume rm confluence-toy_confluence-toy_pgdata`.
 - `verify.mjs`는 설치된 Chrome을 `puppeteer-core`로 구동 (`CHROME_PATH` 오버라이드, 기본 `C:\Program Files\Google\Chrome\Application\chrome.exe`).
 - 시드 리셋: 볼륨 지우고 재시작 (위 주석) 또는 `WIKI_SEED=0`.
@@ -29,21 +32,25 @@ docker exec confluence-toy-db psql -U wiki -d wiki -c '\dt'   # 스키마 확인
 ## 아키텍처 요점 (파일명만 보면 틀리는 것)
 - **템플릿 환경은 `app/templating.py` 단일본** — 라우터마다 `Jinja2Templates()` 만들면 필터/글로블(`ago`·`hsize`·`autolink`·`mark`·`state_user`·`side_spaces`·`app_name`)이 빠져 500. 반드시 `from ..templating import templates`.
 - **미들웨어 추가 순서**: `CsrfMiddleware` 먼저, `SessionMiddleware` 나중 → Session이 바깥. CSRF 토큰은 **매 요청** 세션에 생성(게트 hidden input이 그림). 세션 파라미터는 `same_site`(스네이크).
+- **CSRF 미들웨어 바디 함정**: 폼을 읽으면 `receive`가 소진돼 라우트가 행(무한대기) → 바디 버퍼링 + `replay_receive` 필수 (`main.py` CsrfMiddleware).
 - **미로그인 리다이렉트**: 의존성이 `RedirectResponse`를 *리턴*하면 FastAPI가 `-> User` 주석 때문에 단락 못 함 → `deps.NeedLogin` 예외 + `main.py` 핸들러 패턴.
 - **본문 저장 파이프라인**: `sanitize_html`(bleach, CSSSanitizer) → `html_to_text`(검색/diff용 평문) → `PageVersion` 스냅샷(번호+1). 버전 `action`: create/update/restore.
-- **TinyMCE 벤더링**: Dockerfile이 npm 레지스트리 tarball을 받아 `app/static/tinymce/`로 전개. tarball 루트는 `package/tinymce.min.js` 형태(중첩 `package/tinymce/` 폴더 **없음**) — 전개 필터 실수 주의. `content_css=/static/css/editor.css`, `convert_urls:false`(상대경로 유지).
+- **TinyMCE = 6.8.6 + ko_KR (호스트 벤더링)**: `tools/fetch-tinymce.ps1`가 `app/static/tinymce/`로 내려받음(gitignore). **7.x/8.x는 textcolor/paste/textpattern/lineheight가 코어에 통합되고 langs가 빠짐** — 그래서 6.8.6 고정. npm tarball엔 언어팩이 아예 없음 → `ko_KR.js`는 별도 패키지 `tinymce-langs@1.0.0`에서. `language:'ko_KR'` + `language_url` 명시. `content_css=/static/css/editor.css`, `convert_urls:false`(상대경로 유지).
 - **이미지 업로드**: 에디터 `images_upload_handler` → `POST /api/attachments/upload`(XHR, 헤더 `X-CSRF-Token` 또는 폼 `csrf`) → JSON `{location:/attachments/{id}/raw}`. `raw`는 image/pdf/text만 인라인.
 - **권한**: 전역 `is_admin` >> 스페이스 `SpaceMember.role`(viewer<editor<admin). 스페이스 미구성원=403. 코멘트는 viewer도.
 - **정렬**: `Page.rank` — 이동/신규는 형제 끝으로, ▲▼는 인접 스왑.
 - **세션/플래시**: `request.session`, 플래시 `deps.flash/pop_flash`. 템플릿에서 `request.session.get('csrf')`로 hidden input.
 
 ## 환경
-- Windows + PowerShell — `docker inspect --format`은 `{{...}}` 단일따옴표. curl 테스트는 URL 인코딩(한글=%ED.., `Get-Content -Raw`는 빈 파일이면 `$null`).
-- 도커 빌드 시점만 네트워크 사용(레지스트리/CDN). 런타임은 완전 로컬.
+- Windows + PowerShell — `docker inspect --format`은 `{{...}}` 단일따옴표. **`.ps1`은 UTF-8 BOM 필요**(없으면 한글 주석으로 파싱 깨짐).
+- curl 스모크 함정: 한글은 %인코딩으로, 출력은 `-o 파일`+`Get-Content -Raw -Encoding utf8`(stdout 캡처는 배열→`.Contains`가 행 일치로 오탐), 빈 `-w ""`는 다음 인자(URL)를 삼킴, 빈 파일 `-Raw`는 `$null`.
+- 도커 빌드 시점만 네트워크 사용(레지스트리). 런타임은 완전 로컬.
 - 시크릿: `.env`의 `WIKI_SECRET_KEY` (gitignore됨, compose 기본값 폴백).
 - 업로드 상한 20MB (`WIKI_UPLOAD_MAX_MB`), 세션 7일.
 
 ## 검증 체크리스트 (바꿀 때 돌릴 것)
-- 라우터/모델 수정 → `node verify.mjs` (22스텝, 스크린샷 `data/shots/`)
+- 라우터/모델 수정 → `node verify.mjs` (55체크, 스크린샷 `data/shots/`)
 - sanitize/템플릿 수정 → 시드 페이지 '표와 이미지'(/pages/2)의 표·색상·이미지가 뷰에서 살아있는지
 - 시드 수정 → 볼륨 삭제 후 재시작으로 재현
+- **verify.mjs 헤드리스 퀴크**: `page.type`은 키 입력이 새서 → `setVal`(입력 후 값 검증+세팅 폴백), `loginAs`는 값 evaluate-세팅. `clickNav`는 클릭 유실(플래시 페이드 레이아웃 시프트) 대비 재시도+`form.requestSubmit()` 폴백. 표 삽입은 대화상자/`insertTable` API가 아니라 **툴바 `테이블` → 계층메뉴(`.tox-collection__item`) → hover → `.tox-insert-table-picker` 그리드**(셀 `aria-label="N columns, M rows"`). 에디터 iframe은 `.tox-edit-area__iframe`, 한국어 확인은 `tinymce.get('body').translate('Bold')==='굵게'`.
+- **page_edit 컨텍스트에 `role` 필수** — 삭제 버튼이 `{% if role %}`에 걸려 있음.

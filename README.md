@@ -6,13 +6,17 @@
 ## 실행
 
 ```powershell
-docker compose up -d --build   # 최초/변경 시
-docker compose up -d           # 재시작
+# 최초 1회 — 에디터(TinyMCE 6.8.6 + 한국어 팩)를 호스트로 내려받기
+powershell -ExecutionPolicy Bypass -File tools\fetch-tinymce.ps1
+
+# 기동 (소스/정적은 마운트 — 코드 고쳐도 재빌드 불필요, uvicorn이 자동 reload)
+docker compose up -d --build   # requirements 바뀔 때만 --build
 ```
 
 - 웹: <http://127.0.0.1:9088> (localhost만 노출)
 - DB: <http://127.0.0.1:9032> — `wiki/wiki/wiki` (사용자/비밀번호/DB명)
-- 기존 도커 자산(librechat MongoDB 등)과 **완전 격리**: 별도 포트·별도 볼륨 `confluence-toy_confluence-toy_pgdata`·첨부파일은 `./data/uploads` 바운드로
+- 기존 도커 자산(librechat MongoDB 등)과 **완전 격리**: 별도 포트·별도 볼륨 `confluence-toy_confluence-toy_pgdata`·첨부파일은 `./data/uploads` 바운트
+- 이미지는 pip 의존성만 담고, `./app` 전체(코드+템플릿+정적)를 마운트
 
 ### 데모 계정
 
@@ -43,7 +47,7 @@ npm install            # 최초 1회 (puppeteer-core)
 node verify.mjs        # 브라우저 전 과정 검증 — 스크린샷 data/shots/
 ```
 
-`verify.mjs`가 로그인→트리→에디터(입력/표/이미지 업로드)→저장→코멘트→라벨→첨부→히스토리/diff/복원→검색→새 스페이스→정렬→삭제→권한(뷰어/편집자)→관리자→다운로드 헤더까지 확인하고 PASS/FAIL을 출력한다.
+`verify.mjs`가 로그인→트리→에디터(키보드 입력/표/이미지 업로드)→저장→코멘트→라벨→첨부→히스토리/diff/복원→검색→새 스페이스→정렬→삭제→권한(뷰어/편집자)→관리자→다운로드 헤더까지 확인하고 PASS/FAIL을 출력한다.
 
 ## 구조
 
@@ -58,9 +62,11 @@ app/
   seed.py          데모 데이터 (사용자 0명일 때만)
   routers/         auth · spaces · pages · attachments · search · admin
   templates/       base + 화면 (한국어)
-  static/          wiki.css · editor.css · wiki.js · editor.js · tinymce/(빌드 시 벤더링)
-compose.yaml       db(9032) + web(9088)
-Dockerfile         pip + TinyMCE npm tarball 벤더링
+  static/          wiki.css · editor.css · wiki.js · editor.js · tinymce/(fetch 스크립트)
+tools/
+  fetch-tinymce.ps1   TinyMCE 6.8.6 + ko_KR 호스트 벤더링
+compose.yaml       db(9032) + web(9088, 소스 마운트+reload)
+Dockerfile         pip만 — 재빌드는 requirements 변경 시
 verify.mjs         브라우저 검증 (puppeteer-core + Chrome)
 data/uploads/      첨부파일 (바운 마운트)
 ```

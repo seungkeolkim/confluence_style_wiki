@@ -65,7 +65,7 @@
     <div class="tree-head">페이지 트리 <span class="badge">{{ pages|length }}</span></div>
     {% if pages %}{{ tree(by_parent.get(None, []), 0) }}{% else %}
     <p class="muted tree-empty">아직 페이지가 없어.<br>
-      {% if role in ('editor', 'admin') %}<a href="/spaces/{{ space.key }}/pages/new">첫 페이지</a>를 만들어봐.{% endif %}
+      {% if role in ('editor', 'admin') %}<a href="/spaces/{{ space.key }}/pages/new">새 페이지</a>를 만들어봐.{% endif %}
     </p>
     {% endif %}
   </aside>

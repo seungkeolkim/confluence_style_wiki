@@ -126,8 +126,15 @@ def seed(db: Session) -> None:
     tablep = _mk_page(db, dev, "표와 이미지", _TABLE_BODY.replace("{img_id}", "0"), "📊", None, editor_u, 2)
     meeting = _mk_page(db, dev, "회의록 템플릿", _MEETING_BODY, "📝", start, editor_u, 1)
     permp = _mk_page(db, dev, "권한 시연", _PERM_BODY, "🔐", None, admin_u, 3)
-    team1 = _mk_page(db, team, "팀 규칙", _TEAM_BODY.replace("{meeting_id}", str(meeting.id)), "📏", None, admin_u, 1)
+    team1 = _mk_page(db, team, "팀 규칙", _TEAM_BODY.replace("{meeting_id}", "0"), "📏", None, admin_u, 1)
     db.flush()
+
+    # 첨부파일: svg 이미지 + txt 메모
+    svg_stored, txt_stored = "seed-demo.svg", "seed-memo.txt"
+    (UPLOAD_DIR / svg_stored).write_text(_SVG, encoding="utf-8")
+    (UPLOAD_DIR / txt_stored).write_text(_TXT, encoding="utf-8")
+    team1.body_html = _TEAM_BODY.replace("{meeting_id}", str(meeting.id))
+    team1.body_text = html_to_text(team1.body_html)
 
     # 트리 안테나: 시작하기 본문의 링크/버전 채우기 (v1은 placeholder, v2가 실제 링크)
     start.body_html = _START_BODY.replace("{meeting_id}", str(meeting.id))
@@ -140,7 +147,8 @@ def seed(db: Session) -> None:
                          uploaded_by=editor_u.id)
     db.add_all([img_att, txt_att])
     db.flush()
-    tablep.body_html = _TABLE_BODY.replace("{img_id}", str(img_att.id))
+    real_img = str(img_att.id)
+    tablep.body_html = _TABLE_BODY.replace("{img_id}", real_img)
     tablep.body_text = html_to_text(tablep.body_html)
     # 두 번째 버전 — 히스토리/diff 시연
     v2 = tablep.body_html.replace("<h2>코드 블록</h2>", "<h2>코드 블록</h2>\n<p>버전 2에서 문단 추가.</p>")
@@ -148,6 +156,19 @@ def seed(db: Session) -> None:
                        body_text=html_to_text(v2), action="update", author_id=editor_u.id))
     tablep.body_html = sanitize_html(v2)
     tablep.body_text = html_to_text(tablep.body_html)
+    # v1도 실제 id로 고쳐야 '복원'이 placeholder(/attachments/0, /pages/0)를 되살리지 않음
+    v1t = db.execute(select(PageVersion).where(
+        PageVersion.page_id == tablep.id, PageVersion.number == 1)).scalar_one()
+    v1t.body_html = sanitize_html(_TABLE_BODY.replace("{img_id}", real_img))
+    v1t.body_text = html_to_text(v1t.body_html)
+    v1s = db.execute(select(PageVersion).where(
+        PageVersion.page_id == start.id, PageVersion.number == 1)).scalar_one()
+    v1s.body_html = sanitize_html(_START_BODY.replace("{meeting_id}", str(meeting.id)))
+    v1s.body_text = html_to_text(v1s.body_html)
+    v1m = db.execute(select(PageVersion).where(
+        PageVersion.page_id == team1.id, PageVersion.number == 1)).scalar_one()
+    v1m.body_html = sanitize_html(team1.body_html)
+    v1m.body_text = html_to_text(v1m.body_html)
     db.add(PageVersion(page_id=start.id, number=2, title="시작하기",
                        body_html=start.body_html, body_text=start.body_text,
                        action="update", author_id=admin_u.id))

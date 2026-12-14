@@ -31,6 +31,15 @@ router = APIRouter()
 _MAX_BYTES = UPLOAD_MAX_MB * 1024 * 1024
 
 
+def _opt_int(v) -> int | None:
+    """폼/쿼리의 빈 문자열·잘못된 값 → None."""
+    v = (v or "").strip() if isinstance(v, str) else v
+    try:
+        return int(v) if v not in (None, "") else None
+    except (TypeError, ValueError):
+        return None
+
+
 def _next_rank(db: Session, space_id: int, parent_id: int | None) -> int:
     q = select(func.coalesce(func.max(Page.rank), 0)).where(
         Page.space_id == space_id,
@@ -81,12 +90,13 @@ def new_page_form(
     pages = list(
         db.execute(select(Page).where(Page.space_id == space.id).order_by(Page.rank, Page.id)).scalars()
     )
+    raw_parent = (request.query_params.get("parent") or "").strip()
     return templates.TemplateResponse(
         request,
         "page_new.html",
         {
             "user": user, "space": space, "pages": pages,
-            "parent_id": request.query_params.get("parent", type=int),
+            "parent_id": _opt_int(raw_parent),
             "role_label": ROLE_LABEL, "flashes": pop_flash(request),
         },
     )
@@ -99,7 +109,7 @@ def new_page(
     db: Session = Depends(get_db),
     user: User = Depends(current_user),
     title: str = Form(""),
-    parent_id: int | None = Form(None),
+    parent_id: str = Form(""),
     icon: str = Form("📄"),
 ):
     space = space_or_404(db, key)
@@ -108,7 +118,7 @@ def new_page(
     if not title:
         flash(request, "제목을 입력해줘.", "error")
         return RedirectResponse(f"/spaces/{key}/pages/new?parent={parent_id or ''}", status_code=303)
-    parent = db.get(Page, parent_id) if parent_id else None
+    parent = db.get(Page, _opt_int(parent_id)) if _opt_int(parent_id) else None
     if parent is not None and parent.space_id != space.id:
         parent = None
     page = Page(
@@ -141,7 +151,7 @@ def page_view(request: Request, page_id: int, db: Session = Depends(get_db), use
 def page_edit(request: Request, page_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
     page = page_or_404(db, page_id)
     space = page.space
-    ensure_role(db, user, space, "editor")
+    role = ensure_role(db, user, space, "editor")
     pages = list(
         db.execute(select(Page).where(Page.space_id == space.id).order_by(Page.rank, Page.id)).scalars()
     )
@@ -154,7 +164,7 @@ def page_edit(request: Request, page_id: int, db: Session = Depends(get_db), use
         request,
         "page_edit.html",
         {
-            "user": user, "page": page, "space": space,
+            "user": user, "page": page, "space": space, "role": role,
             "parent_choices": parent_choices, "label_names": label_names,
             "role_label": ROLE_LABEL, "flashes": pop_flash(request),
             "version_count": db.execute(
@@ -172,7 +182,7 @@ async def page_edit_save(
     user: User = Depends(current_user),
     title: str = Form(""),
     body_html: str = Form(""),
-    parent_id: int | None = Form(None),
+    parent_id: str = Form(""),
     icon: str = Form("📄"),
     labels: str = Form(""),
 ):
@@ -186,7 +196,8 @@ async def page_edit_save(
 
     clean = sanitize_html(body_html)
     text = html_to_text(clean)
-    parent = db.get(Page, parent_id) if parent_id else None
+    pid = _opt_int(parent_id)
+    parent = db.get(Page, pid) if pid else None
     if parent is not None:
         if parent.space_id != space.id or parent.id in descendant_ids(db, page) | {page.id}:
             parent = None
@@ -229,12 +240,13 @@ def page_move(
     page_id: int,
     db: Session = Depends(get_db),
     user: User = Depends(current_user),
-    parent_id: int | None = Form(None),
+    parent_id: str = Form(""),
 ):
     page = page_or_404(db, page_id)
     space = page.space
     ensure_role(db, user, space, "editor")
-    parent = db.get(Page, parent_id) if parent_id else None
+    pid = _opt_int(parent_id)
+    parent = db.get(Page, pid) if pid else None
     if parent is not None and (parent.space_id != space.id or parent.id in descendant_ids(db, page) | {page.id}):
         parent = None
     page.parent_id = parent.id if parent else None
