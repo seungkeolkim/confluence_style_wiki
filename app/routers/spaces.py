@@ -1,6 +1,6 @@
 """스페이스 — 대시보드, 생성, 트리, 구성원/권한, 설정."""
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -240,3 +240,22 @@ def space_settings(
         db.commit()
         flash(request, "스페이스 설정을 저장했어.", "ok")
     return RedirectResponse(f"/spaces/{key}", status_code=303)
+
+
+@router.get("/api/spaces-pages.json")
+def spaces_pages_json(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """이동 모달용 — 내 스페이스 + 페이지(깊이 포함)."""
+    out = []
+    for s in _my_spaces(db, user):
+        pages = list(
+            db.execute(select(Page).where(Page.space_id == s.id).order_by(Page.rank, Page.id)).scalars()
+        )
+        out.append({
+            "id": s.id,
+            "key": s.key, "name": s.name, "icon": s.icon,
+            "pages": [
+                {"id": p.id, "title": f"{p.icon} {p.title}", "depth": len(ancestors(db, p))}
+                for p in pages
+            ],
+        })
+    return JSONResponse(out)

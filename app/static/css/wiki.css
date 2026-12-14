@@ -458,3 +458,108 @@ details.cur > summary > .pt-row .pt-title, .pt-row.cur .pt-title { color: var(--
   .topbar-mid .space-switch { display: none; }
   .content { padding: 16px 14px 60px; }
 }
+
+/* ── 슬래시 메뉴/멘션/인라인 코멘트 ── */
+.slashmenu { position: absolute; z-index: 70; min-width: 250px; max-width: 330px; background: #fff;
+  border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 6px 18px rgba(9,30,66,.16); padding: 4px; }
+.slashmenu .srow { display: flex; gap: 8px; align-items: center; width: 100%; border: 0; background: none;
+  padding: 6px 8px; border-radius: 4px; cursor: pointer; font: inherit; font-size: 12.5px; color: var(--text); text-align: left; }
+.slashmenu .srow.on, .slashmenu .srow:hover { background: var(--primary-soft); }
+.slashmenu .sico { width: 22px; height: 22px; flex-shrink: 0; display: inline-flex; align-items: center;
+  justify-content: center; border: 1px solid var(--border); border-radius: 4px; background: #fafbfc; font-size: 11px; }
+.slashmenu .sname { font-weight: 600; }
+.slashmenu .sdesc { color: var(--muted); font-size: 11px; margin-left: auto; }
+.slashmenu.mention { min-width: 160px; }
+.icbubble { position: absolute; z-index: 65; border: 1px solid var(--border); background: #fff; border-radius: 14px;
+  padding: 2px 7px; cursor: pointer; font-size: 12px; box-shadow: 0 2px 8px rgba(9,30,66,.18); }
+.icpop { position: absolute; z-index: 66; width: 236px; background: #fff; border: 1px solid var(--border);
+  border-radius: 6px; padding: 8px; box-shadow: 0 6px 18px rgba(9,30,66,.18); }
+.icpop q { display: block; font-size: 11px; color: var(--muted); background: var(--side-bg); border-radius: 3px;
+  padding: 3px 6px; margin-bottom: 6px; quotes: "\201C" "\201D"; }
+.icpop textarea { width: 100%; border: 1px solid var(--border); border-radius: 4px; font: inherit;
+  font-size: 12.5px; padding: 5px 7px; resize: vertical; }
+.icpop > div { display: flex; gap: 6px; justify-content: flex-end; margin-top: 6px; }
+.icpop button { border: 1px solid #c1c7d0; background: #fff; border-radius: 4px; padding: 4px 10px;
+  font: inherit; font-size: 12px; cursor: pointer; }
+.icpop .icok { background: var(--primary); border-color: var(--primary); color: #fff; }
+.wiki-content .ic, .tox .ic { background: #fff0b3; border-bottom: 2px dotted #b38600; padding: 0 1px; border-radius: 2px; }
+.wiki-content .ic-done, .tox .ic-done { background: #e9f2ff; opacity: .55; }
+.wiki-content .ic-flash { animation: icflash 1.4s; }
+@keyframes icflash { 0%, 60% { background: #ffc40f; } 100% { background: #fff0b3; } }
+.ic-row .ic-quote { font-size: 11px; color: var(--muted); background: var(--side-bg); border-radius: 3px;
+  padding: 1px 6px; margin-left: 6px; quotes: "\201C" "\201D"; }
+.ic-row.done .comment-body { opacity: .6; }
+.ic-ops { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
+
+/* ── 본문 블록(파일 칩/상태/패널/목차/멘션) ── */
+.file-chip { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--border);
+  border-radius: 6px; padding: 4px 10px; background: #fafbfc; text-decoration: none; color: var(--text); font-size: 13px; }
+.file-chip:hover { border-color: var(--primary); color: var(--primary); }
+.wiki-status { display: inline-block; background: #e3fced; color: #216e4e; border-radius: 10px;
+  padding: 1px 9px; font-size: 12px; font-weight: 600; }
+.wiki-callout { display: flex; gap: 8px; align-items: flex-start; border-radius: 6px; padding: 10px 14px;
+  margin: .7em 0; border: 1px solid; }
+.wiki-callout p { margin: 0; }
+.wiki-info { background: #e9f2ff; border-color: #b3d4ff; }
+.wiki-warn { background: #ffebe6; border-color: #f5c6bd; }
+.wiki-tip { background: #e3fced; border-color: #abf5cf; }
+.wiki-toc { border: 1px solid var(--border); border-radius: 6px; padding: 10px 14px; margin: .8em 0; background: #fcfcfd; }
+.wiki-toc-title { font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 4px; }
+.wiki-toc ul { list-style: none; margin: 0; padding: 0; }
+.wiki-toc .lvl2 { margin-left: 14px; }
+.wiki-toc .lvl3 { margin-left: 28px; }
+.wiki-toc li a { color: var(--text-2); text-decoration: none; font-size: 13px; }
+.wiki-toc li a:hover { color: var(--primary); }
+.wiki-content .mention, .tox .mention { color: var(--primary); background: var(--primary-soft);
+  border-radius: 3px; padding: 0 4px; font-weight: 600; }
+
+/* ── 트리 도구/행 메뉴/드래그 ── */
+.tree-head { display: flex; align-items: center; gap: 6px; }
+.tree-tools { margin-left: auto; display: flex; gap: 4px; }
+.tree-filter { width: 84px; border: 1px solid var(--border); border-radius: 4px; font: inherit;
+  font-size: 11.5px; padding: 3px 6px; }
+.tree-tools button { border: 1px solid var(--border); background: #fff; border-radius: 4px; font: inherit;
+  font-size: 11px; padding: 3px 6px; cursor: pointer; color: var(--muted); }
+.tree-tools button:hover { color: var(--primary); border-color: var(--primary); }
+li.tli.hide { display: none; }
+li.tli.dragging > summary > .pt-row, li.tli.dragging > .pt-row { opacity: .45; }
+.pt-row.drop-before { box-shadow: inset 0 2px 0 var(--primary); }
+.pt-row.drop-after { box-shadow: inset 0 -2px 0 var(--primary); }
+.pt-row.drop-inside { background: var(--primary-soft); outline: 1px dashed var(--primary); }
+.rowmenu { position: relative; }
+.rowmenu-pop { position: absolute; right: 0; top: calc(100% + 3px); background: #fff; border: 1px solid var(--border);
+  border-radius: 6px; box-shadow: 0 4px 14px rgba(9,30,66,.15); padding: 4px; min-width: 152px; display: none; z-index: 60; }
+.rowmenu-pop.wide { min-width: 172px; }
+.rowmenu.open .rowmenu-pop { display: block; }
+.rowmenu-pop button, .rowmenu-pop a { display: flex; width: 100%; gap: 6px; align-items: center; border: 0;
+  background: none; text-align: left; padding: 6px 8px; border-radius: 4px; font: inherit; font-size: 12.5px;
+  color: var(--text); cursor: pointer; text-decoration: none; }
+.rowmenu-pop button:hover, .rowmenu-pop a:hover { background: var(--side-bg); }
+.rowmenu-pop .danger { color: var(--err-fg); }
+.rowmenu-pop .sep { height: 1px; background: var(--border-2); margin: 3px 4px; }
+input.rename { border: 1px solid var(--primary); border-radius: 3px; font: inherit; font-size: 12.5px;
+  padding: 2px 6px; width: 120px; }
+
+/* ── 버전 메모/복원 ── */
+.vsum { display: inline-block; margin-left: 6px; background: var(--side-bg); border: 1px solid var(--border-2);
+  color: var(--muted); border-radius: 3px; padding: 0 6px; font-size: 11px; }
+.ver-restore input { border: 1px solid var(--border); border-radius: 4px; font: inherit; font-size: 11.5px;
+  padding: 4px 6px; width: 92px; }
+.comment-input { width: 170px; }
+
+/* ── 모달 ── */
+.modal { position: fixed; inset: 0; background: rgba(9,30,66,.4); z-index: 90; display: flex;
+  align-items: flex-start; justify-content: center; padding-top: 12vh; }
+.modal[hidden] { display: none; }
+.modal-card { width: 430px; max-width: 92vw; background: #fff; border-radius: 8px;
+  box-shadow: 0 12px 40px rgba(9,30,66,.3); padding: 16px 18px; }
+.modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-size: 14px; }
+.modal-x { border: 0; background: none; cursor: pointer; font-size: 16px; color: var(--muted); }
+.info-dl { margin: 0; }
+.info-dl div { display: flex; gap: 10px; padding: 5px 0; border-bottom: 1px solid var(--border-2); font-size: 13px; }
+.info-dl dt { width: 86px; color: var(--muted); font-weight: 600; flex-shrink: 0; }
+.info-dl dd { margin: 0; }
+.move-form label { display: block; font-size: 12px; font-weight: 600; color: var(--text-2); margin-bottom: 10px; }
+.move-form select { width: 100%; margin-top: 4px; border: 1px solid var(--border); border-radius: 4px;
+  font: inherit; font-size: 13px; padding: 6px 8px; }
+.modal-actions { display: flex; gap: 8px; justify-content: flex-end; }

@@ -9,12 +9,12 @@ from bleach.css_sanitizer import CSSSanitizer
 
 _ALLOWED_TAGS = [
     "a", "abbr", "article", "aside", "b", "blockquote", "br", "caption", "cite",
-    "code", "col", "colgroup", "dd", "del", "div", "dl", "dt", "em", "figcaption",
-    "figure", "footer", "h1", "h2", "h3", "h4", "h5", "h6", "header", "hr", "i",
-    "img", "ins", "kbd", "li", "mark", "ol", "p", "pre", "q", "s", "samp",
-    "section", "small", "source", "span", "strong", "sub", "sup", "table",
-    "tbody", "td", "tfoot", "th", "thead", "tr", "u", "ul", "var", "video",
-    "audio", "iframe", "font",
+    "code", "col", "colgroup", "dd", "del", "details", "div", "dl", "dt", "em",
+    "figcaption", "figure", "footer", "h1", "h2", "h3", "h4", "h5", "h6",
+    "header", "hr", "i", "img", "ins", "kbd", "li", "mark", "ol", "p", "pre",
+    "q", "s", "samp", "section", "small", "source", "span", "strong", "sub",
+    "summary", "sup", "table", "tbody", "td", "tfoot", "th", "thead", "tr",
+    "u", "ul", "var", "video", "audio", "iframe", "font", "nav",
 ]
 
 _CSS = CSSSanitizer(
@@ -32,8 +32,8 @@ _CSS = CSSSanitizer(
 )
 
 _ALLOWED_ATTRS = {
-    "*": ["class", "style", "title", "id", "dir"],
-    "a": ["href", "target", "rel", "name"],
+    "*": ["class", "style", "title", "id", "dir", "data-ic", "data-toc"],
+    "a": ["href", "target", "rel", "name", "id"],
     "img": ["src", "alt", "width", "height", "loading"],
     "td": ["colspan", "rowspan", "width", "height", "valign"],
     "th": ["colspan", "rowspan", "width", "height", "valign", "scope"],
@@ -182,3 +182,96 @@ def avatar_color(name: str) -> str:
 
 def avatar_initial(name: str) -> str:
     return (name or "?").strip()[:1] or "?"
+
+
+# ── 컨플루언스 흉내: 헤더 id / 목차 / 인라인 코멘트 ─────────────
+_H_TAG = re.compile(r"<h([1-6])([^>]*)>(.*?)</h\1>", re.S)
+_TOC_PH = re.compile(r'<div class="wiki-toc"[^>]*>\s*</div>')
+
+
+def _slug(s: str) -> str:
+    s = re.sub(r"[^0-9a-z가-힣ㄴㅁㅂㄷㄹㅅㅈㅊㅋㅌㅍㅎ\-_ ]", "", (s or "").lower())
+    s = re.sub(r"\s+", "-", s.strip())
+    return s[:60] or "h"
+
+
+def ensure_heading_ids(html: str) -> str:
+    """모든 헤더에 id 부여 (목차/앵커용)."""
+    seen: dict[str, int] = {}
+
+    def rep(m):
+        lvl, attrs, inner = m.group(1), m.group(2), m.group(3)
+        if re.search(r"\sid=", attrs):
+            return m.group(0)
+        text = _TAG.sub("", inner)
+        base = _slug(unescape(text))
+        seen[base] = seen.get(base, 0) + 1
+        sid = base if seen[base] == 1 else f"{base}-{seen[base]}"
+        return f"<h{lvl}{attrs} id=\"{sid}\">{inner}</h{lvl}>"
+
+    return _H_TAG.sub(rep, html)
+
+
+def fill_toc(html: str) -> str:
+    """<div class="wiki-toc"></div> 자리살에 헤더 목차 내기."""
+    if 'class="wiki-toc"' not in html:
+        return html
+    items = []
+    for m in _H_TAG.finditer(html):
+        lvl = int(m.group(1))
+        inner = m.group(3)
+        text = unescape(_TAG.sub("", inner)).strip()
+        am = re.search(r'\sid="([^"]+)"', m.group(2))
+        sid = am.group(1) if am else _slug(text)
+        items.append((lvl, sid, text))
+    if not items:
+        return _TOC_PH.sub('<nav class="wiki-toc"><div class="wiki-toc-title">목차</div></nav>', html, count=1)
+    rows = "".join(
+        f'<li class="lvl{lv}"><a href="#{sid}">{esc(tx)}</a></li>' for lv, sid, tx in items
+    )
+    nav = f'<nav class="wiki-toc"><div class="wiki-toc-title">목차</div><ul>{rows}</ul></nav>'
+    return _TOC_PH.sub(nav, html, count=1)
+
+
+def wrap_inline(html: str, ics) -> str:
+    """인라인 코멘트 앵커(앞/뒤/선택 텍스트) 찾아 본문에 <span class="ic"> 씌우기.
+
+    ics: anchor_pre/anchor_post/anchor_sel/resolved/id 속성 객체.
+    """
+    parts = re.split(r"(<[^>]+>)", html)
+    for ic in ics:
+        sel = ic.anchor_sel or ""
+        if not sel:
+            continue
+        plain = "".join(p for i, p in enumerate(parts) if i % 2 == 0)
+        idx = plain.find(sel)
+        if idx < 0:
+            continue
+        pre = (ic.anchor_pre or "")[-40:]
+        if pre and not plain[max(0, idx - 90):idx].endswith(pre[-20:]):
+            # 앵커가 살짝 어긋나면 그냥 진행 (첫 일치)
+            pass
+        start, end = idx, idx + len(sel)
+        done = " ic-done" if getattr(ic, "resolved", False) else ""
+        out = []
+        pos = 0
+        for i, p in enumerate(parts):
+            if i % 2 == 1:
+                out.append(p)
+                continue
+            ps, pe = pos, pos + len(p)
+            pos = pe
+            if pe <= start or ps >= end:
+                out.append(p)
+                continue
+            a = max(start, ps) - ps
+            b = min(end, pe) - ps
+            mid = p[a:b]
+            out.append(p[:a] + f'<span class="ic{done}" data-ic="{ic.id}">{mid}</span>' + p[b:])
+        html = "".join(out)
+        parts = re.split(r"(<[^>]+>)", html)
+    return html
+
+
+def words(text: str) -> int:
+    return len((text or "").split())

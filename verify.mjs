@@ -337,18 +337,20 @@ try {
   txt = await bodyText();
   check("셀렉터 전환", txt.includes("테스트 스페이스"));
 
-  /* ── 15. 트리 정렬 (▲) ── */
+  /* ── 15. 트리 정렬 (▲) — 표와이미지 행Explicit, 제자리면 루프 ── */
   await goto("/spaces/DEV");
-  await page.$eval(".tree-panel [data-reorder][data-dir=up]", (b) => {
-    const row = b.closest(".pt-row");
-    if (row && row.textContent.includes("표와 이미지")) b.click();
-    else {
-      const all = [...document.querySelectorAll(".tree-panel [data-reorder][data-dir=up]")];
-      all.find((x) => x.closest(".pt-row").textContent.includes("표와 이미지"))?.click();
-    }
-  });
-  await page.waitForNavigation({ waitUntil: "domcontentloaded" });
-  const firstTitle = await page.$eval(".tree-panel .ptree > li .pt-title", (a) => a.textContent);
+  let firstTitle = "";
+  for (let k = 0; k < 3; k++) {
+    firstTitle = await page.$eval(".tree-panel .ptree > li .pt-title", (a) => a.textContent);
+    if (firstTitle.includes("표와 이미지")) break;
+    await page.evaluate(() => {
+      const row = [...document.querySelectorAll(".tree-panel .pt-row")]
+        .find((r) => r.textContent.includes("표와 이미지"));
+      const up = row && row.querySelector('[data-reorder][data-dir="up"]');
+      if (up) up.click();
+    });
+    await page.waitForNavigation({ waitUntil: "domcontentloaded" });
+  }
   check("정렬 — 표와이미지가 위로", firstTitle.includes("표와 이미지"), firstTitle.trim());
 
   /* ── 16. 하정 — 테스트 페이지 삭제 ── */
@@ -362,6 +364,174 @@ try {
   const liLeft = await page.$$eval(".tree-panel .ptree li", (l) => l.length);
   txt = await bodyText();
   check("삭제 — 트리에서 사라짐", liLeft === 0 && !txt.includes("하위 페이지"), `li=${liLeft}`);
+
+  /* ── 16.5 컨플루언스 갭: 슬래시/목차/펼침/패널/인라인/이동/트리dnd/이름/정보/버전 ── */
+  await goto("/pages/2/edit");
+  await page.waitForSelector(".tox-edit-area__iframe", { timeout: 9000 });
+  await page.waitForFunction(() => window.tinymce && tinymce.get("body").initialized);
+  const edb = await (await page.$(".tox-edit-area__iframe")).boundingBox();
+  await page.mouse.click(edb.x + edb.width / 2, edb.y + edb.height - 50);
+  await page.keyboard.press("End");
+  await page.keyboard.type("/");
+  await page.waitForSelector(".slashmenu .srow", { timeout: 2500 });
+  check("슬래시 메뉴", true);
+  await shot("17-slash");
+  await page.keyboard.type("표");
+  await new Promise((r) => setTimeout(r, 200));
+  await page.keyboard.press("Enter");
+  await new Promise((r) => setTimeout(r, 350));
+  const tbls = await page.evaluate(() => (tinymce.get("body").getContent().match(/<table/gi) || []).length);
+  check("슬래시 — 표 삽입", tbls >= 2, `tables=${tbls}`);
+  await page.keyboard.type("/목차");
+  await page.waitForSelector(".slashmenu .srow", { timeout: 2000 });
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("/펼침");
+  await page.waitForSelector(".slashmenu .srow", { timeout: 2000 });
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("/주의");
+  await page.waitForSelector(".slashmenu .srow", { timeout: 2000 });
+  await page.keyboard.press("Enter");
+  await clickNav("#editor-form .page-actions button[type=submit]");
+  await goto("/pages/2");
+  let bhv = await bodyHtml();
+  check("뷰 — 목차", bhv.includes("wiki-toc") && bhv.includes("<nav"));
+  check("뷰 — 펼침", bhv.includes("<details>"));
+  check("뷰 — 주의 패널", bhv.includes("wiki-callout"));
+  await shot("18-toc-expand");
+
+  /* 인라인 코멘트 — '주황색' 선택 */
+  await goto("/pages/2/edit");
+  await page.waitForSelector(".tox-edit-area__iframe", { timeout: 9000 });
+  await page.waitForFunction(() => window.tinymce && tinymce.get("body").initialized);
+  const selOk = await page.evaluate(() => {
+    const ed = tinymce.get("body");
+    const doc = ed.getDoc();
+    const w = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
+    let n;
+    while ((n = w.nextNode())) {
+      const i = n.textContent.indexOf("주황색");
+      if (i >= 0) {
+        const r = doc.createRange();
+        r.setStart(n, i);
+        r.setEnd(n, i + 3);
+        ed.selection.setRng(r);
+        return true;
+      }
+    }
+    return false;
+  });
+  check("인라인 — 텍스트 선택", selOk);
+  await page.waitForSelector(".icbubble", { timeout: 2500 });
+  check("인라인 — 버블", !!(await page.$(".icbubble")));
+  await page.click(".icbubble");
+  await page.waitForSelector(".icpop textarea", { timeout: 2000 });
+  await page.type(".icpop textarea", "이 색 시연 코멘트");
+  await page.click(".icpop .icok");
+  await new Promise((r) => setTimeout(r, 600));
+  await clickNav("#editor-form .page-actions button[type=submit]");
+  await goto("/pages/2");
+  bhv = await bodyHtml();
+  check("인라인 — 마커", bhv.includes("data-ic="));
+  check("인라인 — 패널", bhv.includes("이 색 시연 코멘트"));
+  await shot("19-inline");
+
+  /* 이동 — 팀 위키 → 개발 노트 */
+  const moveOnce = async (spaceName) => {
+    if (!(await page.$(".page-head [data-rowmenu-btn]"))) await goto("/pages/2");
+    await page.click(".page-head [data-rowmenu-btn]");
+    await page.click(".page-head [data-move]");
+    await page.waitForSelector('.modal[data-modal="move"]:not([hidden])', { timeout: 2000 });
+    await new Promise((r) => setTimeout(r, 350));
+    const val = await page.$$eval('.modal[data-modal="move"] [data-move-space] option',
+      (os, name) => (os.find((o) => o.textContent.includes(name)) || {}).value, spaceName);
+    await page.select('.modal[data-modal="move"] [data-move-space]', val);
+    await page.click('.modal[data-modal="move"] .move-form button[type="submit"]');
+    await page.waitForNavigation({ waitUntil: "domcontentloaded" });
+    console.log("   moveOnce(" + spaceName + ") →", page.url());
+  };
+  await moveOnce("팀 위키");
+  txt = await bodyText();
+  check("이동 — 팀 위키", txt.includes("팀 위키"));
+  await shot("20-move");
+  await moveOnce("개발 노트");
+  txt = await bodyText();
+  check("이동 — 복귀", txt.includes("개발 노트"));
+
+  /* 트리 dnd: 표와이미지 → 시작하기 안쪽 → 시작하기 앞 */
+  await goto("/spaces/DEV");
+  const ids = await page.$$eval(".tree-panel .pt-row", (rs) =>
+    rs.map((r) => ({ id: r.dataset.row, t: r.textContent })));
+  const pidOf = (name) => (ids.find((x) => x.t.includes(name)) || {}).id;
+  const pTable = pidOf("표와 이미지");
+  const pStart = pidOf("시작하기");
+  const dnd = async (from, to, frac) => {
+    await page.evaluate(([f, t2, fr]) => {
+      const li = document.querySelector(`li.tli[data-page="${f}"]`);
+      const row = document.querySelector(`.pt-row[data-row="${t2}"]`);
+      const dt = new DataTransfer();
+      li.dispatchEvent(new DragEvent("dragstart", { bubbles: true, dataTransfer: dt }));
+      const r = row.getBoundingClientRect();
+      const y = r.top + r.height * fr;
+      row.dispatchEvent(new DragEvent("dragover", { bubbles: true, dataTransfer: dt, clientY: y }));
+      row.dispatchEvent(new DragEvent("drop", { bubbles: true, dataTransfer: dt, clientY: y }));
+    }, [from, to, frac]);
+    await page.waitForNavigation({ waitUntil: "domcontentloaded" });
+  };
+  await dnd(pTable, pStart, 0.5);
+  const nested = await page.$$eval(`li.tli[data-page="${pStart}"] details .pt-title`,
+    (ts) => ts.map((x) => x.textContent));
+  check("트리 dnd — 안쪽", nested.some((x) => x.includes("표와 이미지")), nested.join(","));
+  await dnd(pTable, pStart, 0.1);
+  const tops = await page.$$eval(
+    ".tree-panel > .ptree > li > summary .pt-title, .tree-panel > .ptree > li > .pt-row .pt-title, .tree-panel > .ptree > li > details > summary .pt-title",
+    (ts) => ts.map((x) => x.textContent.trim()));
+  check("트리 dnd — 밖(앞)", tops[0] && tops[0].includes("표와 이미지"), tops.join(" | "));
+  await shot("21-dnd");
+
+  /* 이름 변경 */
+  await page.click(`li.tli[data-page="${pStart}"] .pt-btn.menu`);
+  await page.click(`li.tli[data-page="${pStart}"] [data-rename]`);
+  await page.waitForSelector(`li.tli[data-page="${pStart}"] input.rename:not([hidden])`, { timeout: 2000 });
+  await page.$eval(`li.tli[data-page="${pStart}"] input.rename`, (i) => { i.value = "시작하기2"; });
+  await page.keyboard.press("Enter");
+  await page.waitForNavigation({ waitUntil: "domcontentloaded" });
+  txt = await bodyText();
+  check("이름 변경", txt.includes("시작하기2"));
+  await page.click(`li.tli[data-page="${pStart}"] .pt-btn.menu`);
+  await page.click(`li.tli[data-page="${pStart}"] [data-rename]`);
+  await page.$eval(`li.tli[data-page="${pStart}"] input.rename`, (i) => { i.value = "시작하기"; });
+  await page.keyboard.press("Enter");
+  await page.waitForNavigation({ waitUntil: "domcontentloaded" });
+  txt = await bodyText();
+  check("이름 되돌리기", txt.includes("시작하기") && !txt.includes("시작하기2"));
+
+  /* 페이지 정보 모달 */
+  await goto("/pages/2");
+  await page.click(".page-head [data-rowmenu-btn]");
+  await page.click("[data-pageinfo]");
+  await page.waitForSelector('.modal[data-modal="info"]:not([hidden])', { timeout: 2000 });
+  const infoTxt = await page.$eval('.modal[data-modal="info"]', (m) => m.textContent);
+  check("페이지 정보", infoTxt.includes("단어") && infoTxt.includes("버전"));
+  await shot("22-info");
+  await page.click('.modal[data-modal="info"] [data-modal-close]');
+
+  /* 히스토리: 메모 칩 / 복원 메모 / 버전 삭제 재번등 */
+  await goto("/pages/2/history");
+  txt = await bodyText();
+  bhv = await bodyHtml();
+  check("히스토리 — 메모 칩", bhv.includes("vsum"));
+  await page.$eval(".version-table tbody tr:nth-child(2) .ver-restore input[name=comment]", (i) => { i.value = "복원 시연"; });
+  await page.click(".version-table tbody tr:nth-child(2) .ver-restore button");
+  await page.waitForNavigation({ waitUntil: "domcontentloaded" });
+  await goto("/pages/2/history");
+  txt = await bodyText();
+  check("복원 — 메모 표시", txt.includes("복원 시연"));
+  const n2 = await page.$$eval(".version-table tbody tr", (r) => r.length);
+  await page.click(".version-table tbody tr:last-child button.btn-danger-ghost");
+  await page.waitForNavigation({ waitUntil: "domcontentloaded" });
+  const n3 = await page.$$eval(".version-table tbody tr", (r) => r.length);
+  check("버전 삭제 — 재번등", n3 === n2 - 1, `${n2}→${n3}`);
+  await shot("23-history");
 
   /* ── 17. 뷰어 권한 ── */
   await loginAs("viewer", "viewer123");

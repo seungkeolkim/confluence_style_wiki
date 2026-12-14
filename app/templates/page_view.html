@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% from 'partials/tree.html' import tree %}
 {% block title %}{{ page.title }}{% endblock %}
 {% block crumbs %}
 <nav class="crumbs">
@@ -9,125 +10,233 @@
 {% endblock %}
 
 {% block content %}
-<div class="page-head">
-  <div>
-    <h1>{{ page.icon }} {{ page.title }}</h1>
-    <p class="page-meta">
-      {{ page.creator.display_name }} 이 만들음 {{ page.created_at | ago }}
-      · 마지막 수정 {{ page.updated_at | ago }}{% if last_editor and last_editor.id != page.creator.id %} — {{ last_editor.display_name }}{% endif %}
-      · <a href="/pages/{{ page.id }}/history">버전 {{ version_count }}</a>
-    </p>
-  </div>
-  <div class="page-actions">
-    {% if role in ('editor', 'admin') %}
-    <a class="btn btn-primary" href="/pages/{{ page.id }}/edit">편집</a>
-    <a class="btn" href="/spaces/{{ space.key }}/pages/new?parent={{ page.id }}">＋ 하위</a>
+<div class="space-layout">
+  <aside class="tree-panel" data-space-key="{{ space.key }}">
+    <div class="tree-head">
+      <span>페이지 트리 <span class="badge">{{ pages|length }}</span></span>
+      <span class="tree-tools">
+        <input class="tree-filter" placeholder="필터" title="트리 필터">
+        <button type="button" data-tree="open" title="모두 펼침">펼침</button>
+        <button type="button" data-tree="close" title="모두 접기">접기</button>
+      </span>
+    </div>
+    {{ tree(by_parent.get(None, []), 0, page, open_ids, by_parent, role) }}
+  </aside>
+
+  <section class="space-main">
+    <div class="page-head">
+      <div>
+        <h1>{{ page.icon }} {{ page.title }}</h1>
+        <p class="page-meta">
+          {{ page.creator.display_name }} 이 만들음 {{ page.created_at | ago }}
+          · 마지막 수정 {{ page.updated_at | ago }}{% if last_editor and last_editor.id != page.creator.id %} — {{ last_editor.display_name }}{% endif %}
+          · <a href="/pages/{{ page.id }}/history">버전 {{ version_count }}</a>
+        </p>
+      </div>
+      <div class="page-actions">
+        {% if role in ('editor', 'admin') %}
+        <a class="btn btn-primary" href="/pages/{{ page.id }}/edit">편집</a>
+        <a class="btn" href="/spaces/{{ space.key }}/pages/new?parent={{ page.id }}">＋ 하위</a>
+        {% endif %}
+        <a class="btn" href="/pages/{{ page.id }}/history">히스토리</a>
+        <span class="rowmenu" data-rowmenu>
+          <button type="button" class="btn" data-rowmenu-btn title="더보기">⋯</button>
+          <span class="rowmenu-pop wide">
+            <button type="button" data-copyurl="{{ request.base_url }}{{ request.url.path }}">⌘ 링크 복사</button>
+            <button type="button" data-pageinfo="1">ℹ 페이지 정보</button>
+            {% if role in ('editor', 'admin') %}
+            <button type="button" data-move="{{ page.id }}">⇄ 이동</button>
+            <button type="button" data-copy="{{ page.id }}">⧉ 복사</button>
+            {% endif %}
+            <a href="/pages/{{ page.id }}/history">🕘 버전 히스토리</a>
+            {% if role in ('editor', 'admin') %}
+            <span class="sep"></span>
+            <button type="button" data-del="{{ page.id }}" class="danger">🗑 삭제</button>
+            {% endif %}
+          </span>
+        </span>
+      </div>
+    </div>
+
+    <div class="labels">
+      {% for lb in labels %}
+      <span class="label-chip">
+        <a href="/search?label={{ lb.name | urlencode }}">#{{ lb.name }}</a>
+        {% if role in ('editor', 'admin') %}
+        <form method="post" action="/pages/{{ page.id }}/labels/{{ lb.id }}/delete" class="inline">
+          <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
+          <button class="label-x" type="button" title="라벨 지우기" onclick="this.form.submit()">×</button>
+        </form>
+        {% endif %}
+      </span>
+      {% endfor %}
+      {% if role in ('editor', 'admin') %}
+      <form method="post" action="/pages/{{ page.id }}/labels" class="label-form">
+        <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
+        <input name="name" placeholder="라벨 +" maxlength="50">
+        <button class="btn btn-sm" type="submit">붙이기</button>
+      </form>
+      {% endif %}
+    </div>
+
+    <article class="wiki-content" id="wiki-body">
+      {{ body_view | safe }}
+    </article>
+
+    {% if children %}
+    <section class="subpages">
+      <h3 class="sec-title">하위 페이지 <span class="badge">{{ children|length }}</span></h3>
+      <ul>
+        {% for c in children %}
+        <li>
+          <a href="/pages/{{ c.id }}">{{ c.icon }} {{ c.title }}</a>
+          <span class="muted">{{ c.updated_at | ago }}</span>
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
     {% endif %}
-    <a class="btn" href="/pages/{{ page.id }}/history">히스토리</a>
-    <button class="btn" type="button" data-copy-url="{{ request.base_url }}{{ request.url.path }}" data-copy-label="링크 복사">링크 복사</button>
-  </div>
-</div>
 
-<div class="labels">
-  {% for lb in labels %}
-  <span class="label-chip">
-    <a href="/search?label={{ lb.name | urlencode }}">#{{ lb.name }}</a>
-    {% if role in ('editor', 'admin') %}
-    <form method="post" action="/pages/{{ page.id }}/labels/{{ lb.id }}/delete" class="inline">
-      <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
-      <button class="label-x" type="button" title="라벨 지우기" onclick="this.form.submit()">×</button>
-    </form>
-    {% endif %}
-  </span>
-  {% endfor %}
-  {% if role in ('editor', 'admin') %}
-  <form method="post" action="/pages/{{ page.id }}/labels" class="label-form">
-    <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
-    <input name="name" placeholder="라벨 +" maxlength="50">
-    <button class="btn btn-sm" type="submit">붙이기</button>
-  </form>
-  {% endif %}
-</div>
-
-<article class="wiki-content">
-  {{ page.body_html | safe }}
-</article>
-
-{% if children %}
-<section class="subpages">
-  <h3 class="sec-title">하위 페이지 <span class="badge">{{ children|length }}</span></h3>
-  <ul>
-    {% for c in children %}
-    <li>
-      <a href="/pages/{{ c.id }}">{{ c.icon }} {{ c.title }}</a>
-      <span class="muted">{{ c.updated_at | ago }}</span>
-    </li>
-    {% endfor %}
-  </ul>
-</section>
-{% endif %}
-
-<section class="panel" id="attachments">
-  <h3>📎 첨부파일 <span class="badge">{{ attachments|length }}</span></h3>
-  {% if role in ('editor', 'admin') %}
-  <form method="post" action="/pages/{{ page.id }}/attachments" enctype="multipart/form-data" class="attach-upload">
-    <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
-    <input type="file" name="files" multiple>
-    <button class="btn btn-sm" type="submit">올리기</button>
-  </form>
-  {% endif %}
-  {% if attachments %}
-  <table class="table">
-    <thead><tr><th>파일</th><th>크기</th><th>올린이</th><th>시각</th><th></th></tr></thead>
-    <tbody>
-    {% for a in attachments %}
-      <tr>
-        <td><a href="/attachments/{{ a.id }}">📄 {{ a.filename }}</a></td>
-        <td class="muted">{{ a.size | hsize }}</td>
-        <td class="muted">{{ a.uploader.display_name }}</td>
-        <td class="muted">{{ a.created_at | ago }}</td>
-        <td>
-          {% if role == 'admin' or a.uploaded_by == user.id %}
-          <form method="post" action="/attachments/{{ a.id }}/delete" class="inline" data-confirm="{{ a.filename }} 을(를) 지울까?">
+    <section class="panel" id="inline">
+      <h3>〰 인라인 코멘트 <span class="badge">{{ inline_comments|length }}</span></h3>
+      {% for ic in inline_comments %}
+      <div class="comment ic-row {{ 'done' if ic.resolved }}">
+        <span class="avatar" style="background: {{ ic.author.display_name | avatarcolor }}">{{ ic.author.display_name | initial }}</span>
+        <div class="comment-body">
+          <div class="comment-head"><strong>{{ ic.author.display_name }}</strong> · {{ ic.created_at | ago }}
+            <q class="ic-quote">{{ ic.anchor_sel }}</q>
+          </div>
+          <div>{{ ic.body | autolink }}</div>
+        </div>
+        <span class="ic-ops">
+          <button type="button" class="btn btn-sm" data-jump-ic="{{ ic.id }}">본문으로</button>
+          {% if role == 'admin' or ic.author_id == user.id %}
+          <form method="post" action="/inline-comments/{{ ic.id }}/resolve" class="inline">
+            <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
+            <button class="btn btn-sm" type="submit">{{ '재오픈' if ic.resolved else '해결' }}</button>
+          </form>
+          <form method="post" action="/inline-comments/{{ ic.id }}/delete" class="inline" data-confirm="인라인 코멘트를 지울까?">
             <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
             <button class="btn btn-sm btn-danger-ghost" type="submit">삭제</button>
           </form>
           {% endif %}
-        </td>
-      </tr>
-    {% endfor %}
-    </tbody>
-  </table>
-  {% else %}
-  <p class="muted">첨부파일 없어.{% if role in ('editor', 'admin') %} 에디터의 이미지 버튼으로 넣거나 위 패널로 올려봐.{% endif %}</p>
-  {% endif %}
-</section>
+        </span>
+      </div>
+      {% else %}
+      <p class="muted">본문에서 글자 선택 → 💬 버블로 달아봐.</p>
+      {% endfor %}
+    </section>
 
-<section class="panel" id="comments">
-  <h3>💬 코멘트 <span class="badge">{{ comments|length }}</span></h3>
-  {% for c in comments %}
-  <div class="comment">
-    <span class="avatar" style="background: {{ c.author.display_name | avatarcolor }}">{{ c.author.display_name | initial }}</span>
-    <div class="comment-body">
-      <div class="comment-head"><strong>{{ c.author.display_name }}</strong> · {{ c.created_at | ago }}</div>
-      <div>{{ c.body | autolink }}</div>
-    </div>
-    {% if role == 'admin' or c.author_id == user.id %}
-    <form method="post" action="/comments/{{ c.id }}/delete" class="inline" data-confirm="코멘트를 지울까?">
-      <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
-      <button class="btn btn-sm btn-danger-ghost" type="submit">삭제</button>
-    </form>
-    {% endif %}
+    <section class="panel" id="attachments">
+      <h3>📎 첨부파일 <span class="badge">{{ attachments|length }}</span></h3>
+      {% if role in ('editor', 'admin') %}
+      <form method="post" action="/pages/{{ page.id }}/attachments" enctype="multipart/form-data" class="attach-upload">
+        <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
+        <input type="file" name="files" multiple>
+        <button class="btn btn-sm" type="submit">올리기</button>
+      </form>
+      {% endif %}
+      {% if attachments %}
+      <table class="table">
+        <thead><tr><th>파일</th><th>크기</th><th>올린이</th><th>시각</th><th></th></tr></thead>
+        <tbody>
+        {% for a in attachments %}
+          <tr>
+            <td><a href="/attachments/{{ a.id }}">📄 {{ a.filename }}</a></td>
+            <td class="muted">{{ a.size | hsize }}</td>
+            <td class="muted">{{ a.uploader.display_name }}</td>
+            <td class="muted">{{ a.created_at | ago }}</td>
+            <td>
+              {% if role == 'admin' or a.uploaded_by == user.id %}
+              <form method="post" action="/attachments/{{ a.id }}/delete" class="inline" data-confirm="{{ a.filename }} 을(를) 지울까?">
+                <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
+                <button class="btn btn-sm btn-danger-ghost" type="submit">삭제</button>
+              </form>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <p class="muted">첨부파일 없어.{% if role in ('editor', 'admin') %} 에디터의 이미지 버튼으로 넣거나 위 패널로 올려봐.{% endif %}</p>
+      {% endif %}
+    </section>
+
+    <section class="panel" id="comments">
+      <h3>💬 코멘트 <span class="badge">{{ comments|length }}</span></h3>
+      {% for c in comments %}
+      <div class="comment">
+        <span class="avatar" style="background: {{ c.author.display_name | avatarcolor }}">{{ c.author.display_name | initial }}</span>
+        <div class="comment-body">
+          <div class="comment-head"><strong>{{ c.author.display_name }}</strong> · {{ c.created_at | ago }}</div>
+          <div>{{ c.body | autolink }}</div>
+        </div>
+        {% if role == 'admin' or c.author_id == user.id %}
+        <form method="post" action="/comments/{{ c.id }}/delete" class="inline" data-confirm="코멘트를 지울까?">
+          <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
+          <button class="btn btn-sm btn-danger-ghost" type="submit">삭제</button>
+        </form>
+        {% endif %}
+      </div>
+      {% else %}
+      <p class="muted">첫 코멘트를 달아봐.</p>
+      {% endfor %}
+      <form method="post" action="/pages/{{ page.id }}/comments" class="comment-box">
+        <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
+        <textarea name="body" rows="3" placeholder="코멘트 — 링크는 저절로 링크가 돼요"></textarea>
+        <div class="comment-box-actions">
+          <button class="btn btn-primary btn-sm" type="submit">등록</button>
+        </div>
+      </form>
+    </section>
+  </section>
+</div>
+
+{#- 페이지 정보 모달 -#}
+<div class="modal" data-modal="info" hidden>
+  <div class="modal-card">
+    <div class="modal-head"><strong>ℹ 페이지 정보</strong>
+      <button type="button" class="modal-x" data-modal-close>×</button></div>
+    <dl class="info-dl">
+      <div><dt>만든이</dt><dd>{{ page.creator.display_name }}</dd></div>
+      <div><dt>만든 시각</dt><dd>{{ page.created_at.strftime('%Y.%m.%d %H:%M') }}</dd></div>
+      <div><dt>마지막 수정</dt><dd>{{ page.updated_at | ago }}{% if last_editor %} · {{ last_editor.display_name }}{% endif %}</dd></div>
+      <div><dt>버전</dt><dd>{{ version_count }}개</dd></div>
+      <div><dt>본문</dt><dd>{{ word_count }}단어</dd></div>
+      <div><dt>라벨</dt><dd>{% for lb in labels %}#{{ lb.name }} {% else %}—{% endfor %}</dd></div>
+      <div><dt>첨부</dt><dd>{{ attachments|length }}개</dd></div>
+      <div><dt>코멘트</dt><dd>{{ comments|length }}개 (인라인 {{ inline_comments|length }})</dd></div>
+      <div><dt>스페이스</dt><dd><a href="/spaces/{{ space.key }}">{{ space.icon }} {{ space.name }}</a></dd></div>
+    </dl>
   </div>
-  {% else %}
-  <p class="muted">첫 코멘트를 달아봐.</p>
-  {% endfor %}
-  <form method="post" action="/pages/{{ page.id }}/comments" class="comment-box">
-    <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
-    <textarea name="body" rows="3" placeholder="코멘트 — 링크는 저절로 링크가 돼요"></textarea>
-    <div class="comment-box-actions">
-      <button class="btn btn-primary btn-sm" type="submit">등록</button>
-    </div>
-  </form>
-</section>
+</div>
+
+{#- 이동 모달 -#}
+{% if role in ('editor', 'admin') %}
+<div class="modal" data-modal="move" hidden>
+  <div class="modal-card">
+    <div class="modal-head"><strong>⇄ 페이지 이동</strong>
+      <button type="button" class="modal-x" data-modal-close>×</button></div>
+    <form method="post" action="/pages/{{ page.id }}/move" class="move-form">
+      <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
+      <p class="muted">‘{{ page.title }}’ 을(를) 어디로?</p>
+      <label>스페이스
+        <select name="space_id" data-move-space>
+          {% for s in side_spaces(request) %}
+          <option value="{{ s.id }}" {{ 'selected' if s.id == space.id }}>{{ s.icon }} {{ s.name }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>상위 페이지
+        <select name="parent_id" data-move-parent><option value="">— 트리 루트 —</option></select>
+      </label>
+      <div class="modal-actions">
+        <button class="btn" type="button" data-modal-close>취소</button>
+        <button class="btn btn-primary" type="submit">이동</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
 {% endblock %}

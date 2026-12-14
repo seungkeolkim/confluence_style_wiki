@@ -85,7 +85,7 @@ class Page(Base):
     creator: Mapped[User] = relationship()
     parent: Mapped["Page | None"] = relationship(remote_side="Page.id")
     children: Mapped[list["Page"]] = relationship(
-        order_by="Page.rank", cascade="all, delete-orphan"
+        order_by="Page.rank", cascade="all, delete-orphan", overlaps="parent"
     )
     versions: Mapped[list["PageVersion"]] = relationship(
         back_populates="page", cascade="all, delete-orphan"
@@ -111,11 +111,31 @@ class PageVersion(Base):
     title: Mapped[str] = mapped_column(String(200))
     body_html: Mapped[str] = mapped_column(Text, default="")
     body_text: Mapped[str] = mapped_column(Text, default="")
-    action: Mapped[str] = mapped_column(String(10), default="create")  # create|update|restore
+    summary: Mapped[str] = mapped_column(Text, default="")  # 변경 메모(복원 메모 포함)
+    action: Mapped[str] = mapped_column(String(10), default="create")  # create|update|restore|move|copy
     author_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
 
     page: Mapped[Page] = relationship(back_populates="versions")
+    author: Mapped[User] = relationship()
+
+
+class InlineComment(Base):
+    """본문 텍스트에 박히는 인라인 코멘트 (앵커: 앞/뒤 텍스트 + 선택 텍스트)."""
+
+    __tablename__ = "inline_comments"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    page_id: Mapped[int] = mapped_column(ForeignKey("pages.id"), index=True)
+    author_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    anchor_pre: Mapped[str] = mapped_column(Text, default="")
+    anchor_post: Mapped[str] = mapped_column(Text, default="")
+    anchor_sel: Mapped[str] = mapped_column(Text)
+    body: Mapped[str] = mapped_column(Text)
+    resolved: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+
+    page: Mapped[Page] = relationship()
     author: Mapped[User] = relationship()
 
 

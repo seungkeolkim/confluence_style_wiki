@@ -1,6 +1,6 @@
-/* ── 위키 본문/에디터 공통 콘텐츠 스타일 ─────────────────────
-   에디터 iframe의 body 와 뷰의 .wiki-content 둘 다 커버 */
-body, .wiki-content {
+﻿/* ── 위키 본문/에디터 공통 콘텐츠 스타일 ─────────────────────
+   에디터 iframe의 #tox 와 뷰의 .wiki-content 둘 다 커버 */
+#tox, .wiki-content {
   font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Segoe UI",
                "Noto Sans KR", "Malgun Gothic", "Helvetica Neue", sans-serif;
   font-size: 15px;
@@ -8,66 +8,82 @@ body, .wiki-content {
   color: #172b4d;
   word-break: break-word;
 }
-body { margin: 10px 12px; background: #fff; }
+#tox { margin: 10px 12px; background: #fff; }
 
-.wiki-content p, body p { margin: .55em 0; }
-.wiki-content h1, body h1 { font-size: 1.85em; margin: .9em 0 .4em; letter-spacing: -.3px; }
-.wiki-content h2, body h2 { font-size: 1.45em; margin: 1em 0 .4em; letter-spacing: -.2px; }
-.wiki-content h3, body h3 { font-size: 1.2em;  margin: 1em 0 .35em; }
-.wiki-content h4, body h4 { font-size: 1.05em; margin: .9em 0 .3em; }
-.wiki-content h5, body h5, .wiki-content h6, body h6 { font-size: .95em; margin: .8em 0 .3em; }
+.wiki-content p, #tox p { margin: .55em 0; }
+.wiki-content h1, #tox h1 { font-size: 1.85em; margin: .9em 0 .4em; letter-spacing: -.3px; }
+.wiki-content h2, #tox h2 { font-size: 1.45em; margin: 1em 0 .4em; letter-spacing: -.2px; }
+.wiki-content h3, #tox h3 { font-size: 1.2em;  margin: 1em 0 .35em; }
+.wiki-content h4, #tox h4 { font-size: 1.05em; margin: .9em 0 .3em; }
+.wiki-content h5, #tox h5, .wiki-content h6, #tox h6 { font-size: .95em; margin: .8em 0 .3em; }
 
-.wiki-content a, body a { color: #1d6fdc; text-decoration: none; }
-.wiki-content a:hover, body a:hover { text-decoration: underline; }
+.wiki-content a, #tox a { color: #1d6fdc; text-decoration: none; }
+.wiki-content a:hover, #tox a:hover { text-decoration: underline; }
 
-.wiki-content strong, body strong, .wiki-content b, body b { font-weight: 700; }
-.wiki-content em, body em, .wiki-content i, body i { font-style: italic; }
-.wiki-content u, body u { text-decoration: underline; }
-.wiki-content s, body s, .wiki-content del, body del { text-decoration: line-through; }
-.wiki-content small, body small { font-size: .85em; color: #626f86; }
-.wiki-content mark, body mark { background: #fff0b3; }
+.wiki-content strong, #tox strong, .wiki-content b, #tox b { font-weight: 700; }
+.wiki-content em, #tox em, .wiki-content i, #tox i { font-style: italic; }
+.wiki-content u, #tox u { text-decoration: underline; }
+.wiki-content s, #tox s, .wiki-content del, #tox del { text-decoration: line-through; }
+.wiki-content small, #tox small { font-size: .85em; color: #626f86; }
+.wiki-content mark, #tox mark { background: #fff0b3; }
 
-.wiki-content code, body code {
+.wiki-content code, #tox code {
   font-family: "D2 Coding", "SFMono-Regular", Consolas, "Courier New", monospace;
   font-size: .87em; background: #f4f5f7; border-radius: 3px; padding: 1.5px 5px;
 }
-.wiki-content pre, body pre {
+.wiki-content pre, #tox pre {
   background: #f7f8f9; border: 1px solid #e9ebee;
   border-radius: 4px; padding: 10px 13px; overflow: auto; margin: .7em 0;
 }
-.wiki-content pre code, body pre code { background: none; padding: 0; font-size: .86em; }
+.wiki-content pre code, #tox pre code { background: none; padding: 0; font-size: .86em; }
 
-.wiki-content blockquote, body blockquote {
+.wiki-content blockquote, #tox blockquote {
   margin: .8em 0; padding: .15em 0 .15em 14px;
   border-left: 3px solid #dfe1e6; color: #44546f;
 }
-.wiki-content blockquote p, body blockquote p { margin: .3em 0; }
+.wiki-content blockquote p, #tox blockquote p { margin: .3em 0; }
 
-.wiki-content table, body table {
+.wiki-content table, #tox table {
   border-collapse: collapse; width: 100%; margin: .7em 0; table-layout: auto;
 }
-.wiki-content td, .wiki-content th, body td, body th {
+.wiki-content td, .wiki-content th, #tox td, #tox th {
   border: 1px solid #dfe1e6; padding: 6px 9px; text-align: left; vertical-align: top;
 }
-.wiki-content th, body th { background: #f9fafb; font-weight: 700; }
-.wiki-content caption, body caption { caption-side: bottom; font-size: .85em; color: #626f86; padding-top: 4px; }
+.wiki-content th, #tox th { background: #f9fafb; font-weight: 700; }
+.wiki-content caption, #tox caption { caption-side: bottom; font-size: .85em; color: #626f86; padding-top: 4px; }
 
-.wiki-content img, body img { max-width: 100%; height: auto; }
-.wiki-content figure, body figure { margin: .8em 0; }
-.wiki-content figcaption, body figcaption {
+.wiki-content img, #tox img { max-width: 100%; height: auto; }
+.wiki-content figure, #tox figure { margin: .8em 0; }
+.wiki-content figcaption, #tox figcaption {
   color: #626f86; font-size: .85em; margin-top: 5px; text-align: center;
 }
 
-.wiki-content hr, body hr { border: 0; border-top: 1px solid #dfe1e6; margin: 1.2em 0; }
-.wiki-content ul, .wiki-content ol, body ul, body ol { margin: .5em 0; padding-left: 26px; }
-.wiki-content li, body li { margin: .2em 0; }
-.wiki-content dl, body dl { margin: .5em 0; }
-.wiki-content dd, body dd { margin-left: 1.4em; }
+.wiki-content hr, #tox hr { border: 0; border-top: 1px solid #dfe1e6; margin: 1.2em 0; }
+.wiki-content ul, .wiki-content ol, #tox ul, #tox ol { margin: .5em 0; padding-left: 26px; }
+.wiki-content li, #tox li { margin: .2em 0; }
+.wiki-content dl, #tox dl { margin: .5em 0; }
+.wiki-content dd, #tox dd { margin-left: 1.4em; }
 
-.wiki-content iframe, .wiki-content video, body iframe, body video {
+.wiki-content iframe, .wiki-content video, #tox iframe, #tox video {
   max-width: 100%; border-radius: 4px;
 }
-.wiki-content kbd, body kbd {
+.wiki-content kbd, #tox kbd {
   font-family: Consolas, monospace; font-size: .82em; background: #f4f5f7;
   border: 1px solid #dfe1e6; border-bottom-width: 2px; border-radius: 4px; padding: 0 5px;
 }
+
+/* ── 에디터 내부(iframe) 블록 스타일 ── */
+.wiki-callout, #tox .wiki-callout { display: flex; gap: 8px; align-items: flex-start; border-radius: 6px;
+  padding: 10px 14px; margin: .7em 0; border: 1px solid; }
+.wiki-callout p { margin: 0; }
+.wiki-info { background: #e9f2ff; border-color: #b3d4ff; }
+.wiki-warn { background: #ffebe6; border-color: #f5c6bd; }
+.wiki-tip { background: #e3fced; border-color: #abf5cf; }
+.wiki-toc { border: 1px solid #dfe1e6; border-radius: 6px; padding: 10px 14px; margin: .8em 0; background: #fcfcfd; }
+.wiki-toc-title { font-size: 12px; font-weight: 700; color: #626f86; margin-bottom: 4px; }
+.wiki-status { display: inline-block; background: #e3fced; color: #216e4e; border-radius: 10px; padding: 1px 9px; font-size: 12px; font-weight: 600; }
+.file-chip { display: inline-flex; align-items: center; gap: 5px; border: 1px solid #dfe1e6; border-radius: 6px;
+  padding: 4px 10px; background: #fafbfc; text-decoration: none; color: #172b4d; font-size: 13px; }
+.mention { color: #1d6fdc; background: #e9f2ff; border-radius: 3px; padding: 0 4px; font-weight: 600; }
+span.ic { background: #fff0b3; border-bottom: 2px dotted #b38600; border-radius: 2px; }
+span.ic-done { background: #e9f2ff; opacity: .55; }

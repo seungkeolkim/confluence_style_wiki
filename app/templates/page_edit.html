@@ -31,6 +31,7 @@
       {% endfor %}
     </select>
     <input name="labels" value="{{ label_names }}" class="labels-input" placeholder="라벨 (쉼표로 구분)">
+    <input name="comment" class="comment-input" placeholder="변경 메모 (히스토리에 표시)" maxlength="80">
     <span class="muted editor-vercount">현재 버전 {{ version_count }}</span>
   </div>
 
@@ -51,9 +52,15 @@
 {% endif %}
 
 <p class="editor-hint">
-  💡 이미지는 에디터 <b>이미지</b> 버튼(또는 붙여넣기)으로 업로드 — 이 페이지 첨부파일로 저장되고 인라인 표시 돼.
-  표는 <b>표</b> 버튼, 폰트 크기/색상은 <b>fontsize·forecolor</b>. 저장하면 새 버전이 생겨요.
+  💡 <b>/</b> 로 슬래시 메뉴(제목·표·이미지·코드·목차·펼침·패널…) · <b>@</b> 로 멘션 ·
+  이미지 버튼(또는 붙여넣기)으로 업로드 — 표는 <b>표</b> 버튼, 폰트·색상은 툴바.
+  저장하면 새 버전이 생겨요.
 </p>
+
+{#- 슬래시 메뉴가 쓰는 파일 픽커 -#}
+<input type="file" id="slash-image" accept="image/*" hidden>
+<input type="file" id="slash-file" hidden>
+<span hidden data-users='{{ members | tojson }}'></span>
 {% endblock %}
 
 {% block scripts %}

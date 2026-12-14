@@ -1,5 +1,5 @@
-/* ── TinyMCE 초기화 — 컨플루언스 에디터 느낌 ──
-   페이지 편집기(#body)에서만 로드 (page_edit.html 의 scripts 블록) */
+/* ── TinyMCE — 컨플루언스 에디터 흉내 ─────────────────────────
+   슬래시 메뉴(/) · 멘션(@) · 인라인 코멘트 버블 · 표/이미지 도구 */
 (function () {
   "use strict";
   var form = document.getElementById("editor-form");
@@ -8,7 +8,13 @@
   var PAGE_ID = form.dataset.pageId;
   var CSRF = (document.querySelector('meta[name="csrf-token"]') || {}).content || "";
   var ta = document.getElementById("body");
-  if (ta) ta.style.visibility = "visible"; /* CSS 히든 해제 — tinymce 실패해도 원시 textarea로 저장 가능 */
+  if (ta) ta.style.visibility = "visible";
+  var USERS = [];
+  try {
+    USERS = JSON.parse(
+      (document.querySelector("[data-users]") || { textContent: "[]" }).textContent || "[]"
+    );
+  } catch (e) { USERS = []; }
 
   var FONT_FORMATS = [
     "기본&'Apple SD Gothic Neo','Malgun Gothic','Segoe UI',sans-serif",
@@ -25,32 +31,36 @@
   ].join(",");
 
   var TEMPLATES = [
-    {
-      title: "회의록",
-      description: "안건·논의·결정 양식",
-      content:
-        "<h2>회의록</h2><p><strong>일시</strong>: <br><strong>참석</strong>: </p>" +
-        "<h3>안건</h3><ol><li>안건 1</li></ol>" +
-        "<h3>논의</h3><p></p>" +
-        "<h3>결정사항</h3><ul><li>결정 1</li></ul>",
-    },
-    {
-      title: "주간 보고",
-      description: "이번 주/다음 주/이슈",
-      content:
-        "<h2>이번 주</h2><ul><li></li></ul>" +
-        "<h2>다음 주</h2><ul><li></li></ul>" +
-        "<h2>이슈·조언</h2><p></p>",
-    },
-    {
-      title: "빈 표 (3×3)",
-      description: "헤더 행 포함",
-      content:
-        "<table><thead><tr><th>열1</th><th>열2</th><th>열3</th></tr></thead>" +
-        "<tbody><tr><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>" +
-        "<tr><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr></tbody></table>",
-    },
+    { title: "회의록", description: "안건·논의·결정 양식",
+      content: "<h2>회의록</h2><p><strong>일시</strong>: <br><strong>참석</strong>: </p><h3>안건</h3><ol><li>안건 1</li></ol><h3>논의</h3><p></p><h3>결정사항</h3><ul><li>결정 1</li></ul>" },
+    { title: "주간 보고", description: "이번 주/다음 주/이슈",
+      content: "<h2>이번 주</h2><ul><li></li></ul><h2>다음 주</h2><ul><li></li></ul><h2>이슈·조언</h2><p></p>" },
+    { title: "빈 표 (3×3)", description: "헤더 행 포함",
+      content: "<table><thead><tr><th>열1</th><th>열2</th><th>열3</th></tr></thead><tbody><tr><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr><tr><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr></tbody></table>" },
   ];
+
+  var TABLE3 =
+    "<table><thead><tr><th>열1</th><th>열2</th><th>열3</th></tr></thead>" +
+    "<tbody><tr><td><br data-mce-bogus=\"1\"/></td><td><br data-mce-bogus=\"1\"/></td><td><br data-mce-bogus=\"1\"/></td></tr>" +
+    "<tr><td><br data-mce-bogus=\"1\"/></td><td><br data-mce-bogus=\"1\"/></td><td><br data-mce-bogus=\"1\"/></td></tr></tbody></table>";
+
+  /* 업로드 — /api/attachments/upload (진행률용 XHR) */
+  function uploadFile(file, onDone) {
+    var fd = new FormData();
+    fd.append("file", file, file.name);
+    fd.append("page_id", PAGE_ID);
+    fd.append("csrf", CSRF);
+    var xhr = new XMLHttpRequest();
+    xhr.withCredentials = true;
+    xhr.onload = function () {
+      var j = {};
+      try { j = JSON.parse(xhr.responseText); } catch (e) {}
+      if (j.location) onDone(j);
+    };
+    xhr.open("POST", "/api/attachments/upload");
+    xhr.setRequestHeader("X-CSRF-Token", CSRF);
+    xhr.send(fd);
+  }
 
   tinymce.init({
     selector: "#body",
@@ -63,7 +73,6 @@
     resize: true,
     menubar: false,
     promotion: false,
-    /* 6.8.6: textcolor/paste/textpattern/lineheight 는 코어 내장 — 플러그인 목록에서 뺀다 */
     plugins:
       "advlist autolink lists link image media codesample table fullscreen " +
       "visualblocks wordcount quickbars template charmap emoticons searchreplace " +
@@ -76,8 +85,7 @@
     toolbar_mode: "wrap",
     toolbar_sticky: true,
     statusbar: true,
-    block_formats:
-      "본문=p; 제목 1=h1; 제목 2=h2; 제목 3=h3; 제목 4=h4; 제목 5=h5",
+    block_formats: "본문=p; 제목 1=h1; 제목 2=h2; 제목 3=h3; 제목 4=h4; 제목 5=h5",
     font_formats: FONT_FORMATS,
     font_size_formats: "10px 12px 13px 14px 16px 18px 20px 24px 28px 36px 48px",
     line_height_formats: "1 1.1 1.2 1.3 1.4 1.5 1.6 1.7 1.8 1.9 2",
@@ -91,26 +99,25 @@
     image_caption: true,
     image_dimensions: true,
     image_advtab: true,
+    image_toolbar: "alignleft aligncenter alignright | imagecaption | altcomment",
+    table_toolbar: "width height | cellprops rowprops | cellvalign cellbackground cellborder | borderwidth",
+    table_appearance_options: true,
+    quickbars_selection_toolbar: "bold italic underline | link | removeformat",
+    quickbars_insert_toolbar:
+      "quickimage quicktable | bold italic | alignleft aligncenter alignright | bullist numlist | blockquote | link",
     entity_encoding: "raw",
     color_map: COLOR_MAP,
     color_cols: 10,
     codesample_languages: [
-      { text: "XML/HTML", value: "xml" },
-      { text: "CSS", value: "css" },
-      { text: "JavaScript", value: "javascript" },
-      { text: "Python", value: "python" },
-      { text: "SQL", value: "sql" },
-      { text: "JSON", value: "json" },
+      { text: "XML/HTML", value: "xml" }, { text: "CSS", value: "css" },
+      { text: "JavaScript", value: "javascript" }, { text: "Python", value: "python" },
+      { text: "SQL", value: "sql" }, { text: "JSON", value: "json" },
       { text: "Bash", value: "bash" },
     ],
     templates: TEMPLATES,
     template_cdate_classes: "cdate",
-    table_appearance_options: true,
-    quickbars_image_toolbar: "altcomment imagecaption | alignleft aligncenter alignright",
-    quickbars_insert_toolbar: "quickimage quicktable | bold italic | alignleft aligncenter alignright | bullist numlist | blockquote | link",
     link_default_target: "",
     file_picker_types: "image media",
-    /* 업로드 — 서버 /api/attachments/upload (XHR 이라 진행률 표시 가능) */
     images_upload_handler: function (blobInfo, progress) {
       return new Promise(function (resolve, reject) {
         var fd = new FormData();
@@ -143,15 +150,314 @@
         xhr.send(fd);
       });
     },
+
     setup: function (ed) {
-      /* 초기화 끝나면 원시 textarea 다시 숨김 */
       ed.on("Init", function () { ta.style.visibility = "hidden"; });
-      /* 저장 직전 최종 내용 반영 (Submit은 대문자 이벤트) */
       ed.on("Submit", function () { ed.save(); });
       ed.on("submit", function () { ed.save(); });
       ed.on("Change", function () {
         var dirty = ed.getContent() !== (ta.value || "");
         document.title = (dirty ? "● " : "") + document.title.replace(/^● /, "");
+      });
+
+      /* ── 슬래시 메뉴 ─────────────────────────────── */
+      var ITEMS = [
+        { k: "본문", d: "일반 문단", ico: "¶", run: function () { block("p"); } },
+        { k: "제목 1", d: "큰 제목", ico: "H1", run: function () { block("h1"); } },
+        { k: "제목 2", d: "섹션 제목", ico: "H2", run: function () { block("h2"); } },
+        { k: "제목 3", d: "소제목", ico: "H3", run: function () { block("h3"); } },
+        { k: "불릿 목록", d: "• 목록", ico: "•", run: function () { ed.execCommand("InsertUnorderedList"); } },
+        { k: "번호 목록", d: "1. 목록", ico: "1.", run: function () { ed.execCommand("InsertOrderedList"); } },
+        { k: "체크 목록", d: "☐ 할 일", ico: "☐", run: function () { ed.insertContent("<ul><li>☐ <br data-mce-bogus=\"1\"/></li></ul>"); } },
+        { k: "인용", d: "인용문", ico: "❝", run: function () { block("blockquote"); } },
+        { k: "코드 블록", d: "코드", ico: "{ }", run: function () { block("pre"); } },
+        { k: "표", d: "3×3 헤더 표", ico: "⊞", run: function () { ed.insertContent(TABLE3); focusFirstCell(); } },
+        { k: "이미지", d: "파일 업로드", ico: "🖼", run: function () { pick("slash-image", "img"); } },
+        { k: "파일 추가", d: "첨부 링크", ico: "📎", run: function () { pick("slash-file", "file"); } },
+        { k: "링크", d: "URL 링크", ico: "🔗", run: function () { clickBtn(/링크/); } },
+        { k: "이모지", d: "이모지 고르기", ico: "🙂", run: function () { clickBtn(/이모지|Emoji/i); } },
+        { k: "날짜", d: "오늘 날짜", ico: "📅", run: function () {
+            var d = new Date();
+            var s = d.getFullYear() + "." + String(d.getMonth() + 1).padStart(2, "0") + "." + String(d.getDate()).padStart(2, "0");
+            ed.insertContent(s + "&nbsp;");
+          } },
+        { k: "펼침", d: "접었다 펴는 섹션", ico: "▸", run: function () {
+            ed.insertContent("<details><summary>펼침 제목</summary><p><br data-mce-bogus=\"1\"/></p></details>");
+          } },
+        { k: "목차", d: "헤더 목차", ico: "≡", run: function () {
+            ed.insertContent("<div class=\"wiki-toc\"></div><p><br data-mce-bogus=\"1\"/></p>");
+          } },
+        { k: "상태", d: "색 배지", ico: "◉", run: function () {
+            ed.insertContent("<span class=\"wiki-status\">상태</span>&nbsp;");
+          } },
+        { k: "정보 패널", d: "💡 강조", ico: "💡", run: function () { callout("info", "💡", "정보"); } },
+        { k: "주의 패널", d: "⚠️ 강조", ico: "⚠️", run: function () { callout("warn", "⚠️", "주의"); } },
+        { k: "팁 패널", d: "✅ 강조", ico: "✅", run: function () { callout("tip", "✅", "팁"); } },
+        { k: "멘션", d: "@ 사람", ico: "@", run: function () { openMention(); } },
+        { k: "회의록", d: "템플릿", ico: "📝", run: function () { ed.insertContent(TEMPLATES[0].content); } },
+        { k: "주간 보고", d: "템플릿", ico: "📊", run: function () { ed.insertContent(TEMPLATES[1].content); } },
+        { k: "빈 표 (3×3)", d: "템플릿", ico: "⊞", run: function () { ed.insertContent(TEMPLATES[2].content); focusFirstCell(); } },
+        { k: "구분선", d: "가로 줄", ico: "—", run: function () { ed.insertContent("<hr>"); } },
+      ];
+
+      function block(name) {
+        var node = ed.selection.getNode();
+        var blk = ed.dom.getParent(node, "H1,H2,H3,H4,H5,P,LI,BLOCKQUOTE,PRE,TD");
+        var open = name === "pre" ? "<pre><code>" : name === "blockquote" ? "<blockquote><p>" : "<" + name + ">";
+        var close = name === "pre" ? "</code></pre>" : name === "blockquote" ? "</p></blockquote>" : "</" + name + ">";
+        if (blk) {
+          var rng = ed.dom.createRng();
+          rng.selectNode(blk);
+          ed.selection.setRng(rng);
+        }
+        ed.insertContent(open + "<br data-mce-bogus=\"1\"/>" + close);
+      }
+      function callout(kind, ico, label) {
+        ed.insertContent("<div class=\"wiki-callout wiki-" + kind + "\">" + ico + " <p><strong>" + label + "</strong> — </p></div>");
+      }
+      function focusFirstCell() {
+        var tables = ed.dom.select("table", ed.getBody());
+        var t = tables[tables.length - 1];
+        var td = t && t.querySelector("td,th");
+        if (td) {
+          var rng = ed.dom.createRng();
+          rng.selectNodeContents(td);
+          rng.collapse(true);
+          ed.selection.setRng(rng);
+        }
+      }
+      function pick(inputId, kind) {
+        var input = document.getElementById(inputId);
+        if (!input) return;
+        input.onchange = function () {
+          var f = input.files && input.files[0];
+          input.value = "";
+          if (!f) return;
+          uploadFile(f, function (j) {
+            if (kind === "img") ed.insertContent("<img src=\"" + j.location + "\" alt=\"" + (j.filename || "") + "\">");
+            else ed.insertContent("<a class=\"file-chip\" href=\"/attachments/" + j.id + "\">📎 " + (j.filename || "파일") + "</a>&nbsp;");
+          });
+        };
+        input.click();
+      }
+      function clickBtn(re) {
+        var b = [].slice.call(ed.container.querySelectorAll(".tox-tbtn")).find(function (x) {
+          return re.test(x.title || x.getAttribute("aria-label") || "");
+        });
+        if (b) b.click();
+      }
+
+      /* 슬래시 메뉴 DOM */
+      var menu = null, query = "", activeI = 0;
+      function closeMenu() {
+        if (menu) { menu.remove(); menu = null; }
+        query = ""; activeI = 0;
+      }
+      function renderMenu(rect) {
+        if (!menu) {
+          menu = document.createElement("div");
+          menu.className = "slashmenu";
+          ed.container.appendChild(menu);
+        }
+        var q = query.toLowerCase();
+        var rows = ITEMS.filter(function (it) {
+          return !q || it.k.toLowerCase().indexOf(q) === 0 || it.d.toLowerCase().indexOf(q) >= 0;
+        }).slice(0, 9);
+        if (!rows.length) { closeMenu(); return; }
+        menu.innerHTML = "";
+        rows.forEach(function (it, i) {
+          var b = document.createElement("button");
+          b.type = "button";
+          b.className = "srow" + (i === activeI ? " on" : "");
+          b.innerHTML = "<span class=\"sico\">" + it.ico + "</span><span class=\"sname\">" + it.k + "</span><span class=\"sdesc\">" + it.d + "</span>";
+          b.onmousedown = function (e) { e.preventDefault(); };
+          b.onclick = function () { closeMenu(); it.run(); };
+          menu.appendChild(b);
+        });
+        var cont = ed.container.getBoundingClientRect();
+        menu.style.left = Math.max(6, rect.left - cont.left) + "px";
+        menu.style.top = rect.bottom - cont.top + 6 + "px";
+      }
+      function openMenu() {
+        var rect = ed.selection.getBoundingClientRect();
+        if (!rect || !rect.width) rect = ed.container.getBoundingClientRect();
+        query = ""; activeI = 0;
+        renderMenu(rect);
+      }
+      ed.on("KeyDown", function (e) {
+        var ke = e.key;
+        if (menu) {
+          if (ke === "Escape") { closeMenu(); return; }
+          if (ke === "ArrowDown") { e.preventDefault(); activeI = (activeI + 1) % Math.min(9, ITEMS.length); renderMenu(ed.selection.getBoundingClientRect()); return; }
+          if (ke === "ArrowUp") { e.preventDefault(); activeI = (activeI - 1 + 9) % 9; renderMenu(ed.selection.getBoundingClientRect()); return; }
+          if (ke === "Enter" || ke === "Tab") {
+            var q = query.toLowerCase();
+            var rows = ITEMS.filter(function (it) {
+              return !q || it.k.toLowerCase().indexOf(q) === 0 || it.d.toLowerCase().indexOf(q) >= 0;
+            }).slice(0, 9);
+            if (rows[activeI]) { e.preventDefault(); var run = rows[activeI].run; closeMenu(); run(); }
+            return;
+          }
+          if (ke === "Backspace") {
+            if (query) { query = query.slice(0, -1); renderMenu(ed.selection.getBoundingClientRect()); }
+            else closeMenu();
+            e.preventDefault();
+            return;
+          }
+          closeMenu();
+        } else if (ke === "/") {
+          openMenu();
+          e.preventDefault();
+        } else if (ke === "@") {
+          var node = ed.selection.getNode();
+          var txt = ed.selection.getText();
+          openMention();
+          e.preventDefault();
+        }
+      });
+
+      /* 입력 문자 캐치 — 한글은 keydown이 아니라 input(insertText)으로 옴.
+         getDoc()는 Init 이후에 산다. */
+      ed.on("Init", function () {
+        ed.getDoc().addEventListener("input", function (ev) {
+          if (!menu) return;
+          var d = ev.data || "";
+          if (!d) return;
+          if (d === " ") { closeMenu(); return; }
+          query += d;
+          activeI = 0;
+          /* 방금 들어간 글짜 지우기 (쿼리만 남긴다) */
+          try {
+            var r = ed.selection.getRng();
+            if (r.startContainer.nodeType === 3 && r.startOffset >= d.length) {
+              r.setStart(r.startContainer, r.startOffset - d.length);
+              r.setEnd(r.startContainer, r.startOffset);
+              r.deleteContents();
+            }
+          } catch (e) {}
+          renderMenu(ed.selection.getBoundingClientRect());
+        });
+      });
+
+      /* 멘션 메뉴 */
+      var umenu = null;
+      function openMention() {
+        if (umenu) { umenu.remove(); umenu = null; }
+        if (!USERS.length) return;
+        umenu = document.createElement("div");
+        umenu.className = "slashmenu mention";
+        var rect = ed.selection.getBoundingClientRect();
+        var cont = ed.container.getBoundingClientRect();
+        umenu.style.left = Math.max(6, rect.left - cont.left) + "px";
+        umenu.style.top = rect.bottom - cont.top + 6 + "px";
+        USERS.forEach(function (u) {
+          var b = document.createElement("button");
+          b.type = "button";
+          b.className = "srow";
+          b.innerHTML = "<span class=\"sico\">@</span><span class=\"sname\">" + u.name + "</span>";
+          b.onmousedown = function (e) { e.preventDefault(); };
+          b.onclick = function () {
+            umenu.remove(); umenu = null;
+            ed.insertContent("<span class=\"mention\">@" + u.name + "</span>&nbsp;");
+          };
+          umenu.appendChild(b);
+        });
+        ed.container.appendChild(umenu);
+        setTimeout(function () {
+          var off = function (ev) {
+            if (umenu && !umenu.contains(ev.target)) { umenu.remove(); umenu = null; }
+            document.removeEventListener("mousedown", off);
+          };
+          document.addEventListener("mousedown", off);
+        }, 0);
+      }
+
+      /* 인라인 코멘트 버블 */
+      var bubble = null, pop = null, scTimer = null;
+      function hideBubble() {
+        if (bubble) { bubble.remove(); bubble = null; }
+        if (pop) { pop.remove(); pop = null; }
+      }
+      function selRanges() {
+        var r = ed.selection.getRng();
+        var body = ed.getBody();
+        var preRng = ed.dom.createRng();
+        preRng.selectNodeContents(body);
+        preRng.setEnd(r.startContainer, r.startOffset);
+        var postRng = ed.dom.createRng();
+        postRng.selectNodeContents(body);
+        postRng.setStart(r.endContainer, r.endOffset);
+        return {
+          sel: selText(),
+          pre: preRng.toString().slice(-40),
+          post: postRng.toString().slice(0, 40),
+        };
+      }
+      function selText() {
+        var s = ed.selection;
+        try {
+          if (s.getRng) return s.getRng().toString();
+        } catch (e) {}
+        return s.getText ? s.getText() : "";
+      }
+      ed.on("SelectionChange", function () {
+        clearTimeout(scTimer);
+        scTimer = setTimeout(function () {
+          var sel = ed.selection;
+          if (!sel || sel.isCollapsed() || !selText().trim()) { hideBubble(); return; }
+          var rect = sel.getBoundingClientRect();
+          if (!rect || !rect.width) { hideBubble(); return; }
+          var cont = ed.container.getBoundingClientRect();
+          if (!bubble) {
+            bubble = document.createElement("button");
+            bubble.type = "button";
+            bubble.className = "icbubble";
+            bubble.textContent = "💬";
+            bubble.title = "인라인 코멘트";
+            ed.container.appendChild(bubble);
+          }
+          bubble.style.left = rect.right - cont.left + 8 + "px";
+          bubble.style.top = rect.bottom - cont.top - 6 + "px";
+          bubble.onclick = function () {
+            if (pop) { pop.remove(); pop = null; return; }
+            var info = selRanges();
+            pop = document.createElement("div");
+            pop.className = "icpop";
+            pop.innerHTML =
+              "<q>" + info.sel.slice(0, 60) + "</q>" +
+              "<textarea rows=\"2\" placeholder=\"코멘트\"></textarea>" +
+              "<div><button type=\"button\" class=\"iccancel\">취소</button>" +
+              "<button type=\"button\" class=\"icok\">등록</button></div>";
+            pop.style.left = bubble.style.left;
+            pop.style.top = rect.bottom - cont.top + 10 + "px";
+            ed.container.appendChild(pop);
+            var ta2 = pop.querySelector("textarea");
+            ta2.focus();
+            pop.querySelector(".iccancel").onclick = function () { pop.remove(); pop = null; };
+            pop.querySelector(".icok").onclick = function () {
+              var body2 = ta2.value.trim();
+              if (!body2) { ta2.focus(); return; }
+              fetch("/pages/" + PAGE_ID + "/inline-comments", {
+                method: "POST",
+                credentials: "same-origin",
+                headers: { "Content-Type": "application/x-www-form-urlencoded", "X-CSRF-Token": CSRF },
+                body: "anchor_pre=" + encodeURIComponent(info.pre) +
+                      "&anchor_post=" + encodeURIComponent(info.post) +
+                      "&anchor_sel=" + encodeURIComponent(info.sel) +
+                      "&body=" + encodeURIComponent(body2),
+              }).then(function (r) { return r.json(); }).then(function (j) {
+                if (j.ok) {
+                  var rng = ed.selection.getRng();
+                  try {
+                    var span = ed.dom.create("span", { class: "ic", "data-ic": j.id });
+                    rng.surroundContents(span);
+                  } catch (e) {}
+                }
+                hideBubble();
+              });
+            };
+          };
+        }, 220);
       });
     },
   });

@@ -3,7 +3,8 @@
 컨플루언스 흉내 위키/협업툴 장난감 서비스. 파이썬(FastAPI+Jinja2), 도커 구동.
 
 ## 상태
-- **구현 완료 + 브라우저 검증 55/55 PASS** (2026-12-14). `docker compose up -d` → <http://127.0.0.1:9088>.
+- **구현 완료 + 브라우저 검증 74/74 PASS** (2026-12-14). `docker compose up -d` → <http://127.0.0.1:9088>.
+- 컨플루언스 갭 채움: 슬래시 메뉴(`/`), `@` 멘션, 인라인 코멘트(버블→마커→해결), 목차/펼침/패널/상태/파일 칩, 트리 드래그앤드롭+필터+행 메뉴, 이동 모달(스페이스×상위), 복사, 이름 인라인 변경, 히스토리 변경 메모+복원 메모+버전 삭제(재번등), 페이지 정보 모달, 뷰 좌측 트리.
 - 데모 계정: `admin/admin123`(전역관리자) · `editor/editor123`(편집자) · `viewer/viewer123`(구경꾼) + 검증 중 생성된 `testuser/test1234`. 시드는 **사용자 0명일 때만** 동작 (`app/seed.py`).
 - git 저장소 있음 (main). 커밋 메시지는 한국어 관례.
 
@@ -53,4 +54,10 @@ docker exec confluence-toy-db psql -U wiki -d wiki -c '\dt'
 - sanitize/템플릿 수정 → 시드 페이지 '표와 이미지'(/pages/2)의 표·색상·이미지가 뷰에서 살아있는지
 - 시드 수정 → 볼륨 삭제 후 재시작으로 재현
 - **verify.mjs 헤드리스 퀴크**: `page.type`은 키 입력이 새서 → `setVal`(입력 후 값 검증+세팅 폴백), `loginAs`는 값 evaluate-세팅. `clickNav`는 클릭 유실(플래시 페이드 레이아웃 시프트) 대비 재시도+`form.requestSubmit()` 폴백. 표 삽입은 대화상자/`insertTable` API가 아니라 **툴바 `테이블` → 계층메뉴(`.tox-collection__item`) → hover → `.tox-insert-table-picker` 그리드**(셀 `aria-label="N columns, M rows"`). 에디터 iframe은 `.tox-edit-area__iframe`, 한국어 확인은 `tinymce.get('body').translate('Bold')==='굵게'`.
+- **슬래시 메뉴 한글**: keydown이 안 옴(insertText 경로) → 에디터 doc의 `input` 이벤트로 쿼리 캐치 + 들어간 글자 되돌리기. `ed.getDoc()`는 Init 이후에만 유효.
+- **히스토리 복원 입력 셀렉터는 `input[name=comment]`** — 행의 첫 input이 csrf라 이름 없이 고르면 토큰을 덮어써서 403.
+- **`/pages/{id}/move`는 라우트 하나만** — 모달(space_id+parent_id)과 구 parent-only 라우트가 겹치면 먼저 등록된 게 잡아당김.
+- **버전 삭제**: `db.delete → flush → 재번등` 순서 (역순이면 unique 충돌 500).
+- **editor.css는 `body`→`#tox` 셀렉터 + base.html 전역 링크** — 뷰(iframe 밖)의 표/콜아웃/목차 스타일 원천. 에디터 iframe body id는 `tox`.
+- **트리 셀렉터**: details 행은 `li > details > summary .pt-title` — `li > summary`로 잡히지 않음.
 - **page_edit 컨텍스트에 `role` 필수** — 삭제 버튼이 `{% if role %}`에 걸려 있음.

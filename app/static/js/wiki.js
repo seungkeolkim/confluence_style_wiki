@@ -88,4 +88,184 @@
     var ta = document.getElementById("body");
     if (ta) ta.style.visibility = "hidden";
   });
+
+  /* ── 행/페이지 메뉴 ────────────────────────────── */
+  function postForm(action, fields, confirmText) {
+    if (confirmText && !window.confirm(confirmText)) return;
+    var f = document.createElement("form");
+    f.method = "post";
+    f.action = action;
+    f.innerHTML =
+      '<input type="hidden" name="csrf" value="' + CSRF + '">' +
+      Object.keys(fields).map(function (k) {
+        return '<input type="hidden" name="' + k + '" value="' + String(fields[k]).replace(/"/g, "&quot;") + '">';
+      }).join("");
+    document.body.appendChild(f);
+    f.submit();
+  }
+
+  var moveCache = null;
+  function fillMoveParent(modal, pageId, spaceKey) {
+    var spaceSel = modal.querySelector("[data-move-space]");
+    var parentSel = modal.querySelector("[data-move-parent]");
+    var build = function () {
+      parentSel.innerHTML = '<option value="">— 트리 루트 —</option>';
+      (moveCache || []).forEach(function (sp) {
+        var og = document.createElement("optgroup");
+        og.label = sp.icon + " " + sp.name;
+        sp.pages.forEach(function (p) {
+          if (String(p.id) === String(pageId)) return;
+          var o = document.createElement("option");
+          o.value = p.id;
+          o.textContent = "— ".repeat(p.depth) + p.title;
+          og.appendChild(o);
+        });
+        parentSel.appendChild(og);
+      });
+    };
+    fetch("/api/spaces-pages.json").then(function (r) { return r.json(); }).then(function (data) {
+      moveCache = data;
+      if (spaceKey) {
+        var hit = data.find(function (s) { return s.key === spaceKey; });
+        if (hit) spaceSel.value = hit.id;
+      }
+      build();
+    });
+  }
+
+  document.addEventListener("click", function (e) {
+    var mb = e.target.closest("[data-rowmenu-btn], .pt-btn.menu");
+    if (mb) {
+      var rm = mb.closest("[data-rowmenu]");
+      var was = rm.classList.contains("open");
+      document.querySelectorAll("[data-rowmenu].open").forEach(function (x) { x.classList.remove("open"); });
+      if (!was) rm.classList.add("open");
+      e.preventDefault();
+      return;
+    }
+    if (!e.target.closest("[data-rowmenu]")) {
+      document.querySelectorAll("[data-rowmenu].open").forEach(function (x) { x.classList.remove("open"); });
+    }
+    var mc = e.target.closest("[data-modal-close]");
+    if (mc) { mc.closest(".modal").hidden = true; return; }
+    if (e.target.classList && e.target.classList.contains("modal")) e.target.hidden = true;
+
+    var pi = e.target.closest("[data-pageinfo]");
+    if (pi) {
+      var mi = document.querySelector('.modal[data-modal="info"]');
+      if (mi) mi.hidden = false;
+      return;
+    }
+    var mv = e.target.closest("[data-move]");
+    if (mv) {
+      var mm = document.querySelector('.modal[data-modal="move"]');
+      if (mm) {
+        mm.hidden = false;
+        fillMoveParent(mm, mv.dataset.move, (mv.closest("[data-space-key]") || {}).dataset && mv.closest("[data-space-key]").dataset.spaceKey);
+      }
+      return;
+    }
+    var ren = e.target.closest("[data-rename]");
+    if (ren) {
+      var row = ren.closest(".pt-row");
+      var inp = row && row.querySelector("input.rename");
+      if (inp) {
+        var link = row.querySelector("a.pt-title");
+        if (link) link.hidden = true;
+        inp.hidden = false;
+        inp.focus();
+        inp.select();
+        var done = false;
+        inp.onkeydown = function (ev) {
+          if (ev.key === "Enter") { ev.preventDefault(); done = true; postForm("/pages/" + ren.dataset.rename + "/rename", { title: inp.value }); }
+          if (ev.key === "Escape") { done = true; inp.hidden = true; if (link) link.hidden = false; }
+        };
+        inp.onblur = function () { if (!done) { done = true; postForm("/pages/" + ren.dataset.rename + "/rename", { title: inp.value }); } };
+      }
+      return;
+    }
+    var cp = e.target.closest("[data-copy]");
+    if (cp) { postForm("/pages/" + cp.dataset.copy + "/copy", {}); return; }
+    var dl = e.target.closest("[data-del]");
+    if (dl) {
+      postForm("/pages/" + dl.dataset.del + "/delete", {},
+        "페이지와 하위 페이지·버전·코멘트·첨부를 다 지워. 갈까?");
+      return;
+    }
+    var ji = e.target.closest("[data-jump-ic]");
+    if (ji) {
+      var span = document.querySelector('.ic[data-ic="' + ji.dataset.jumpIc + '"], .ic[data-ic="' + ji.getAttribute("data-jump-ic") + '"]');
+      if (!span) span = document.querySelector('[data-ic="' + ji.dataset.jumpIc + '"]');
+      if (span) {
+        span.scrollIntoView({ block: "center", behavior: "smooth" });
+        span.classList.add("ic-flash");
+        setTimeout(function () { span.classList.remove("ic-flash"); }, 1500);
+      }
+      return;
+    }
+    var tb = e.target.closest("[data-tree]");
+    if (tb) {
+      var panel = tb.closest(".tree-panel");
+      panel.querySelectorAll("details").forEach(function (d) { d.open = tb.dataset.tree === "open"; });
+    }
+  });
+
+  /* ── 트리 필터 ─────────────────────────────────── */
+  document.addEventListener("input", function (e) {
+    var fi = e.target.closest(".tree-filter");
+    if (!fi) return;
+    var panel = fi.closest(".tree-panel");
+    var q = fi.value.trim().toLowerCase();
+    panel.querySelectorAll("li.tli").forEach(function (li) {
+      var t = li.querySelector(".pt-title");
+      var hit = !q || (t && t.textContent.toLowerCase().indexOf(q) >= 0);
+      li.classList.toggle("hide", !!q && !hit);
+      if (q) {
+        var d = li.querySelector("details");
+        if (d) d.open = !!q;
+      }
+    });
+  });
+
+  /* ── 트리 드래그앤드롭 (이동/정렬) ───────────────── */
+  var dragId = null;
+  function clearZones() {
+    document.querySelectorAll(".pt-row.drop-before, .pt-row.drop-after, .pt-row.drop-inside")
+      .forEach(function (r) { r.classList.remove("drop-before", "drop-after", "drop-inside"); });
+    document.querySelectorAll("li.tli.dragging").forEach(function (l) { l.classList.remove("dragging"); });
+  }
+  document.addEventListener("dragstart", function (e) {
+    var li = e.target.closest("li.tli[draggable]");
+    if (!li) return;
+    dragId = li.dataset.page;
+    li.classList.add("dragging");
+    try {
+      e.dataTransfer.setData("text/plain", dragId);
+      e.dataTransfer.effectAllowed = "move";
+    } catch (err) {}
+  });
+  document.addEventListener("dragend", clearZones);
+  document.addEventListener("dragover", function (e) {
+    var row = e.target.closest(".pt-row");
+    if (!row || !dragId) return;
+    if (row.dataset.row === dragId) return;
+    e.preventDefault();
+    try { e.dataTransfer.dropEffect = "move"; } catch (err) {}
+    var r = row.getBoundingClientRect();
+    var off = (e.clientY - r.top) / r.height;
+    var pos = off < 0.3 ? "before" : off > 0.7 ? "after" : "inside";
+    clearZones();
+    row.classList.add("drop-" + pos);
+  });
+  document.addEventListener("drop", function (e) {
+    var row = e.target.closest(".pt-row");
+    if (!row || !dragId) return;
+    e.preventDefault();
+    var pos = row.classList.contains("drop-inside") ? "inside"
+      : row.classList.contains("drop-after") ? "after" : "before";
+    var sib = row.dataset.row;
+    clearZones();
+    postForm("/pages/" + dragId + "/reorder-to", { sibling_id: sib, pos: pos });
+    dragId = null;
+  });
 })();

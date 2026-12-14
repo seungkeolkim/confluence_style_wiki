@@ -3,7 +3,7 @@ import os
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -21,9 +21,16 @@ from ..deps import (
     role_of,
     space_or_404,
 )
-from ..models import Attachment, Comment, Label, Page, PageVersion, Space, User
+from ..models import Attachment, Comment, InlineComment, Label, Page, PageVersion, Space, SpaceMember, User
 from ..templating import templates
-from ..textutil import html_to_text, sanitize_html
+from ..textutil import (
+    ensure_heading_ids,
+    fill_toc,
+    html_to_text,
+    sanitize_html,
+    wrap_inline,
+    words,
+)
 
 router = APIRouter()
 
@@ -69,11 +76,27 @@ def _page_context(db: Session, page: Page, user: User) -> dict:
     last_v = db.execute(
         select(PageVersion).where(PageVersion.page_id == page.id).order_by(PageVersion.number.desc()).limit(1)
     ).scalar_one_or_none()
+    ics = list(db.execute(
+        select(InlineComment).where(InlineComment.page_id == page.id).order_by(InlineComment.created_at)
+    ).scalars())
+    all_pages = list(db.execute(
+        select(Page).where(Page.space_id == space.id).order_by(Page.rank, Page.id)
+    ).scalars())
+    by_parent: dict[int | None, list[Page]] = {}
+    for p in all_pages:
+        by_parent.setdefault(p.parent_id, []).append(p)
     ctx = {
         "user": user, "page": page, "space": space, "role": role,
         "chain": chain, "children": children, "labels": labels,
         "attachments": attachments, "comments": comments, "version_count": versions,
         "last_editor": last_v.author if last_v else None,
+        "inline_comments": ics,
+        "open_ics": sum(1 for c in ics if not c.resolved),
+        "body_view": wrap_inline(page.body_html, ics),
+        "word_count": words(page.body_text),
+        "pages": all_pages,
+        "by_parent": by_parent,
+        "open_ids": {a.id for a in chain} | {page.id},
     }
     return ctx
 
@@ -166,6 +189,12 @@ def page_edit(request: Request, page_id: int, db: Session = Depends(get_db), use
         {
             "user": user, "page": page, "space": space, "role": role,
             "parent_choices": parent_choices, "label_names": label_names,
+            "members": [
+                {"id": m.user.id, "name": m.user.display_name}
+                for m in db.execute(
+                    select(SpaceMember).where(SpaceMember.space_id == space.id)
+                ).scalars()
+            ],
             "role_label": ROLE_LABEL, "flashes": pop_flash(request),
             "version_count": db.execute(
                 select(func.count(PageVersion.id)).where(PageVersion.page_id == page.id)
@@ -185,6 +214,7 @@ async def page_edit_save(
     parent_id: str = Form(""),
     icon: str = Form("📄"),
     labels: str = Form(""),
+    comment: str = Form(""),
 ):
     page = page_or_404(db, page_id)
     space = page.space
@@ -194,7 +224,8 @@ async def page_edit_save(
         flash(request, "제목을 입력해줘.", "error")
         return RedirectResponse(f"/pages/{page_id}/edit", status_code=303)
 
-    clean = sanitize_html(body_html)
+    old_title, old_text = page.title, page.body_text
+    clean = fill_toc(ensure_heading_ids(sanitize_html(body_html)))
     text = html_to_text(clean)
     pid = _opt_int(parent_id)
     parent = db.get(Page, pid) if pid else None
@@ -213,8 +244,15 @@ async def page_edit_save(
         num = db.execute(
             select(func.coalesce(func.max(PageVersion.number), 1)).where(PageVersion.page_id == page.id)
         ).scalar_one()
+        parts = []
+        if title != old_title:
+            parts.append("제목")
+        dw = words(text) - words(old_text)
+        if dw:
+            parts.append(f"본문 {'+' if dw > 0 else ''}{dw}단어")
+        summary = comment.strip() or " · ".join(parts) or "수정"
         db.add(PageVersion(page_id=page.id, number=num + 1, title=title, body_html=clean,
-                           body_text=text, action="update", author_id=user.id))
+                           body_text=text, summary=summary, action="update", author_id=user.id))
     if old_parent != page.parent_id:
         # 형제 사이 위치 갱신 (바뀐 형제 끝으로)
         page.rank = _next_rank(db, space.id, page.parent_id)
@@ -232,28 +270,6 @@ async def page_edit_save(
     db.commit()
     flash(request, "페이지를 저장했어.", "ok")
     return RedirectResponse(f"/pages/{page_id}", status_code=303)
-
-
-@router.post("/pages/{page_id}/move")
-def page_move(
-    request: Request,
-    page_id: int,
-    db: Session = Depends(get_db),
-    user: User = Depends(current_user),
-    parent_id: str = Form(""),
-):
-    page = page_or_404(db, page_id)
-    space = page.space
-    ensure_role(db, user, space, "editor")
-    pid = _opt_int(parent_id)
-    parent = db.get(Page, pid) if pid else None
-    if parent is not None and (parent.space_id != space.id or parent.id in descendant_ids(db, page) | {page.id}):
-        parent = None
-    page.parent_id = parent.id if parent else None
-    page.rank = _next_rank(db, space.id, page.parent_id)
-    db.commit()
-    flash(request, "위치를 옮겼어.", "ok")
-    return RedirectResponse(f"/spaces/{space.key}", status_code=303)
 
 
 @router.post("/pages/{page_id}/reorder")
@@ -383,6 +399,7 @@ def page_diff(
 def page_restore(
     request: Request, page_id: int, number: int,
     db: Session = Depends(get_db), user: User = Depends(current_user),
+    comment: str = Form(""),
 ):
     page = page_or_404(db, page_id)
     space = page.space
@@ -396,11 +413,231 @@ def page_restore(
         select(func.coalesce(func.max(PageVersion.number), 1)).where(PageVersion.page_id == page.id)
     ).scalar_one()
     page.title, page.body_html, page.body_text = v.title, v.body_html, v.body_text
+    summary = comment.strip() or f"v{number} 복원"
     db.add(PageVersion(page_id=page.id, number=num + 1, title=v.title, body_html=v.body_html,
-                       body_text=v.body_text, action="restore", author_id=user.id))
+                       body_text=v.body_text, summary=summary, action="restore", author_id=user.id))
     db.commit()
     flash(request, f"버전 {number} 을(를) 복원했어.", "ok")
     return RedirectResponse(f"/pages/{page_id}", status_code=303)
+
+
+@router.post("/pages/{page_id}/versions/{number}/delete")
+def version_delete(
+    request: Request, page_id: int, number: int,
+    db: Session = Depends(get_db), user: User = Depends(current_user),
+):
+    """버전 삭제 — 뒤 번호들 재번등 (컨플루언스 동일)."""
+    page = page_or_404(db, page_id)
+    space = page.space
+    ensure_role(db, user, space, "editor")
+    vs = list(db.execute(
+        select(PageVersion).where(PageVersion.page_id == page.id).order_by(PageVersion.number)
+    ).scalars())
+    target = next((v for v in vs if v.number == number), None)
+    if target is None:
+        raise HTTPException(404, detail="버전을 찾을 수 없어.")
+    if len(vs) <= 1:
+        flash(request, "마지막 버전은 지울 수 없어.", "error")
+        return RedirectResponse(f"/pages/{page_id}/history", status_code=303)
+    db.delete(target)
+    db.flush()  # 먼저 빼야 재번등 unique 충돌 없음
+    for v in vs:
+        if v.number > number:
+            v.number -= 1
+    db.commit()
+    flash(request, f"버전 {number} 을(를) 지웠어 — 나머지를 재번등했어.", "ok")
+    return RedirectResponse(f"/pages/{page_id}/history", status_code=303)
+
+
+@router.post("/pages/{page_id}/move")
+def page_move_to(
+    request: Request, page_id: int,
+    db: Session = Depends(get_db), user: User = Depends(current_user),
+    space_id: int = Form(...), parent_id: str = Form(""),
+):
+    """이동 — 스페이스/상위 변경 (트리 드래그앤드롭과 동일 효과)."""
+    page = page_or_404(db, page_id)
+    src = page.space
+    ensure_role(db, user, src, "editor")
+    dst = db.get(Space, space_id)
+    if dst is None:
+        raise HTTPException(404, detail="스페이스를 찾을 수 없어.")
+    if dst.id != src.id:
+        role = role_of(db, user, dst)
+        if role is None:
+            raise HTTPException(403, detail="이동할 스페이스의 구성원이 아니야.")
+    pid = _opt_int(parent_id)
+    parent = db.get(Page, pid) if pid else None
+    if parent is not None:
+        if parent.space_id != dst.id or parent.id in descendant_ids(db, page) | {page.id}:
+            parent = None
+    old_space = page.space_id
+    page.space_id = dst.id
+    page.parent_id = parent.id if parent else None
+    page.rank = _next_rank(db, dst.id, page.parent_id)
+    num = db.execute(
+        select(func.coalesce(func.max(PageVersion.number), 1)).where(PageVersion.page_id == page.id)
+    ).scalar_one()
+    where = f"{dst.key}" + (f" › {parent.title}" if parent else "")
+    summary = f"이동 → {where}" if dst.id != old_space or (parent.id if parent else None) != page.parent_id else "정렬"
+    db.add(PageVersion(page_id=page.id, number=num + 1, title=page.title,
+                       body_html=page.body_html, body_text=page.body_text,
+                       summary=summary, action="move", author_id=user.id))
+    db.commit()
+    flash(request, f"‘{page.title}’ 을(를) {where}(으)로 이동했어.", "ok")
+    return RedirectResponse(f"/pages/{page.id}", status_code=303)
+
+
+@router.post("/pages/{page_id}/reorder-to")
+def page_reorder_to(
+    request: Request, page_id: int,
+    db: Session = Depends(get_db), user: User = Depends(current_user),
+    sibling_id: int = Form(...), pos: str = Form("inside"),
+):
+    """트리 드롭: before/after/inside — 재번등."""
+    page = page_or_404(db, page_id)
+    space = page.space
+    ensure_role(db, user, space, "editor")
+    sib = db.get(Page, sibling_id)
+    if sib is None or sib.space_id != space.id:
+        raise HTTPException(404, detail="위치를 찾을 수 없어.")
+    if sib.id in descendant_ids(db, page) | {page.id}:
+        flash(request, "자기 위/속에 둘 수는 없지.", "error")
+        return RedirectResponse(f"/spaces/{space.key}", status_code=303)
+    parent_changed = False
+    if pos == "inside":
+        page.parent_id = sib.id
+        parent_changed = True
+    else:
+        page.parent_id = sib.parent_id
+        siblings = list(db.execute(
+            select(Page).where(Page.space_id == space.id,
+                               Page.parent_id.is_(None) if page.parent_id is None
+                               else Page.parent_id == page.parent_id)
+            .order_by(Page.rank, Page.id)
+        ).scalars())
+        siblings = [p for p in siblings if p.id != page.id]
+        idx = next((i for i, p in enumerate(siblings) if p.id == sib.id), len(siblings))
+        siblings.insert(idx if pos == "after" else idx, page)
+        for i, p in enumerate(siblings, start=1):
+            p.rank = i
+        parent_changed = page.parent_id != (sib.parent_id if pos != "inside" else None)
+    page.rank = _next_rank(db, space.id, page.parent_id) if pos == "inside" else page.rank
+    if parent_changed:
+        num = db.execute(
+            select(func.coalesce(func.max(PageVersion.number), 1)).where(PageVersion.page_id == page.id)
+        ).scalar_one()
+        db.add(PageVersion(page_id=page.id, number=num + 1, title=page.title,
+                           body_html=page.body_html, body_text=page.body_text,
+                           summary="트리 이동", action="move", author_id=user.id))
+    db.commit()
+    return RedirectResponse(f"/spaces/{space.key}", status_code=303)
+
+
+@router.post("/pages/{page_id}/rename")
+def page_rename(
+    request: Request, page_id: int,
+    db: Session = Depends(get_db), user: User = Depends(current_user),
+    title: str = Form(""),
+):
+    page = page_or_404(db, page_id)
+    space = page.space
+    ensure_role(db, user, space, "editor")
+    title = title.strip()
+    if title and title != page.title:
+        old_title = page.title
+        page.title = title
+        num = db.execute(
+            select(func.coalesce(func.max(PageVersion.number), 1)).where(PageVersion.page_id == page.id)
+        ).scalar_one()
+        db.add(PageVersion(page_id=page.id, number=num + 1, title=title,
+                           body_html=page.body_html, body_text=page.body_text,
+                           summary=f"제목 ({old_title} →)", action="update", author_id=user.id))
+        db.commit()
+        flash(request, "이름을 바꿨어.", "ok")
+    return RedirectResponse(request.headers.get("referer") or f"/pages/{page_id}", status_code=303)
+
+
+@router.post("/pages/{page_id}/copy")
+def page_copy(
+    request: Request, page_id: int,
+    db: Session = Depends(get_db), user: User = Depends(current_user),
+):
+    page = page_or_404(db, page_id)
+    space = page.space
+    ensure_role(db, user, space, "editor")
+    clone = Page(
+        space_id=space.id, parent_id=page.parent_id, title=page.title, icon=page.icon,
+        body_html=page.body_html, body_text=page.body_text,
+        rank=_next_rank(db, space.id, page.parent_id), created_by=user.id,
+    )
+    db.add(clone)
+    db.flush()
+    for lb in page.labels:
+        db.add(Label(page_id=clone.id, name=lb.name))
+    db.add(PageVersion(page_id=clone.id, number=1, title=clone.title, body_html=clone.body_html,
+                       body_text=clone.body_text, summary="복사", action="copy", author_id=user.id))
+    db.commit()
+    flash(request, f"‘{page.title}’ 복사 완료.", "ok")
+    return RedirectResponse(f"/pages/{clone.id}/edit", status_code=303)
+
+
+@router.post("/pages/{page_id}/inline-comments")
+def inline_comment_add(
+    request: Request, page_id: int,
+    db: Session = Depends(get_db), user: User = Depends(current_user),
+    anchor_pre: str = Form(""), anchor_post: str = Form(""),
+    anchor_sel: str = Form(""), body: str = Form(""),
+):
+    page = page_or_404(db, page_id)
+    space = page.space
+    ensure_role(db, user, space, "viewer")
+    anchor_sel = anchor_sel.strip()[:400]
+    body = body.strip()[:1000]
+    if not anchor_sel or not body:
+        return JSONResponse({"detail": "선택 텍스트와 코멘트가 필요해."}, status_code=400)
+    ic = InlineComment(page_id=page.id, author_id=user.id,
+                       anchor_pre=anchor_pre[-80:], anchor_post=anchor_post[:80],
+                       anchor_sel=anchor_sel, body=body)
+    db.add(ic)
+    db.commit()
+    return JSONResponse({"id": ic.id, "sel": anchor_sel, "ok": True})
+
+
+@router.post("/inline-comments/{cid}/resolve")
+def inline_comment_resolve(
+    request: Request, cid: int,
+    db: Session = Depends(get_db), user: User = Depends(current_user),
+):
+    ic = db.get(InlineComment, cid)
+    if ic is None:
+        raise HTTPException(404, detail="코멘트를 찾을 수 없어.")
+    page = ic.page
+    role = role_of(db, user, page.space)
+    if role is None:
+        raise HTTPException(403, detail="구성원만.")
+    if ic.author_id != user.id and role != "admin":
+        raise HTTPException(403, detail="단 사람(또는 관리자)만.")
+    ic.resolved = not ic.resolved
+    db.commit()
+    return RedirectResponse(f"/pages/{page.id}#inline", status_code=303)
+
+
+@router.post("/inline-comments/{cid}/delete")
+def inline_comment_delete(
+    request: Request, cid: int,
+    db: Session = Depends(get_db), user: User = Depends(current_user),
+):
+    ic = db.get(InlineComment, cid)
+    if ic is None:
+        raise HTTPException(404, detail="코멘트를 찾을 수 없어.")
+    page = ic.page
+    role = role_of(db, user, page.space)
+    if role is None or (ic.author_id != user.id and role != "admin"):
+        raise HTTPException(403, detail="단 사람(또는 관리자)만.")
+    db.delete(ic)
+    db.commit()
+    return RedirectResponse(f"/pages/{page.id}#inline", status_code=303)
 
 
 @router.post("/pages/{page_id}/comments")

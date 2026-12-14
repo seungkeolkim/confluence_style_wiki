@@ -6,7 +6,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from .config import UPLOAD_DIR
-from .models import Attachment, Comment, Label, Page, PageVersion, Space, SpaceMember, User
+from .models import Attachment, Comment, InlineComment, Label, Page, PageVersion, Space, SpaceMember, User
 from .security import hash_password
 from .textutil import html_to_text, sanitize_html
 
@@ -87,7 +87,8 @@ def _mk_page(db: Session, space: Space, title: str, body: str, icon: str,
     db.add(page)
     db.flush()
     db.add(PageVersion(page_id=page.id, number=1, title=title, body_html=clean,
-                       body_text=html_to_text(clean), action="create", author_id=author.id))
+                       body_text=html_to_text(clean), summary="만들기",
+                       action="create", author_id=author.id))
     return page
 
 
@@ -153,7 +154,8 @@ def seed(db: Session) -> None:
     # 두 번째 버전 — 히스토리/diff 시연
     v2 = tablep.body_html.replace("<h2>코드 블록</h2>", "<h2>코드 블록</h2>\n<p>버전 2에서 문단 추가.</p>")
     db.add(PageVersion(page_id=tablep.id, number=2, title=tablep.title, body_html=sanitize_html(v2),
-                       body_text=html_to_text(v2), action="update", author_id=editor_u.id))
+                       body_text=html_to_text(v2), summary="버전 2에서 문단 추가",
+                       action="update", author_id=editor_u.id))
     tablep.body_html = sanitize_html(v2)
     tablep.body_text = html_to_text(tablep.body_html)
     # v1도 실제 id로 고쳐야 '복원'이 placeholder(/attachments/0, /pages/0)를 되살리지 않음
@@ -171,7 +173,10 @@ def seed(db: Session) -> None:
     v1m.body_text = html_to_text(v1m.body_html)
     db.add(PageVersion(page_id=start.id, number=2, title="시작하기",
                        body_html=start.body_html, body_text=start.body_text,
-                       action="update", author_id=admin_u.id))
+                       summary="링크 정리", action="update", author_id=admin_u.id))
+    db.add(InlineComment(page_id=tablep.id, author_id=viewer_u.id,
+                         anchor_pre=" · ", anchor_post=" · ", anchor_sel="주황색",
+                         body="이 색 시연 — 본문 글자 선택으로 단 코멘트!"))
 
     db.add_all([
         Label(page_id=start.id, name="가이드"),

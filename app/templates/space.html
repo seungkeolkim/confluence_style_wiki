@@ -1,41 +1,6 @@
 {% extends 'base.html' %}
+{% from 'partials/tree.html' import tree %}
 {% block title %}{{ space.name }}{% endblock %}
-
-{% macro tree(nodes, depth) %}
-<ul class="ptree">
-  {% for p in nodes %}
-  {% set kids = by_parent.get(p.id, []) %}
-  <li>
-    {% if kids %}
-    <details {{ 'open' if depth < 1 }}>
-      <summary>
-        <span class="pt-row">
-          <span class="pt-caret">{{ '▾' if depth < 1 else '·' }}</span>
-          <a class="pt-title" href="/pages/{{ p.id }}">{{ p.icon }} {{ p.title }}</a>
-          {% if role in ('editor', 'admin') %}
-          <button class="pt-btn" data-child="{{ p.id }}" title="하위 페이지 만들기">＋</button>
-          <button class="pt-btn" data-reorder="{{ p.id }}" data-dir="up" title="위로">▲</button>
-          <button class="pt-btn" data-reorder="{{ p.id }}" data-dir="down" title="아래로">▼</button>
-          {% endif %}
-        </span>
-      </summary>
-      {{ tree(kids, depth + 1) }}
-    </details>
-    {% else %}
-    <div class="pt-row leaf">
-      <span class="pt-caret"></span>
-      <a class="pt-title" href="/pages/{{ p.id }}">{{ p.icon }} {{ p.title }}</a>
-      {% if role in ('editor', 'admin') %}
-      <button class="pt-btn" data-child="{{ p.id }}" title="하위 페이지 만들기">＋</button>
-      <button class="pt-btn" data-reorder="{{ p.id }}" data-dir="up" title="위로">▲</button>
-      <button class="pt-btn" data-reorder="{{ p.id }}" data-dir="down" title="아래로">▼</button>
-      {% endif %}
-    </div>
-    {% endif %}
-  </li>
-  {% endfor %}
-</ul>
-{% endmacro %}
 
 {% block crumbs %}
 <nav class="crumbs">
@@ -62,8 +27,15 @@
 
 <div class="space-layout">
   <aside class="tree-panel" data-space-key="{{ space.key }}">
-    <div class="tree-head">페이지 트리 <span class="badge">{{ pages|length }}</span></div>
-    {% if pages %}{{ tree(by_parent.get(None, []), 0) }}{% else %}
+    <div class="tree-head">
+      <span>페이지 트리 <span class="badge">{{ pages|length }}</span></span>
+      <span class="tree-tools">
+        <input class="tree-filter" placeholder="필터" title="트리 필터">
+        <button type="button" data-tree="open" title="모두 펼침">펼침</button>
+        <button type="button" data-tree="close" title="모두 접기">접기</button>
+      </span>
+    </div>
+    {% if pages %}{{ tree(by_parent.get(None, []), 0, None, None, by_parent, role) }}{% else %}
     <p class="muted tree-empty">아직 페이지가 없어.<br>
       {% if role in ('editor', 'admin') %}<a href="/spaces/{{ space.key }}/pages/new">새 페이지</a>를 만들어봐.{% endif %}
     </p>

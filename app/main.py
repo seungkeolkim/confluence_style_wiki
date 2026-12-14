@@ -75,11 +75,27 @@ class CsrfMiddleware:
 async def lifespan(app: FastAPI):
     config.UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
     Base.metadata.create_all(engine)
+    _migrate_lite()
     if config.SEED:
         with SessionLocal() as db:
             from .seed import seed
             seed(db)
     yield
+
+
+def _migrate_lite() -> None:
+    """컬럼 추가(경량): page_versions.summary — 구볼륨 호환."""
+    from sqlalchemy import text
+    with engine.begin() as conn:
+        cols = {
+            r[0]
+            for r in conn.execute(text(
+                "select column_name from information_schema.columns "
+                "where table_name='page_versions'"
+            ))
+        }
+        if cols and "summary" not in cols:
+            conn.execute(text("alter table page_versions add column summary text default ''"))
 
 
 app = FastAPI(title=f"{config.APP_EMOJI} {config.APP_NAME}", lifespan=lifespan)
@@ -131,3 +147,9 @@ def healthz():
     with SessionLocal() as db:
         users = db.execute(select(func.count(User.id))).scalar_one()
     return {"ok": True, "users": users}
+
+
+@app.get("/debug-session")
+def debug_session(request: Request):
+    s = request.session
+    return {"csrf": s.get("csrf"), "uid": s.get("uid"), "keys": sorted(list(s.keys()))}

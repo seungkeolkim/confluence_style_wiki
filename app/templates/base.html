@@ -6,6 +6,7 @@
   <meta name="csrf-token" content="{{ request.session.get('csrf') or '' }}">
   <title>{% block title %}{{ app_name }}{% endblock %} · {{ app_name }}</title>
   <link rel="stylesheet" href="/static/css/wiki.css">
+  <link rel="stylesheet" href="/static/css/editor.css">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>{{ app_emoji }}</text></svg>">
   <script src="/static/js/wiki.js" defer></script>
 </head>

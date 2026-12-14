@@ -11,7 +11,7 @@
 <div class="page-head">
   <div>
     <h1>{{ page.icon }} {{ page.title }}</h1>
-    <p class="page-meta">버전 {{ versions|length }}개 — 저장할 때마다 스냅샷이 쌓여.</p>
+    <p class="page-meta">버전 {{ versions|length }}개 — 저장할 때마다 스냅샷이 쌓여. 복원하면 뒤 버전은 지워지지 않고 최신 복사본이 돼.</p>
   </div>
   <div class="page-actions">
     <a class="btn" href="/pages/{{ page.id }}">뷰로</a>
@@ -20,15 +20,20 @@
 </div>
 
 <table class="table version-table">
-  <thead><tr><th>버전</th><th>제목</th><th>행위</th><th>작업자</th><th>시각</th><th></th></tr></thead>
+  <thead><tr><th>버전</th><th>제목 · 메모</th><th>행위</th><th>작업자</th><th>시각</th><th></th></tr></thead>
   <tbody>
   {% for v in versions %}
     <tr>
       <td><span class="badge">v{{ v.number }}</span></td>
-      <td>{{ v.title }}</td>
+      <td>
+        {{ v.title }}
+        {% if v.summary %}<span class="vsum" title="변경 메모">{{ v.summary }}</span>{% endif %}
+      </td>
       <td>
         {% if v.action == 'create' %}만듦
         {% elif v.action == 'restore' %}복원
+        {% elif v.action == 'move' %}이동
+        {% elif v.action == 'copy' %}복사
         {% else %}수정{% endif %}
       </td>
       <td>
@@ -40,11 +45,19 @@
         <a class="btn btn-sm" href="/pages/{{ page.id }}/diff/{{ v.number }}">이전과 비교</a>
         <a class="btn btn-sm" href="/pages/{{ page.id }}/versions/{{ v.number }}">보기</a>
         {% if role in ('editor', 'admin') %}
-        <form method="post" action="/pages/{{ page.id }}/restore/{{ v.number }}" class="inline"
+        <form method="post" action="/pages/{{ page.id }}/restore/{{ v.number }}" class="inline ver-restore"
               data-confirm="v{{ v.number }} 내용으로 복원할까? (새 버전으로 저장 돼)">
           <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
+          <input name="comment" placeholder="변경 메모" maxlength="80">
           <button class="btn btn-sm" type="submit">복원</button>
         </form>
+        {% if versions|length > 1 %}
+        <form method="post" action="/pages/{{ page.id }}/versions/{{ v.number }}/delete" class="inline"
+              data-confirm="v{{ v.number }} 삭제 — 뒤 버전들이 재번등 돼. 영구 삭제야. 갈까?">
+          <input type="hidden" name="csrf" value="{{ request.session.get('csrf') or '' }}">
+          <button class="btn btn-sm btn-danger-ghost" type="submit">삭제</button>
+        </form>
+        {% endif %}
         {% endif %}
       </td>
     </tr>
