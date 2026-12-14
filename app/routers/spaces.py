@@ -58,12 +58,12 @@ def _activity(db: Session, user: User, limit: int = 12) -> list[dict]:
     for c in db.execute(
         select(Comment).order_by(Comment.created_at.desc()).limit(limit * 2)
     ).scalars():
-        if c.page.space_id in spaces:
+        if c.page and c.page.space_id in spaces:
             rows.append({"at": c.created_at, "kind": "comment", "page": c.page, "user": c.author})
     for a in db.execute(
         select(Attachment).order_by(Attachment.created_at.desc()).limit(limit * 2)
     ).scalars():
-        if a.page.space_id in spaces:
+        if a.page and a.page.space_id in spaces:
             rows.append({"at": a.created_at, "kind": "attachment", "page": a.page, "user": a.uploader})
     rows.sort(key=lambda r: r["at"], reverse=True)
     return rows[:limit]

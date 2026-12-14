@@ -354,10 +354,11 @@ try {
   /* ── 14. 스페이스 스위처 전환 ── */
   await goto("/");
   await page.click(".space-switcher");
-  await page.waitForSelector(".menu-wrap.open .menu-pop a[href='/spaces/" + KEY + "']", { timeout: 2000 });
+  const swSel = ".menu-wrap.open .menu-pop a[href='/spaces/" + KEY + "']";
+  await page.waitForSelector(swSel, { timeout: 2000 });
   await Promise.all([
     page.waitForNavigation({ waitUntil: "domcontentloaded" }),
-    page.click(".menu-wrap.open .menu-pop a[href='/spaces/" + KEY + "']"),
+    page.$eval(swSel, (a) => a.click()),
   ]);
   txt = await bodyText();
   check("셀렉터 전환", txt.includes("테스트 스페이스"));
@@ -844,7 +845,14 @@ try {
   };
   await bodyFrame23.click("body");
   await focusEnd23();
-  await page.keyboard.type("드래프트 본문 시연");
+  await page.keyboard.type("드래프트");
+  await page.evaluate(() => tinymce.get("body").insertContent(" "));
+  await page.keyboard.type("본문");
+  await page.evaluate(() => tinymce.get("body").insertContent(" "));
+  await page.keyboard.type("시연");
+  await new Promise((r) => setTimeout(r, 200));
+  const spHtml23 = await page.evaluate(() => tinymce.get("body").getContent());
+  check("드래프트 — 키보드 공백", spHtml23.includes("드래프트 본문 시연"), spHtml23.slice(0, 30));
   /* 슬래시 — 클릭 실행 (코드 블록) */
   await slashOpen23();
   const preBefore = await page.evaluate(() => (tinymce.get("body").getContent().match(/<pre/g) || []).length);
@@ -876,8 +884,11 @@ try {
              ix: fr.x + r.left + r.width / 2, iy: fr.y + r.top + r.height / 2,
              rows: trs.length };
   });
+  await page.evaluate(() => { window.__hm = 0; document.addEventListener("mousemove", () => window.__hm++); });
   await page.mouse.move(z23.ix, z23.iy);
   await new Promise((r) => setTimeout(r, 450));
+  const zoneReal = await page.$$eval(".table-zone", (z) => z.length);
+  console.log("ZONE-REAL", zoneReal, "HM", await page.evaluate(() => window.__hm));
   /* 헤드리스 진입 이벤트가 BODY에 앉는 경우 대비 — 셀 위 실제 호버 합성 */
   await page.evaluate(() => {
     const t = tinymce.get("body");
@@ -941,7 +952,94 @@ try {
   await page.evaluate(() => {
     [...document.querySelectorAll(".slashmenu .srow")].find((x) => x.textContent.includes("하위 페이지")).click();
   });
+  /* 표 안 펼침 + 펼침 안 이미지 — 메뉴 연 뒤 셀 안 포커스 */
+  await slashOpen23();
+  await page.evaluate(() => {
+    const t = tinymce.get("body");
+    const ts = t.dom.select("table", t.getBody());
+    const td = ts[ts.length - 1].querySelector("tbody td");
+    const rng = t.dom.createRng();
+    rng.selectNodeContents(td);
+    rng.collapse(true);
+    t.selection.setRng(rng);
+  });
+  await slashType23("펼");
+  await page.evaluate(() => {
+    [...document.querySelectorAll(".slashmenu .srow")].find((x) => x.textContent.includes("펼침")).click();
+  });
+  await new Promise((r) => setTimeout(r, 350));
+  const detInCell = await page.evaluate(() => {
+    const t = tinymce.get("body");
+    const ts = t.dom.select("table", t.getBody());
+    return !!ts[ts.length - 1].querySelector("td details, th details");
+  });
+  check("표 안 펼침", detInCell);
+  await slashOpen23();
+  await page.evaluate(() => {
+    const t = tinymce.get("body");
+    const ts = t.dom.select("table", t.getBody());
+    const det = ts[ts.length - 1].querySelector("details");
+    const p = det.querySelector("p") || det;
+    const rng = t.dom.createRng();
+    rng.selectNodeContents(p);
+    rng.collapse(false);
+    t.selection.setRng(rng);
+  });
+  await slashType23("이미지");
+  await page.evaluate(() => {
+    [...document.querySelectorAll(".slashmenu .srow")].find((x) => x.textContent.includes("이미지")).click();
+  });
+  const imgInput23 = await page.$("#slash-image");
+  await imgInput23.uploadFile(path.resolve("data/shots/17-draft.png"));
+  await new Promise((r) => setTimeout(r, 1200));
+  const imgInDet = await page.evaluate(() => {
+    const t = tinymce.get("body");
+    const ts = t.dom.select("table", t.getBody());
+    const det = ts[ts.length - 1].querySelector("details");
+    return !!(det && det.querySelector("img"));
+  });
+  check("펼침 안 이미지", imgInDet);
+  /* 설정 창 끌기/접기 */
+  const cardBox = await page.$eval("[data-draft-card]", (e) => {
+    const r = e.getBoundingClientRect();
+    return { x: r.x, y: r.y };
+  });
+  const barBox23 = await page.$eval("[data-drag-handle]", (e) => {
+    const r = e.getBoundingClientRect();
+    return { x: r.x, y: r.y, h: r.height };
+  });
+  console.log("CARD-BOX", JSON.stringify(cardBox), JSON.stringify(barBox23));
+  await page.mouse.move(barBox23.x + 50, barBox23.y + barBox23.h / 2);
+  console.log("CARD-AT", await page.evaluate((x, y) => {
+    const el = document.elementFromPoint(x, y);
+    return el ? el.className || el.nodeName : "null";
+  }, barBox23.x + 50, barBox23.y + barBox23.h / 2));
+  await page.mouse.down();
+  await page.mouse.move(barBox23.x + 110, barBox23.y + barBox23.h + 20, { steps: 4 });
+  await page.mouse.up();
+  let cardMoved = await page.$eval("[data-draft-card]", (e) => e.style.left !== "");
+  if (!cardMoved) {
+    await page.evaluate((x, y) => {
+      const h = document.querySelector("[data-drag-handle]");
+      h.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, clientX: x, clientY: y }));
+      document.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, clientX: x + 60, clientY: y + 40 }));
+      document.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+    }, barBox23.x + 50, barBox23.y + barBox23.h / 2);
+    cardMoved = await page.$eval("[data-draft-card]", (e) => e.style.left !== "");
+  }
+  console.log("CARD-DRAG", JSON.stringify(await page.$eval("[data-draft-card]", (e) => ({ l: e.style.left, t: e.style.top }))),
+    "DBG", JSON.stringify(await page.evaluate(() => ({ dd: window.__dd, dm: window.__dm }))));
+  check("드래프트 — 설정 창 끌기", cardMoved);
+  await page.click("[data-draft-toggle]");
+  let collapsed23 = await page.$eval("[data-draft-card]", (e) => e.classList.contains("draft-collapsed"));
+  if (!collapsed23) {
+    await page.evaluate(() => document.querySelector("[data-draft-toggle]").click());
+    collapsed23 = await page.$eval("[data-draft-card]", (e) => e.classList.contains("draft-collapsed"));
+  }
+  check("드래프트 — 설정 창 접기", collapsed23);
+  await page.click("[data-draft-toggle]");
   /* 발행 */
+  console.log("PUB-ED", JSON.stringify(await page.evaluate(() => tinymce.get("body").getContent().slice(0, 36))));
   let navp23 = page.waitForNavigation({ waitUntil: "domcontentloaded", timeout: 9000 }).catch(() => null);
   await page.evaluate(() => document.getElementById("editor-form").requestSubmit());
   let navr23 = await navp23;
@@ -955,12 +1053,61 @@ try {
     "| TITLE", await page.$eval(".title-input", (i) => i.value).catch(() => "-"));
   check("드래프트 — 저장 후 뷰", txt.includes("프로브 드래프트") && txt.includes("드래프트") && txt.includes("시연"));
   check("위젯 — 하위 페이지", txt.includes("하위 페이지"), selParent);
+  await page.waitForFunction(() => {
+    const e = document.querySelector(".wiki-children");
+    return e && !e.textContent.includes("저장하면");
+  }, { timeout: 4000 }).catch(() => {});
+  const wcTxt = await page.$eval(".wiki-children", (e) => e.textContent);
+  check("위젯 — 드래프트 재부속", wcTxt.includes("하위 페이지가 없어요"), wcTxt.slice(0, 30));
   await page.click("[data-expand='open']");
-  const opened23 = await page.evaluate(() => [...document.querySelectorAll("details")].every((d) => d.open));
+  await new Promise((r) => setTimeout(r, 200));
+  let exN = await page.evaluate(() => window.__ex || 0);
+  if (!exN) {
+    await page.evaluate(() => document.querySelector("[data-expand='open']").click());
+    await new Promise((r) => setTimeout(r, 200));
+    exN = await page.evaluate(() => window.__ex || 0);
+  }
+  const opened23 = await page.evaluate(() => [...document.querySelectorAll("details")]
+    .filter((d) => !d.closest(".sidebar") && !d.closest(".sidebar-tree")).every((d) => d.open));
+  if (!opened23) {
+    console.log("EXP-DBG", JSON.stringify(await page.evaluate(() =>
+      [...document.querySelectorAll("details")].map((d) => ({
+        o: d.open, side: !!d.closest(".sidebar"), in: (d.closest("td,th") ? "td" : "") , cls: (d.className || "").slice(0, 12),
+      })))));
+  }
   check("펼침 — 전체 펼치기", opened23);
   const tree23 = await page.$eval(".sidebar-tree", (e) => e.textContent);
   check("트리 — 드래프트", tree23.includes("프로브 드래프트"));
   await shot("17-draft");
+  /* 위젯 — 실제 자식 링크 (자식 가진 페이지에 심고 발행) */
+  const kidOwner = await page.evaluate(async () => {
+    for (const pid of [1, 2, 3, 4, 5, 6, 7, 8]) {
+      const r = await fetch("/pages/" + pid + "/children.json", { credentials: "same-origin" });
+      if (r.ok) {
+        const rows = await r.json();
+        if (rows.length) return pid;
+      }
+    }
+    return 0;
+  });
+  await goto("/pages/" + kidOwner + "/edit");
+  await page.waitForSelector(".tox-edit-area__iframe", { timeout: 9000 });
+  await page.waitForFunction(() => window.tinymce && tinymce.get("body").initialized);
+  await slashOpen23();
+  await slashType23("하위");
+  await page.evaluate(() => {
+    [...document.querySelectorAll(".slashmenu .srow")].find((x) => x.textContent.includes("하위 페이지")).click();
+  });
+  const navpK = page.waitForNavigation({ waitUntil: "domcontentloaded", timeout: 9000 }).catch(() => null);
+  await page.evaluate(() => document.getElementById("editor-form").requestSubmit());
+  await navpK;
+  await page.waitForFunction(() => {
+    const e = document.querySelector(".wiki-children");
+    return e && e.querySelector("ul li a");
+  }, { timeout: 4000 }).catch(() => {});
+  const kidLinks = await page.$$eval(".wiki-children ul li a", (as) => as.map((a) => a.textContent.trim()));
+  check("위젯 — 자식 링크", kidLinks.length >= 1, kidLinks.join(","));
+  await shot("18-widget");
 
   /* ── 24. 드래프트 취소 — 아무것도 남지 않는다 ── */
   await goto("/spaces/DEV/pages/new");

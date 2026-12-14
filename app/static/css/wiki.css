@@ -670,6 +670,15 @@ body.focus .tox-tinymce { min-height: 66vh; }
 .sidebar .tree-tools { display: flex; gap: 4px; padding: 0 6px 6px; }
 body.side-collapsed .sidebar { display: none; }
 /* ── 위젯/표 존/셀 바 (컨플루언스식) ── */
+.draft-wrap[data-draft-card] { position: relative; }
+.draft-card-bar { display: flex; align-items: center; gap: 8px; cursor: move;
+  background: #f4f5f7; border: 1px solid #dfe1e6; border-radius: 6px 6px 0 0;
+  padding: 6px 10px; font-size: 12.5px; font-weight: 600; color: #42526f; }
+.draft-card-grip { color: #9fadbi; }
+.draft-card-toggle { margin-left: auto; border: 0; background: none; cursor: pointer;
+  color: #42526f; font-size: 13px; padding: 0 4px; }
+.draft-wrap.draft-collapsed .draft-card-body { display: none; }
+.draft-card-bar .muted { font-weight: 400; }
 .wiki-children { border: 1px solid #dfe1e6; border-radius: 6px; padding: 8px 12px; margin: 8px 0; background: #f7f8f9; }
 .wiki-children .wc-title { font-size: 12px; color: #42526f; }
 .wiki-children ul { margin: 4px 0 0; padding-left: 18px; }

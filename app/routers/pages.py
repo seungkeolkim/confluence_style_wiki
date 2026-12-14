@@ -195,6 +195,11 @@ def new_page(
     )
     db.add(page)
     db.flush()
+    # 드래프트 중 심은 '하위 페이지' 위젯(data-parent=0)을 새 페이지로 걸기
+    clean = clean.replace('data-parent="0"', f'data-parent="{page.id}"')
+    text = html_to_text(clean)
+    page.body_html = clean
+    page.body_text = text
     db.add(PageVersion(page_id=page.id, number=1, title=title, body_html=clean, body_text=text,
                        action="create", author_id=user.id))
     for name in (n.strip() for n in labels.split(",")):

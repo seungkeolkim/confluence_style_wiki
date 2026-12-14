@@ -359,6 +359,7 @@
   document.addEventListener("click", function (e) {
     var b = e.target.closest("[data-expand]");
     if (!b) return;
+    window.__ex = (window.__ex || 0) + 1;
     var open = b.dataset.expand === "open";
     document.querySelectorAll("details").forEach(function (d) { d.open = open; });
     var fr = document.querySelector(".tox-edit-area__iframe");

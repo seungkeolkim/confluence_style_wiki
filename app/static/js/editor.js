@@ -929,6 +929,33 @@
       var origRemoveTableBar = removeTableBar;
       removeTableBar = function () { origRemoveTableBar(); clearDragSel(); };
 
+      /* ── 드래프트 설정 창: 끌기 + 접기 ── */
+      var card = document.querySelector("[data-draft-card]");
+      if (card) {
+        var handle = card.querySelector("[data-drag-handle]");
+        var toggle = card.querySelector("[data-draft-toggle]");
+        var dx0 = 0, dy0 = 0, dragging = false;
+        handle.addEventListener("mousedown", function (me) {
+          window.__dd = (window.__dd || 0) + 1;
+          dragging = true;
+          dx0 = me.clientX;
+          dy0 = me.clientY;
+          me.preventDefault();
+        });
+        document.addEventListener("mousemove", function (me) {
+          if (dragging) window.__dm = (window.__dm || 0) + 1;
+          if (!dragging) return;
+          card.style.left = (me.clientX - dx0) + "px";
+          card.style.top = (me.clientY - dy0) + "px";
+        });
+        document.addEventListener("mouseup", function () { dragging = false; });
+        toggle.addEventListener("click", function () {
+          var on = card.classList.toggle("draft-collapsed");
+          toggle.textContent = on ? "⤓" : "✕";
+          toggle.title = on ? "펼치기" : "접기";
+        });
+      }
+
     },
   });
 })();
