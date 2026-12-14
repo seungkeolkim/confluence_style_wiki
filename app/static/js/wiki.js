@@ -272,13 +272,13 @@
 
   /* ── 트리 필터 ─────────────────────────────────── */
   document.addEventListener("input", function (event) {
-    var filter_input = event.target.closest(".tree-filter");
+    var filter_input = event.target.closest && event.target.closest(".tree-filter");
     if (!filter_input) return;
     var panel = filter_input.closest(".sidebar-tree");
     var filter_query = filter_input.value.trim().toLowerCase();
     panel.querySelectorAll("li.tree-node").forEach(function (li) {
       var target_node = li.querySelector(".tree-title");
-      var hit = !filter_query || (title_node && title_node.textContent.toLowerCase().indexOf(filter_query) >= 0);
+      var hit = !filter_query || (target_node && target_node.textContent.toLowerCase().indexOf(filter_query) >= 0);
       li.classList.toggle("hide", !!filter_query && !hit);
       if (filter_query) {
         var details_node = li.querySelector("details");

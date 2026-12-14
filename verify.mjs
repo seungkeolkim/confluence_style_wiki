@@ -799,7 +799,7 @@ try {
   });
   await page.waitForSelector(".tox-edit-area__iframe", { timeout: 9000 });
   await page.waitForFunction(() => window.tinymce && tinymce.get("body").initialized);
-  const editor_body_frame = page.frames().find((frame) => frame !== page.mainFrame());
+  const editor_body_frame = page.frames().find((frame) => frame !== page.mainFrame()) || page;
   const focus_editor_end = () => page.evaluate(() => {
     const editor = tinymce.get("body");
     editor.focus();

@@ -95,11 +95,11 @@
 {#- 슬래시 메뉴가 쓰는 파일 픽커 -#}
 <input type="file" id="slash-image" accept="image/*" hidden>
 <input type="file" id="slash-file" hidden>
+<input type="file" id="toolbar-image" accept="image/*" hidden>
 <span hidden data-users='{{ members | tojson }}'></span>
 <button class="focus-exit btn" type="button" data-focus>✕</button>
 {% endblock %}
 
 {% block scripts %}
-<script src="/static/tinymce/tinymce.min.js"></script>
 <script src="/static/js/editor.js"></script>
 {% endblock %}

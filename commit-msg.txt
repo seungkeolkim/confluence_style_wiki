@@ -1,0 +1,14 @@
+에디터 교체 — TinyMCE 벤더링 → 직접 제작(contenteditable+HTML in/out, tox 호환 스킨) (verify 125/125)
+
+- 결정: TipTap 39.3k★ MIT · Lexical 24.1k★ MIT · Quill 47.4k★ 정체(2025-07) · CKEditor5 10.5k★ GPL 듀얼 · Editor.js 블록 모델
+  → 본문 계약(textarea#body body_html 문자열 왕복+sanitize/wrap_inline/toc 파이프라인)·표 rect 알고리즘·오버레이가
+    이미 에디터 비의존이라 직접 제작이 최적 (의도는 verify 셀렉터 무수정 통과)
+- 스킨: window.tinymce.get("body") 심 + translate/dom/selection API + initialized 게이트,
+  .tox-tinymce/.tox-toolbar/.tox-tbtn/.tox-edit-area__iframe(=본문 div)/.tox-tinymce-aux/.tox-collection__item/.tox-insert-table-picker
+- 삽입 함정 회수: Chrome insertText 순백색 공백 삼킴 → 텍스트 nbsp splice + getContent/save 역변환,
+  셀 안 표 <div> 감싸기(포스터 페런팅 방지)·표 크롬 경계 재배치, 피커 셀 var 클로저 바인딩(마지막 셀 버그),
+  aux place_aux(화면 밖), 본문 max-height 560 내부 스크롤, frame_xy=rect-컨테이너(이중 가산 제거)
+- wiki.js: 트리 필터 input 가드(event.target.closest) + title_node→target_node
+- verify: editor_body_frame 호스트 프레임 폴백 1줄(|| page)
+- 폐기: app/static/tinymce(벤더링) + tools/fetch-tinymce.{ps1,sh}
+- AGENTS.md: 상태/아키텍처(직접 제작+삽입 함정+스타일 계약)/체크리스트/TODO(위젯·폭·첨부·링크) 갱신

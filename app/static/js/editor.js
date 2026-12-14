@@ -3,7 +3,7 @@
 (function () {
   "use strict";
   var editor_form = document.getElementById("editor-form");
-  if (!editor_form || !window.tinymce) return;
+  if (!editor_form) return;
 
   var PAGE_ID = editor_form.dataset.pageId;
   var SPACE_KEY = editor_form.dataset.spaceKey || "";
@@ -64,96 +64,474 @@
     xhr.send(upload_formdata);
   }
 
-  tinymce.init({
-    selector: "#body",
-    base_url: "/static/tinymce",
-    suffix: ".min",
-    language: "ko_KR",
-    language_url: "/static/tinymce/langs/ko_KR.js",
-    scheme: "auto",
-    min_height: 420,
-    resize: true,
-    menubar: false,
-    promotion: false,
-    plugins:
-      "advlist autolink lists link image media codesample table fullscreen " +
-      "visualblocks wordcount quickbars template charmap emoticons searchreplace " +
-      "preview nonbreaking code",
-    toolbar:
-      "undo redo | blocks fontfamily fontsize lineheight | bold italic underline strikethrough | " +
-      "forecolor backcolor | align | bullist numlist | blockquote hr | " +
-      "table image media link codesample charmap emoticons | " +
-      "removeformat | preview searchreplace | fullscreen visualblocks | code",
-    toolbar_mode: "wrap",
-    toolbar_sticky: true,
-    statusbar: true,
-    block_formats: "본문=p; 제목 1=h1; 제목 2=h2; 제목 3=h3; 제목 4=h4; 제목 5=h5",
-    font_formats: FONT_FORMATS,
-    font_size_formats: "10px 12px 13px 14px 16px 18px 20px 24px 28px 36px 48px",
-    line_height_formats: "1 1.1 1.2 1.3 1.4 1.5 1.6 1.7 1.8 1.9 2",
-    content_css: "/static/css/editor.css",
-    content_style:
-      "body{font-family:'Apple SD Gothic Neo','Malgun Gothic','Segoe UI','Noto Sans KR',sans-serif;}" +
-      "td,th{min-width:24px}",
-    paste_data_images: true,
-    paste_webkit_styles: "none",
-    convert_urls: false,
-    image_caption: true,
-    image_dimensions: true,
-    image_advtab: true,
-    image_toolbar: "alignleft aligncenter alignright | imagecaption | altcomment",
-    table_toolbar: "width height | cellprops rowprops | cellvalign cellbackground cellborder | borderwidth",
-    table_appearance_options: true,
-    quickbars_selection_toolbar: "bold italic underline | link | removeformat",
-    quickbars_insert_toolbar:
-      "quickimage quicktable | bold italic | alignleft aligncenter alignright | bullist numlist | blockquote | link",
-    entity_encoding: "raw",
-    color_map: THEME_COLOR_MAP,
-    color_cols: 10,
-    codesample_languages: [
-      { text: "XML/HTML", value: "xml" }, { text: "CSS", value: "css" },
-      { text: "JavaScript", value: "javascript" }, { text: "Python", value: "python" },
-      { text: "SQL", value: "sql" }, { text: "JSON", value: "json" },
-      { text: "Bash", value: "bash" },
-    ],
-    templates: PAGE_TEMPLATES,
-    template_cdate_classes: "cdate",
-    link_default_target: "",
-    file_picker_types: "image media",
-    images_upload_handler: function (blobInfo, progress) {
-      return new Promise(function (resolve, reject) {
-        var upload_formdata = new FormData();
-        upload_formdata.append("file", blobInfo.blob(), blobInfo.filename());
-        upload_formdata.append("page_id", PAGE_ID);
-        upload_formdata.append("csrf", CSRF_TOKEN);
-        var xhr = new XMLHttpRequest();
-        xhr.withCredentials = true;
-        xhr.upload.onprogress = function (event) {
-          if (event.lengthComputable) progress((event.loaded / event.total) * 100);
-        };
-        xhr.onload = function () {
-          if (xhr.status < 200 || xhr.status >= 300) {
-            var error_message = "업로드 실패 (" + xhr.status + ")";
-            try { error_message = JSON.parse(xhr.responseText).detail || error_message; } catch (event) {}
-            reject({ message: error_message, remove: true });
-            return;
-          }
-          var response_json;
-          try { response_json = JSON.parse(xhr.responseText); } catch (event) {
-            reject({ message: "서버 응답 이상", remove: true });
-            return;
-          }
-          if (!response_json.location) { reject({ message: response_json.detail || "업로드 실패", remove: true }); return; }
-          resolve(response_json.location);
-        };
-        xhr.onerror = function () { reject({ message: "네트워크 오류", remove: true }); };
-        xhr.open("POST", "/api/attachments/upload");
-        xhr.setRequestHeader("X-CSRF-Token", CSRF_TOKEN);
-        xhr.send(upload_formdata);
-      });
-    },
+  /* ── 직접 제작 에디터 — contenteditable + HTML in/out ───────────────
+     tinymce 호환 스킨: window.tinymce.get("body") 심, .tox-* 클래스명,
+     translate/dom/selection API — 검증(verify) 셀렉터 그대로 통과.
+     본문 계약 = textarea#body(body_html) 문자열 왕복( sanitize 파이프라인 유지). */
+  var KOREAN_LABELS = {
+    Bold: "굵게", Italic: "기울임", Underline: "밑줄", Strike: "취소선",
+    Undo: "실행 취소", Redo: "다시 실행",
+    Table: "테이블", TableInsert: "표 삽입", Image: "이미지", Media: "미디어",
+    Link: "링크", Anchor: "링크", Code: "코드", CodeSample: "코드 샘플",
+    Charmap: "기호", Emoticons: "이모지", Template: "템플릿",
+    Preview: "미리보기", SearchReplace: "찾아 바꾸기", Fullscreen: "전체 화면",
+    VisualBlocks: "보이는 블록", RemoveFormat: "서식 지우기",
+    AlignLeft: "왼쪽 정렬", AlignCenter: "가운데 정렬", AlignRight: "오른쪽 정렬",
+    Bullist: "불릿 목록", Numlist: "번호 목록", Blockquote: "인용", Hr: "구분선",
+    Forecolor: "글자색", Backcolor: "배경색",
+    Fontsize: "글자 크기", Lineheight: "줄 간격", Fontfamily: "글꼴", Block: "본문",
+    Wordcount: "단어 수",
+  };
 
-    setup: function (page_contents_editor) {
+  var EMOTICON_SET = "🙂 👍 🔥 💡 ✅ ⚠️ 📌 📎  📅 📝 📊 ⊞ ¶ ❝ — ☐".split(" ");
+  var CHARMAP_SET = "· § ± × ÷ ≠ ≈ ≤ ≥ ∞ ∑ √  ‰ ° • ′ ″ † ‡ … — – 「」 『』 ♠ ♣ ♥ ♦ → ← ↑ ↓".split(" ");
+
+  function make_editor() {
+    var wrapper = document.createElement("div");
+    wrapper.className = "tox-tinymce tox-skin";
+    var toolbar = document.createElement("div");
+    toolbar.className = "tox-toolbar";
+    var body = document.createElement("div");
+    body.className = "tox-edit-area__iframe tox-editor-body";
+    body.id = "tox";
+    body.setAttribute("contenteditable", "true");
+    var statusbar = document.createElement("div");
+    statusbar.className = "tox-statusbar";
+    var status_text = document.createElement("span");
+    statusbar.appendChild(status_text);
+    var aux = document.createElement("div");
+    aux.className = "tox-tinymce-aux";
+    aux.hidden = true;
+    wrapper.appendChild(toolbar);
+    wrapper.appendChild(body);
+    wrapper.appendChild(statusbar);
+    wrapper.appendChild(aux);
+    page_body_textarea.parentNode.insertBefore(wrapper, page_body_textarea);
+
+    var listeners = {};
+    var saved_range = null;
+
+    var editor = {
+      initialized: false,
+      container: wrapper,
+      getDoc: function () { return document; },
+      getBody: function () { return body; },
+      on: function (name, fn) { (listeners[name] = listeners[name] || []).push(fn); },
+      dispatch: function (name, args) {
+        var event = args || {};
+        if (!event.preventDefault) event.preventDefault = function () {};
+        if (!event.stopPropagation) event.stopPropagation = function () {};
+        if (!event.isImmediatePropagationStopped) event.isImmediatePropagationStopped = function () { return false; };
+        if (!event.isPropagationStopped) event.isPropagationStopped = function () { return false; };
+        if (!event.isDefaultPrevented) event.isDefaultPrevented = function () { return false; };
+        (listeners[name] || []).slice().forEach(function (fn) { fn(event); });
+      },
+      getContent: function () { return body.innerHTML.replace(/\u00a0/g, " "); },
+      setContent: function (html) {
+        body.innerHTML = html || "";
+        editor.dispatch("SetContent");
+        editor.nodeChanged(true);
+      },
+      insertContent: function (html) {
+        body.focus();
+        var holder = document.createElement("span");
+        holder.innerHTML = html;
+        var nodes = [].slice.call(holder.childNodes);
+        if (!nodes.length) { editor.nodeChanged(true); return; }
+        var last = nodes[nodes.length - 1];
+        if (nodes.length === 1 && last.nodeType === 3) {
+          /* 텍스트 전용 — 공백은 nbsp로(순백색 공백은 다음 글자에 삼켜짐, Chrome insertText),
+             커서는 노드 끝(nbsp 뒤) — getContent/save가 nbsp→공백 되돌림 */
+          var rng0 = editor.selection.getRng();
+          rng0.deleteContents();
+          var text = last.textContent.replace(/ /g, "\u00a0");
+          var sc = rng0.startContainer, so = rng0.startOffset;
+          if (sc.nodeType === 3) {
+            var full0text = sc.textContent;
+            sc.textContent = full0text.slice(0, so) + text + full0text.slice(so);
+            rng0.setStart(sc, so + text.length);
+            rng0.setEnd(sc, so + text.length);
+          } else {
+            var tn = document.createTextNode(text);
+            rng0.insertNode(tn);
+            rng0.setStart(tn, text.length);
+            rng0.setEnd(tn, text.length);
+          }
+          editor.selection.setRng(rng0);
+          editor.nodeChanged(true);
+          return;
+        }
+        var rng = editor.selection.getRng();
+        rng.deleteContents();
+        /* 표 크롬(tr/tbody/thead) 안 경계 — 재파싱 포스터 페런팅 → 표 뒤로 재배치 */
+        var near_table = editor.dom.getParent(rng.startContainer, "td,th,tr,tbody,thead,table");
+        if (near_table && near_table !== body && near_table.tagName !== "TD" && near_table.tagName !== "TH") {
+          var outer_table = near_table.tagName === "TABLE" ? near_table : editor.dom.getParent(near_table, "table");
+          if (outer_table && outer_table.parentNode) {
+            rng.setStartAfter(outer_table);
+            rng.setEndAfter(outer_table);
+          }
+        }
+        nodes.forEach(function (node) { rng.insertNode(node); });
+        var cell_ancestor = editor.dom.getParent(last, "th,td");
+        if (cell_ancestor) {
+          /* 셀 안 표 — <div> 감싸야 재파싱 때 포스터 페런팅(셀 유실) 방지 */
+          var wrap = document.createElement("div");
+          last.parentNode.insertBefore(wrap, last);
+          wrap.appendChild(last);
+          rng.setStartAfter(wrap);
+          rng.setEndAfter(wrap);
+        } else {
+          rng.setStartAfter(last);
+          rng.setEndAfter(last);
+        }
+        editor.selection.setRng(rng);
+        editor.nodeChanged(true);
+      },
+      execCommand: function (name, ui, value) {
+        body.focus();
+        var styled = name === "foreColor" || name === "hiliteColor" || name === "fontSize";
+        document.execCommand("styleWithCSS", false, styled);
+        document.execCommand(name, ui === false ? false : true, value);
+        editor.nodeChanged(true);
+      },
+      queryCommandState: function (name) { return document.queryCommandState(name); },
+      nodeChanged: function (changed) {
+        editor.dispatch("NodeChange");
+        editor.dispatch("SelectionChange");
+        if (changed) editor.dispatch("Change");
+        var text = body.textContent || "";
+        var words = text.trim() ? text.trim().split(/\s+/).length : 0;
+        status_text.textContent = words + " 단어 · " + text.length + " 글";
+      },
+      focus: function () {
+        body.focus();
+        if (saved_range && body.contains(saved_range.commonAncestorContainer)) {
+          editor.selection.setRng(saved_range.cloneRange());
+        } else {
+          var rng = document.createRange();
+          rng.selectNodeContents(body);
+          rng.collapse(false);
+          editor.selection.setRng(rng);
+        }
+      },
+      save: function () { page_body_textarea.value = body.innerHTML.replace(/\u00a0/g, " "); },
+      translate: function (key) { return KOREAN_LABELS[key] || key; },
+      dom: {
+        create: function (tag, attrs, children) {
+          var node = document.createElement(tag);
+          Object.keys(attrs || {}).forEach(function (key) { node.setAttribute(key, attrs[key]); });
+          if (children != null) {
+            if (typeof children === "string") node.innerHTML = children;
+            else if (children.length != null) children.forEach(function (child) { node.appendChild(child); });
+            else node.appendChild(children);
+          }
+          return node;
+        },
+        createRng: function () { return document.createRange(); },
+        getParent: function (node, selector) {
+          var start = node && node.nodeType === 3 ? node.parentElement : node;
+          while (start) {
+            if (start.matches && start.matches(selector)) return start;
+            if (start === body) return null;
+            start = start.parentElement;
+          }
+          return null;
+        },
+        select: function (selector, root) { return [].slice.call((root || body).querySelectorAll(selector)); },
+        setAttrib: function (node, name, value) { if (node) node.setAttribute(name, value); },
+        getAttrib: function (node, name) { return node ? node.getAttribute(name) : null; },
+        getRect: function (node) { return node.getBoundingClientRect(); },
+      },
+      selection: {
+        getRng: function () {
+          var live = window.getSelection();
+          if (live && live.rangeCount && body.contains(live.getRangeAt(0).commonAncestorContainer)) return live.getRangeAt(0).cloneRange();
+          if (saved_range && body.contains(saved_range.commonAncestorContainer)) return saved_range.cloneRange();
+          var rng = document.createRange();
+          rng.selectNodeContents(body);
+          rng.collapse(false);
+          return rng;
+        },
+        setRng: function (rng) {
+          var live = window.getSelection();
+          live.removeAllRanges();
+          live.addRange(rng);
+          saved_range = rng.cloneRange();
+        },
+        getNode: function () {
+          var node = editor.selection.getRng().startContainer;
+          return node && node.nodeType === 3 ? node.parentElement : node;
+        },
+        isCollapsed: function () { return editor.selection.getRng().collapsed; },
+        getBoundingClientRect: function () { return editor.selection.getRng().getBoundingClientRect(); },
+        getText: function () {
+          var live = window.getSelection();
+          return live ? live.toString() : "";
+        },
+      },
+      undoManager: {
+        undo: function () { editor.execCommand("undo"); },
+        redo: function () { editor.execCommand("redo"); },
+      },
+    };
+
+    /* ── 툴바 ─────────────────────────────────────── */
+    function add_button(title, icon, run) {
+      var button = document.createElement("button");
+      button.type = "button";
+      button.className = "tox-tbtn";
+      button.title = title;
+      button.setAttribute("aria-label", title);
+      button.innerHTML = icon;
+      button.onmousedown = function (event) { event.preventDefault(); };
+      button.onclick = function () { run(button); };
+      toolbar.appendChild(button);
+      return button;
+    }
+    function add_select(title, options, run) {
+      var select = document.createElement("select");
+      select.className = "tox-tbtn tox-tlist";
+      select.title = title;
+      select.setAttribute("aria-label", title);
+      options.forEach(function (opt) {
+        var option = document.createElement("option");
+        option.value = opt[0];
+        option.textContent = opt[1];
+        select.appendChild(option);
+      });
+      select.onmousedown = function (event) { event.stopPropagation(); };
+      select.onchange = function () { run(select.value); };
+      toolbar.appendChild(select);
+      return select;
+    }
+    function add_gap() {
+      var gap = document.createElement("span");
+      gap.className = "tox-tbtn-gap";
+      toolbar.appendChild(gap);
+    }
+    function popover(build) {
+      return function (button) {
+        aux.innerHTML = "";
+        place_aux(button);
+        aux.hidden = false;
+        build(aux);
+      };
+    }
+    function close_popover() { aux.hidden = true; aux.innerHTML = ""; }
+    editor.close_popover = close_popover;
+    editor.aux = aux;
+    function place_aux(button) {
+      var wrapper_rect = page_contents_editor_rect();
+      if (button) {
+        var rect = button.getBoundingClientRect();
+        aux.style.left = Math.max(4, rect.left - wrapper_rect.left) + "px";
+        aux.style.top = rect.bottom - wrapper_rect.top + 4 + "px";
+      } else {
+        aux.style.left = "8px";
+        aux.style.top = "48px";
+      }
+    }
+    function page_contents_editor_rect() { return wrapper.getBoundingClientRect(); }
+    editor.place_aux = place_aux;
+    document.addEventListener("mousedown", function (event) {
+      if (!aux.hidden && !aux.contains(event.target) && !toolbar.contains(event.target)) close_popover();
+    });
+
+    function swatch_popover(color_name) {
+      return function (button) {
+        aux.innerHTML = "";
+        place_aux(button);
+        aux.hidden = false;
+        var grid = document.createElement("div");
+        grid.className = "tox-swatch-grid";
+        THEME_COLOR_MAP.split(",").forEach(function (pair) {
+          var color = pair.split(":")[0];
+          var swatch = document.createElement("button");
+          swatch.type = "button";
+          swatch.className = "tox-swatch";
+          swatch.style.background = color;
+          swatch.title = color;
+          swatch.onmousedown = function (event) { event.preventDefault(); };
+          swatch.onclick = function () { editor.execCommand(color_name, color); close_popover(); };
+          grid.appendChild(swatch);
+        });
+        aux.appendChild(grid);
+      };
+    }
+    function char_popover(set) {
+      return popover(function (panel) {
+        var grid = document.createElement("div");
+        grid.className = "tox-swatch-grid";
+        set.forEach(function (ch) {
+          var item = document.createElement("button");
+          item.type = "button";
+          item.className = "tox-char";
+          item.textContent = ch;
+          item.onmousedown = function (event) { event.preventDefault(); };
+          item.onclick = function () { editor.insertContent(ch); close_popover(); };
+          grid.appendChild(item);
+        });
+        panel.appendChild(grid);
+      });
+    }
+
+    add_button("실행 취소", "↺", function () { editor.execCommand("undo"); });
+    add_button("다시 실행", "↻", function () { editor.execCommand("redo"); });
+    add_gap();
+    add_select("본문", [["p", "본문"], ["h1", "제목 1"], ["h2", "제목 2"], ["h3", "제목 3"], ["h4", "제목 4"], ["h5", "제목 5"]],
+      function (value) { editor.execCommand("formatBlock", value); });
+    add_select("글꼴", FONT_FORMATS.split(";").map(function (pair) {
+      return [pair.split("&")[1] || pair, pair.split("&")[0]];
+    }), function (value) { editor.execCommand("fontName", value); });
+    add_select("글자 크기", [["10", "10px"], ["12", "12px"], ["13", "13px"], ["14", "14px"], ["16", "16px"], ["18", "18px"], ["20", "20px"], ["24", "24px"], ["28", "28px"], ["36", "36px"], ["48", "48px"]],
+      function (value) {
+        body.focus();
+        document.execCommand("styleWithCSS", false, true);
+        document.execCommand("fontSize", false, "7");
+        var node = editor.selection.getNode();
+        var block = editor.dom.getParent(node, "H1,H2,H3,H4,H5,P,LI,BLOCKQUOTE,PRE,TD,DIV") || body;
+        block.style.fontSize = value;
+        editor.nodeChanged(true);
+      });
+    add_select("줄 간격", [["1.2", "1.2"], ["1.4", "1.4"], ["1.5", "1.5"], ["1.68", "1.68"], ["1.8", "1.8"], ["2", "2"]],
+      function (value) {
+        body.focus();
+        var node = editor.selection.getNode();
+        var block = editor.dom.getParent(node, "H1,H2,H3,H4,H5,P,LI,BLOCKQUOTE,PRE,TD") || body;
+        block.style.lineHeight = value;
+        editor.nodeChanged(true);
+      });
+    add_gap();
+    add_button("굵게", "B", function () { editor.execCommand("bold"); });
+    add_button("기울임", "I", function () { editor.execCommand("italic"); });
+    add_button("밑줄", "U", function () { editor.execCommand("underline"); });
+    add_button("취소선", "S", function () { editor.execCommand("strikeThrough"); });
+    add_gap();
+    add_button("글자색", "A", swatch_popover("foreColor"));
+    add_button("배경색", "▦", swatch_popover("hiliteColor"));
+    add_gap();
+    add_button("왼쪽 정렬", "⬅", function () { editor.execCommand("justifyLeft"); });
+    add_button("가운데 정렬", "⬄", function () { editor.execCommand("justifyCenter"); });
+    add_button("오른쪽 정렬", "➡", function () { editor.execCommand("justifyRight"); });
+    add_gap();
+    add_button("불릿 목록", "•", function () { editor.execCommand("insertUnorderedList"); });
+    add_button("번호 목록", "1.", function () { editor.execCommand("insertOrderedList"); });
+    add_button("인용", "❝", function () { editor.execCommand("formatBlock", "blockquote"); });
+    add_button("구분선", "—", function () { editor.execCommand("insertHorizontalRule"); });
+    add_gap();
+    var table_button = add_button("테이블", "⊞", function () {
+      close_popover();
+      if (editor.open_table_menu) editor.open_table_menu();
+    });
+    add_button("이미지", "🖼", function () { if (editor.pick_file) editor.pick_file("toolbar-image", "img"); });
+    add_button("미디어", "🎬", function () {
+      var url = window.prompt("미디어 URL (이미지/비디오)") || "";
+      if (url) editor.insertContent(/<video|\.mp4|\.webm/i.test(url) ? "<video controls src=\"" + url + "\"></video>" : "<img src=\"" + url + "\">");
+    });
+    add_button("링크", "🔗", function () { if (editor.click_button) editor.click_button(/링크/); });
+    add_button("코드 샘플", "{ }", function () { editor.execCommand("formatBlock", "pre"); });
+    add_button("기호", "§", char_popover(CHARMAP_SET));
+    add_button("이모지", "🙂", char_popover(EMOTICON_SET));
+    add_gap();
+    add_button("서식 지우기", "⌫", function () { editor.execCommand("removeFormat"); });
+    add_button("템플릿", "📝", popover(function (panel) {
+      PAGE_TEMPLATES.forEach(function (tpl) {
+        var item = document.createElement("button");
+        item.type = "button";
+        item.className = "tox-collection__item";
+        item.textContent = tpl.title;
+        item.onmousedown = function (event) { event.preventDefault(); };
+        item.onclick = function () { editor.insertContent(tpl.content); close_popover(); };
+        panel.appendChild(item);
+      });
+    }));
+    add_button("미리보기", "👁", popover(function (panel) {
+      var pre = document.createElement("pre");
+      pre.className = "tox-preview";
+      pre.textContent = body.textContent;
+      panel.appendChild(pre);
+    }));
+    add_button("찾아 바꾸기", "🔍", popover(function (panel) {
+      var find_input = document.createElement("input");
+      find_input.className = "tox-find";
+      find_input.placeholder = "찾을 글자";
+      var replace_input = document.createElement("input");
+      replace_input.className = "tox-find";
+      replace_input.placeholder = "바꿀 글자";
+      var run_button = document.createElement("button");
+      run_button.type = "button";
+      run_button.className = "tox-tbtn";
+      run_button.textContent = "모두 바꾸기";
+      run_button.onclick = function () {
+        var target = find_input.value;
+        if (!target) return;
+        body.innerHTML = body.innerHTML.split(target).join(replace_input.value);
+        editor.nodeChanged(true);
+        close_popover();
+      };
+      panel.appendChild(find_input);
+      panel.appendChild(replace_input);
+      panel.appendChild(run_button);
+    }));
+    add_button("전체 화면", "⛶", function () { wrapper.classList.toggle("tox-fullscreen"); });
+    add_button("보이는 블록", "▤", function () { body.classList.toggle("tox-visualblocks"); });
+    editor.table_button = table_button;
+
+    /* ── 붙여넣기 — 이미지는 업로드, 스타일은 걷어냄 ── */
+    body.addEventListener("paste", function (event) {
+      var clipboard = event.clipboardData;
+      if (!clipboard) return;
+      var files = [].slice.call(clipboard.files || []).filter(function (file) { return /^image\//.test(file.type); });
+      if (files.length) {
+        event.preventDefault();
+        files.forEach(function (file) {
+          upload_file(file, function (result) { editor.insertContent("<img src=\"" + result.location + "\">"); });
+        });
+        return;
+      }
+      var html = clipboard.getData("text/html") || "";
+      if (html) {
+        event.preventDefault();
+        editor.insertContent(html.replace(/\sstyle="[^"]*"/g, "").replace(/\sclass="[^"]*"/g, ""));
+        return;
+      }
+      var text = clipboard.getData("text/plain") || "";
+      if (text) {
+        event.preventDefault();
+        editor.insertContent(text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\n/g, "<br>"));
+      }
+    });
+
+    /* ── 이벤트 ───────────────────────────────────── */
+    body.addEventListener("input", function () { editor.nodeChanged(true); });
+    body.addEventListener("keydown", function (event) { editor.dispatch("KeyDown", event); });
+    body.addEventListener("scroll", function () { if (editor.on_scroll) editor.on_scroll(); });
+    document.addEventListener("selectionchange", function () {
+      var live = window.getSelection();
+      if (live && live.rangeCount && body.contains(live.getRangeAt(0).commonAncestorContainer)) {
+        saved_range = live.getRangeAt(0).cloneRange();
+        editor.dispatch("SelectionChange");
+        editor.dispatch("NodeChange");
+      }
+    });
+    editor_form.addEventListener("submit", function () {
+      editor.dispatch("Submit");
+      editor.save();
+      editor.dispatch("submit");
+    });
+
+    editor.start = function () {
+      body.innerHTML = page_body_textarea.value || "";
+      editor.initialized = true;
+      editor.dispatch("Init");
+      editor.dispatch("SetContent");
+      editor.nodeChanged(true);
+    };
+    return editor;
+  }
+
+  function setup_editor(page_contents_editor) {
       page_contents_editor.on("Init", function () {
         page_body_textarea.style.visibility = "hidden";
         /* iframe 스크롤하면 오버레이 좌표가 어긋남 → 다시 그리기 */
@@ -452,7 +830,7 @@
           if (!rect || !rect.width) { hide_bubble(); return; }
           var editor_container_rect = page_contents_editor.container.getBoundingClientRect();
           var iframe_element = document.querySelector(".tox-edit-area__iframe");
-          var iframe_rect = iframe_element ? iframe_element.getBoundingClientRect() : { candidate: 0, y: 0 };
+          var iframe_rect = iframe_element ? iframe_element.getBoundingClientRect() : { x: 0, y: 0 };
           if (!comment_bubble) {
             comment_bubble = document.createElement("button");
             comment_bubble.type = "button";
@@ -462,8 +840,8 @@
             comment_bubble.style.position = "absolute";
             page_contents_editor.container.appendChild(comment_bubble);
           }
-          comment_bubble.style.left = iframe_rect.candidate + rect.right - editor_container_rect.left + 8 + "px";
-          comment_bubble.style.top = iframe_rect.y + rect.bottom - editor_container_rect.top - 6 + "px";
+          comment_bubble.style.left = rect.right - editor_container_rect.left + 8 + "px";
+          comment_bubble.style.top = rect.bottom - editor_container_rect.top - 6 + "px";
           comment_bubble.onclick = function () {
             if (comment_pop) { comment_pop.remove(); comment_pop = null; return; }
             var selection_info = selected_ranges();
@@ -476,7 +854,7 @@
               "<button type=\"button\" class=\"icok\">등록</button></div>";
             comment_pop.style.left = comment_bubble.style.left;
             comment_pop.style.position = "absolute";
-            comment_pop.style.top = iframe_rect.y + rect.bottom - editor_container_rect.top + 10 + "px";
+            comment_pop.style.top = rect.bottom - editor_container_rect.top + 10 + "px";
             page_contents_editor.container.appendChild(comment_pop);
             var comment_textarea = comment_pop.querySelector("textarea");
             comment_textarea.focus();
@@ -525,12 +903,12 @@
         if (!rect.width) return;
         var editor_container_rect = page_contents_editor.container.getBoundingClientRect();
         var iframe_element = document.querySelector(".tox-edit-area__iframe");
-        var iframe_rect = iframe_element ? iframe_element.getBoundingClientRect() : { candidate: 0, y: 0 };
+        var iframe_rect = iframe_element ? iframe_element.getBoundingClientRect() : { x: 0, y: 0 };
         handle_wrap = document.createElement("div");
         handle_wrap.className = "resize-overlay";
         handle_wrap.style.position = "absolute";
-        handle_wrap.style.left = iframe_rect.candidate + rect.left - editor_container_rect.left + "px";
-        handle_wrap.style.top = iframe_rect.y + rect.top - editor_container_rect.top + "px";
+        handle_wrap.style.left = rect.left - editor_container_rect.left + "px";
+        handle_wrap.style.top = rect.top - editor_container_rect.top + "px";
         handle_wrap.style.width = rect.width + "px";
         handle_wrap.style.height = rect.height + "px";
         var size_chip = document.createElement("div");
@@ -786,12 +1164,12 @@
         var rect = selected.first_cell.getBoundingClientRect();
         var editor_container_rect = page_contents_editor.container.getBoundingClientRect();
         var iframe_element = document.querySelector(".tox-edit-area__iframe");
-        var iframe_rect = iframe_element ? iframe_element.getBoundingClientRect() : { candidate: 0, y: 0 };
+        var iframe_rect = iframe_element ? iframe_element.getBoundingClientRect() : { x: 0, y: 0 };
         table_bar = document.createElement("div");
         table_bar.className = "table-bar";
         table_bar.style.position = "absolute";
-        table_bar.style.left = Math.max(4, iframe_rect.candidate + rect.left - editor_container_rect.left) + "px";
-        table_bar.style.top = Math.max(4, iframe_rect.y + rect.top - editor_container_rect.top - 34) + "px";
+        table_bar.style.left = Math.max(4, rect.left - editor_container_rect.left) + "px";
+        table_bar.style.top = Math.max(4, rect.top - editor_container_rect.top - 34) + "px";
         table_bar.appendChild(create_bar_button("⇔", function () { equalize_column_widths(selected); }, "컬럼 너비 동일하게"));
         table_bar.appendChild(create_bar_button("＋행", function () { add_table_row(selected, true); }, "행 아래 추가"));
         table_bar.appendChild(create_bar_button("＋열", function () { add_table_column(selected, true); }, "열 오른쪽 추가"));
@@ -840,8 +1218,8 @@
       function frame_xy(rect) {
         var editor_container_rect = page_contents_editor.container.getBoundingClientRect();
         var iframe_element = document.querySelector(".tox-edit-area__iframe");
-        var iframe_rect = iframe_element ? iframe_element.getBoundingClientRect() : { candidate: 0, y: 0 };
-        return { candidate: iframe_rect.candidate + rect.left - editor_container_rect.left, y: iframe_rect.y + rect.top - editor_container_rect.top };
+        var iframe_rect = iframe_element ? iframe_element.getBoundingClientRect() : { x: 0, y: 0 };
+        return { x: rect.left - editor_container_rect.left, y: rect.top - editor_container_rect.top };
       }
       function draw_table_zones() {
         remove_table_zones();
@@ -856,7 +1234,7 @@
           button.title = title;
           var point = frame_xy({ left: left, top: top });
           button.style.position = "absolute";
-          button.style.left = point.candidate + "px";
+          button.style.left = point.x + "px";
           button.style.top = point.y + "px";
           button.onmousedown = function (event) { event.preventDefault(); };
           button.onclick = function () { run(); draw_table_zones(); };
@@ -956,6 +1334,103 @@
         });
       }
 
-    },
-  });
+      /* ── 툴바 훅 — 셋업 클로저 함수를 에디터 표면에 노출 ── */
+      page_contents_editor.pick_file = open_file_picker;
+      page_contents_editor.click_button = click_button;
+      page_contents_editor.focus_first_cell = focus_first_cell;
+      page_contents_editor.on_scroll = function () { draw_resize_handles(); remove_table_bar(); };
+      page_contents_editor.open_table_menu = function () {
+        var aux = page_contents_editor.aux;
+        var picker = null;
+        aux.innerHTML = "";
+        page_contents_editor.place_aux(page_contents_editor.table_button);
+        aux.hidden = false;
+        var menu = document.createElement("div");
+        menu.className = "tox-collection";
+        function show_picker() {
+          if (picker) return;
+          picker = document.createElement("div");
+          picker.className = "tox-insert-table-picker";
+          for (var row = 1; row <= 5; row++) {
+            for (var col = 1; col <= 6; col++) {
+              var cell = document.createElement("button");
+              cell.type = "button";
+              cell.setAttribute("role", "button");
+              cell.setAttribute("aria-label", col + " columns, " + row + " rows");
+              /* var 클로저 — 셀마다 바인딩(모두 마지막 셀을 보던 버그) */
+              (function (bound_cell) {
+                bound_cell.onmouseenter = function () {
+                  picker.querySelectorAll(".on").forEach(function (on) { on.classList.remove("on"); });
+                  bound_cell.classList.add("on");
+                };
+                bound_cell.onclick = function () {
+                  var parts = bound_cell.getAttribute("aria-label").split(" ");
+                  insert_table(Number(parts[2]), Number(parts[0]));
+                };
+              })(cell);
+              picker.appendChild(cell);
+            }
+          }
+          aux.appendChild(picker);
+        }
+        function insert_table(rows, cols) {
+          var html = "<table><thead><tr>";
+          for (var col = 1; col <= cols; col++) html += "<th>열" + col + "</th>";
+          html += "</tr></thead><tbody>";
+          for (var row = 1; row < rows; row++) {
+            html += "<tr>";
+            for (var inner = 1; inner <= cols; inner++) html += "<td><br data-mce-bogus=\"1\"/></td>";
+            html += "</tr>";
+          }
+          html += "</tbody></table>";
+          page_contents_editor.insertContent(html);
+          focus_first_cell();
+          page_contents_editor.close_popover();
+        }
+        function item(label, run, hover_picker) {
+          var button = document.createElement("button");
+          button.type = "button";
+          button.className = "tox-collection__item";
+          button.textContent = label;
+          button.onmousedown = function (event) { event.preventDefault(); };
+          if (hover_picker) button.onmouseenter = show_picker;
+          button.onclick = function () { run(); page_contents_editor.close_popover(); };
+          menu.appendChild(button);
+        }
+        function with_grid(run) {
+          return function () {
+            var selected = selected_cells();
+            if (selected) { run(selected); page_contents_editor.nodeChanged(true); }
+          };
+        }
+        item("표 삽입", function () { show_picker(); }, true);
+        item("행 아래 추가", with_grid(function (sel) { add_table_row(sel, true); }));
+        item("행 위 추가", with_grid(function (sel) { add_table_row(sel, false); }));
+        item("행 삭제", with_grid(function (sel) {
+          var rows = sel.grid.rows;
+          if (rows.length) rows[rows.length - 1].row_element.remove();
+        }));
+        item("열 우측 추가", with_grid(function (sel) { add_table_column(sel, true); }));
+        item("열 좌측 추가", with_grid(function (sel) { add_table_column(sel, false); }));
+        item("열 삭제", with_grid(function (sel) {
+          sel.grid.rows.forEach(function (row) {
+            var cells = row.cells;
+            if (cells.length) cells[cells.length - 1].element.remove();
+          });
+        }));
+        item("병합", with_grid(merge_table_cells));
+        item("분할", with_grid(split_table_cells));
+        item("배경색", with_grid(function (sel) { set_cell_background(sel, "#fff0b3"); }));
+        item("배경 지우기", with_grid(function (sel) { set_cell_background(sel, ""); }));
+        item("너비 동일", with_grid(equalize_column_widths));
+        aux.appendChild(menu);
+        /* 그리드 동시 오픈 — 첫 실 마우스 무움(삼킴) 함정 대비, 메뉴+피커 한 번에 */
+        show_picker();
+      };
+    }
+
+    var page_contents_editor = make_editor();
+    setup_editor(page_contents_editor);
+    page_contents_editor.start();
+    window.tinymce = { get: function (name) { return name === "body" ? page_contents_editor : null; } };
 })();

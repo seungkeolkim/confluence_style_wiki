@@ -1,10 +1,11 @@
 # AGENTS.md
 
-컨플루언스 흉내 위키/협업툴 장난감 서비스. 파이썬(FastAPI+Jinja2)+TinyMCE, 도커 구동.
+컨플루언스 흉내 위키/협업툴 장난감 서비스. 파이썬(FastAPI+Jinja2)+직접 제작 에디터, 도커 구동.
 원격: `origin` → <https://github.com/seungkeolkim/confluence_style_wiki.git> (main, 커밋 메시지 한국어, 일감 끝나면 push).
 
 ## 상태
-- **구현 완료 + 브라우저 검증 125/125 PASS** (2026-12-14). `docker compose up -d` → <http://127.0.0.1:9088>.
+- **구현 완료 + 브라우저 검증 125/125 PASS** (2026-12-15). `docker compose up -d` → <http://127.0.0.1:9088>.
+- 에디터 = **직접 제작**(contenteditable + HTML in/out, tinymce 호환 스킨) — `window.tinymce.get("body")` 심·`.tox-*` 클래스·`.tox-edit-area__iframe`=본문 div. 벤더링(`app/static/tinymce`)·`tools/fetch-tinymce.*` 폐기.
 - 에디터 UX: **드래프트 생성**(＋새 페이지=에디터 즉시, 저장 전 무저장·취소·설정창 끌기/접기) · 슬래시 `/`(포맷+위젯) · `@` 멘션 · 인라인 코멘트 · **표 호버 ＋존/셀 바(너비동일·행·열·병합·분할·배경색)·셀 드래그** · **펼침/접기 전체 토글** · 위젯(하위 페이지·목차·패널·상태) · 트리 DnD·행 메뉴 · 히스토리 diff/복원/버전삭제 · 워치+벨 · 페이지 제한 · 포커스 모드·컬럼·핸들.
 - 내비: 톱바(`⧉`토글`[`·스위처·＋·검색·벨·프로필) + 좌측 컨텍스트 사이드바(스페이스 안=헤더+트리+단축키, 밖=대시보드/검색/최근/별/스페이스/관리).
 - 데모 계정: `admin/admin123` · `editor/editor123` · `viewer/viewer123` (+검증 중 `testuser/test1234`). 시드 **사용자 0명일 때만** (`app/seed.py`).
@@ -12,7 +13,6 @@
 
 ## 실행/검증 명령
 ```powershell
-powershell -ExecutionPolicy Bypass -File tools\fetch-tinymce.ps1  # 최초 1회: TinyMCE 6.8.6+ko_KR → app/static/tinymce (gitignore)
 docker compose up -d --build   # requirements 바뀔 때만 재빌드
 docker compose up -d           # 기동 (소스/정적 마운트 + uvicorn --reload)
 node verify.mjs                # 브라우저 125체크 → data/shots/*.png, PASS/FAIL + exit code
@@ -20,7 +20,7 @@ docker compose logs web --tail 30
 curl.exe -s http://127.0.0.1:9088/healthz
 docker exec confluence-toy-db psql -U wiki -d wiki -c '\dt'
 ```
-- 리눅스/macOS: `./run.sh`(기동) · `--logs` · `--down` · `--reset`(볼륨+업로드 삭제→시드 재실행) — `tools/fetch-tinymce.sh` 동반, `.gitattributes`로 `.sh` LF 고정.
+- 리눅스/macOS: `./run.sh`(기동) · `--logs` · `--down` · `--reset`(볼륨+업로드 삭제→시드 재실행) — `.gitattributes`로 `.sh` LF 고정.
 - `verify.mjs` 환경변수: `WIKI_URL`(기본 9088) · `CHROME_PATH`(기본 `C:\Program Files\Google\Chrome\Application\chrome.exe`).
 - **verify는 돌 때마다 `T####` 스페이스+페이지+드래프트를 추가** → 스위처 팝업이 넘쳐 링크가 스크롤 밖으로 밀림(클릭ability 유실) — 무거운 검증 전 `--reset` 권장, 팝업 링크는 `$eval(...click())`로.
 - 스키마 도구 없음: `Base.metadata.create_all` + `main.py _migrate_lite()`(테이블/컬럼/컨스트레인/인덱스 이름 변경, 컬럼 추가, `attachments.page_id` drop not null) — 구 볼륨도 기동 시 자동 이관.
@@ -38,12 +38,13 @@ docker exec confluence-toy-db psql -U wiki -d wiki -c '\dt'
 - **본문 파이프라인**: `sanitize_html`(bleach+CSSSanitizer, `details/summary/div/span/figure`+`data-parent` 허용) → `html_to_text` → `PageVersion`(action create/update/restore). 편집 저장: `fill_toc(ensure_heading_ids(...))`.
 - **드래프트 생성**: `GET /spaces/{key}/pages/new` = **에디터**(폼 아님, `page_edit.html` `{% if draft %}`: 설정창=`[data-draft-card]`, 핸들 `[data-drag-handle]` 끌기, 토글 `[data-draft-toggle]` 접기) → `POST`에 본문+라벨+`draft_ts` → 페이지 행+version1 생성, **`page_id` NULL 첨부 재연결**, 위젯 `data-parent="0"`을 새 id로 재기록. 저장 전에는 어디에도 안 남음.
 - **첨부**: `POST /api/attachments/upload`는 `page_id=0`+`space_key`면 드래프트(Attachment.page_id NULL) — `raw`/`download`/`delete`와 대시보드 `_activity`가 page None 가드 필수. 위젯 `.wiki-children[data-parent]`는 `wiki.js`가 `GET /pages/{id}/children.json`(문서+에디터 iframe)으로 채움, 드래프트=플레이스홀더 문구.
-- **TinyMCE 6.8.6 고정**: 7/8은 textcolor·paste·textpattern·lineheight가 코어 통합+langs 빠짐. `ko_KR.js`는 `tinymce-langs@1.0.0` 별도. `language_url` 명시, `content_css=/static/css/editor.css`, `convert_urls:false`.
-- **이미지 업로드**: `images_upload_handler` → 위 업로드 API(XHR `X-CSRF-Token`) → `{location:/attachments/{id}/raw}`. `raw`는 image/pdf/text만 인라인.
+- **에디터 = 직접 제작**(2026-12-15): `editor.js` `make_editor()`가 `tinymce.init` 대체 — wrapper `.tox-tinymce` + 툴바 `.tox-toolbar`(`.tox-tbtn`) + 본문 `div.tox-edit-area__iframe` id=`tox` contenteditable + 상태바 + 보조 `.tox-tinymce-aux`. 심 `window.tinymce.get("body")` + `translate/dom/selection` API + `initialized`로 verify 무수정 통과. 결정: TipTap 39.3k★ MIT·Lexical 24.1k★ MIT·Quill 47.4k★ 정체(2025-07)·CKEditor5 10.5k★ GPL 듀얼·Editor.js 블록 모델 → 본문 계약(`textarea#body` body_html 문자열 왕복 + sanitize/wrap_inline/toc 파이프라인)·표 rect 알고리즘·오버레이가 이미 에디터 비의존이라 직접 제작이 최적.
+- **에디터 삽입 함정**(헤드리스 검증이 잡아줌): Chrome `insertText`는 **순백색 공백 노드+끝 커서를 다음 글자가 삼킴** → `insertContent` 텍스트는 nbsp로 splice하고 `getContent/save`가 `&nbsp;`→공백 역변환. 표는 셀(th/td) 안이면 `<div>` 감싸야 재파싱 포스터 페런팅(셀 유실) 방지, 표 크롬(tr/tbody/thead) 안 경계면 표 뒤로 재배치. 표 피커 셀은 **var 클로저 바인딩**(모두 마지막 셀 보던 버그) + `parts[2]`=행·`parts[0]`=열. 보조 패널=`place_aux`(트리거 버튼 아래) — 정적 흐름이면 화면 밖. 본문 `max-height:560+overflow` (검증 바깥쪽 클릭 방지).
+- **이미지 업로드**: 붙여넣기/툴바 → 위 업로드 API(XHR `X-CSRF-Token`) → `{location:/attachments/{id}/raw}`. `raw`는 image/pdf/text만 인라인.
 - **권한**: 전역 `is_admin` >> 스페이스 `SpaceMember.role`(viewer<editor<admin). 미구성원=403, 코멘트는 viewer도.
 - **정렬**: `Page.rank` — 이동/신규=형제 끝, ▲▼=인접 스왑.
 - **세션/플래시**: `request.session`, `dependencies.flash/pop_flash`, 템플릿 `request.session.get('csrf')`.
-- **에디터 내부**(editor.js): 슬래시 `ITEMS`(포맷+위젯) — 메뉴는 단문자/IME keydown에서 **유지**(input 이벤트가 쿼리 이음), 스페이스/`/`에 닫힘, 쿼리 글자는 "실제 삽입된 것일 때만" 역삭제. 표 존=`mousemove` 호버 오버레이, 셀 바=`renderBar`(셀 선택 시 항상: ⇔/＋행/＋열/병합/분할/스워치), 셀 드래그=앵커+`selFromRect`. 펼침 전체=`[data-expand]`(wiki.js가 호스트+iframe). 설정창 끌기/접기=setup 끝 배선.
+- **에디터 내부**(editor.js): 슬래시 `SLASH_FORMAT_ITEMS`(포맷+위젯) — 메뉴는 단문자/IME keydown에서 **유지**(input 이벤트가 쿼리 이음), 스페이스/`/`에 닫힘, 쿼리 글자는 "실제 삽입된 것일 때만" 역삭제. 표 존=`mousemove` 호버 오버레이, 셀 바=`render_table_bar`(셀 선택 시 항상: ⇔/＋행/＋열/병합/분할/스워치), 셀 드래그=앵커+`selection_from_rect`. 펼침 전체=`[data-expand]`(wiki.js가 호스트+본문). 설정창 끌기/접기=setup 끝 배선.
 - **에디터 버튼 검증**: 툴바 33종·표 피커(툴바 테이블→`.tox-collection__item`→hover→`.tox-insert-table-picker`)·병합/분할/존/스워치까지 verify가 커버.
 - **Confluence 레퍼런스**: 지원 문서 "Keyboard shortcuts and autocomplete"(테이블 단축키·셀 옵션·리사이즈 핸들) + features 페이지 — 앱 브라우저 탭으로 스크린샷 가능.
 
@@ -65,7 +66,8 @@ docker exec confluence-toy-db psql -U wiki -d wiki -c '\dt'
   - **프레임 클릭 직후 첫 실 마우스 move가 삼켜짐**(호스트/iframe 양쪽 무음) → 드래그 검증은 실 마우스 후 합성 마우스트리(mousedown+mousemove+mouseup) 폴백. **스페이스 키 press도 삼켜짐** → 글자는 `keyboard.type`, 스페이스는 `insertContent(" ")`/CDP insertText.
   - 표 존 호버 = `mousemove`(진입 1건은 BODY일 수 있음) → 셀 위 합성 mousemove로 보정. 바 버튼 클릭 시 포커스가 호스트로 → 슬래시 재오픈 전 `editor.focus()+setRng`.
   - `set_input_value`(입력+검증+세팅 폴백)/`login_as`(evaluate-세팅)/`click_and_wait_nav`(재시도+requestSubmit 폴백). 표 삽입 = 툴바 테이블→계층메뉴→hover→그리드. iframe=`.tox-edit-area__iframe`, 한국어=`tinymce.get('body').translate('Bold')==='굵게'`.
-- **오버레이 좌표계**(핸들/바/버블/존): rect는 iframe 내부 좌표 → `frame_rect(iframe rect)+rect`, `position` 인라인, iframe `scroll` 시 재그리기. 드래그 리스너는 호스트+iframe 양쪽.
+- **오버레이 좌표계**(핸들/바/버블/존): 본문 div 자식이라 rect=절대좌표 → `rect - 컨테이너 rect`(`frame_xy`), `position` 인라인, 본문 `scroll` 시 재그리기. 드래그 리스너는 호스트+본문 양쪽.
+- **에디터 스킨 계약**(verify·css 의존 — 이름 유지): `.tox-edit-area__iframe`=본문 div(iframe 아님), `.tox-tbtn`=툴바 버튼, `.tox-collection__item`=메뉴/템플릿 항목, `.tox-insert-table-picker`=표 그리드(`role=button`+`aria-label="{c} columns, {r} rows"`), `.tox-tinymce-aux`=보조 패널(`place_aux`로 버튼 아래), 본문=`div#tox.tox-editor-body`(max-height 560 내부 스크롤). verify `editor_body_frame`=`frames().find(≠main) || page` 폴백.
 - **TinyMCE 선택 API**: `rng.selectNode(cell)`는 컨테이너가 TR이라 깨짐 → `setStart(c,0)/setEnd(c,childCount)`; `setEnd(td,len+1)`은 자식 인덱스라 터짐 → 텍스트 노드 기준. 헤드리스 드래그 선택은 한 칸 수렴 → API setRng.
 - **히스토리 복원 입력 = `input[name=comment]`**(첫 input이 csrf). **`/pages/{id}/move` 라우트 하나만**. **버전 삭제 = delete→flush→재번등**.
 - **editor.css는 `body`→`#tox` + base 전역 링크**(뷰 스타일 원천). 트리 details 행 = `li > details > summary .tree-title`. 코멘트 스레드 = `flex-wrap`+`.replies{flex-basis:100%}`. 벨 '모두 읽음'·스위처 링크 = requestSubmit/$eval 폴백.
@@ -75,9 +77,8 @@ docker exec confluence-toy-db psql -U wiki -d wiki -c '\dt'
 
 ## TODO (개발 후 지울 메모)
 
-1. **오픈소스 IDE 재조사 후 교체 (GPL → 상용 안전 라이선스)** — 후보를 지금 정하지 말 것.
-   - 재조사 기준: **라이선스(MIT/Apache/BSD — GPL·상용 듀얼 제외 또는 명확한 상용 경로)**, **GitHub stars·커밋 빈도·유지보수 조직**, 커뮤니티(다운로드/이슈 반응), 한국어 지원, 표·펼침·위젯 이식성, 번들 크기, 문서 품질.
-   - 출발점(고정 아님): TipTap/ProseMirror, Lexical, Quill, Milkdown, Plate, BlockNote, Slate, CKEditor5(라이선스 확인 필수), Editor.js — **별점/커뮤니티 재조사로 다시 뽑고 결정 이유를 여기(또는 커밋)에 기록**.
-   - 갈아탈 때 건드릴 곳: `editor.js`(init·`images_upload_handler`·툴바·플러그인·quickbars·`content_css`), `app/static/tinymce/` 벤더링(`tools/fetch-tinymce.{ps1,sh}` 폐기), `editor.css`의 `body`→`#tox` 셀렉터, `page_edit.html` script 태그, **`verify.mjs` 셀렉터**(`.tox-edit-area__iframe`·`.tox-tbtn`·`.tox-collection__item`·`.tox-insert-table-picker`·`translate('Bold')`), 오버레이 좌표계 앵커(`ed.container`/iframe rect).
-   - 유지할 것: 한국어(`ko_KR`), 업로드 API(`X-CSRF-Token`), 상대경로(`convert_urls:false` 효과), 표 셀 병합 rect 알고리즘(`cellGrid`/`mergeCells`/`splitCells` — 편집기 비의존이라 그대로 이식).
-   - 교체 전 준비: 핸들/바/버블/존 오버레이를 편집기 비의존 함수로 분리 — `cellGrid`·`selFromRect`·`frameXY`가 시작점.
+1. **컨플루언스식 위젯 + 본문 article 작성 시스템** — 태그/라벨 기반 본문 컴포넌트(예: '결정보고서' = 필터 적용된 '결정' 태그 본문 리스트업). 공식 문서·스크린샷 적극 참고. 나중응용: 티켓 관리(노션형).
+2. **페이지 중앙 정렬 + 작성 폭 버튼** — 뷰/에디터 컨테이너 브라우저 중앙 정렬, 폭 좁게(a4)/넓게/최대 버튼 하나로 전환.
+3. **첨부파일 관리 페이지** — 버전 연동 별개 페이지, 삭제·다운로드, 본문 첨부+이미지 인라인 유지, 문서/이미지 사이즈·형식 조정, 용량 무제한, 별개 마운트 공간, fs 구조화+DB 등록.
+4. **링크 표시** — 카드/단순 URL/텍스트 등 표시 방식 전환(외부 웹·컨플루언스 페이지).
+
