@@ -35,7 +35,7 @@ services:
       UPLOAD_DIR: /app/data/uploads
       UPLOAD_MAX_MB: "0"
     volumes:
-      - ./app:/app/app            # 소스+템플릿+정적(tinymce 포함) 마운트
+      - ./app:/app/app            # 소스+템플릿+정적(에디터/위키 js·css) 마운트
       - ./data/uploads:/app/data/uploads
     depends_on:
       db:

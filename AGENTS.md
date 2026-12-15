@@ -26,7 +26,7 @@ docker compose logs web --tail 30
 curl.exe -s http://127.0.0.1:9088/healthz
 docker exec confluence-toy-db psql -U wiki -d wiki -c '\dt'
 ```
-- 리눅스/macOS: `./run.sh`(기동) · `--logs` · `--down` · `--reset`(볼륨+업로드 삭제→시드 재실행) — `.gitattributes`로 `.sh` LF 고정.
+- 리눅스/macOS: `./run.sh`(기동) · `--logs` · `--down` · `--reset`(볼륨+업로드/임시 삭제→시드 재실행) — `.gitattributes`로 `.sh` LF 고정.
 - `verify.mjs` 환경변수: `WIKI_URL`(기본 9088) · `CHROME_PATH`(기본 `C:\Program Files\Google\Chrome\Application\chrome.exe`).
 - **verify는 돌 때마다 `T####` 스페이스+페이지+드래프트를 추가** → 스위처 팝업이 넘쳐 링크가 스크롤 밖으로 밀림(클릭ability 유실) — 무거운 검증 전 `--reset` 권장, 팝업 링크는 `$eval(...click())`로.
 - 스키마 도구 없음: `Base.metadata.create_all` + `main.py _migrate_lite()`(테이블/컬럼/컨스트레인/인덱스 이름 변경, 컬럼 추가, `attachments.page_id` drop not null) — 구 볼륨도 기동 시 자동 이관.
