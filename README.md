@@ -23,7 +23,7 @@ docker compose up -d --build   # requirements 바뀔 때만 --build
 ./run.sh --reset    # 정지 + DB 볼륨/업로드/임시 삭제 (시드 재실행)
 ```
 
-`run.sh` 안쪽 = `docker compose up -d --build` + `/healthz` 대기.
+`run.sh` 안쪽 = `docker compose up -d --build` + `/healthz` 대기. compose는 **`docker compose`(플러그인) → `docker-compose`(독립) 자동 감지** — 둘 다 없으면 설치 안내(플러그인 부재 환경에서 `docker compose up -d`가 `unknown shorthand flag: 'd' in -d`로 뀌는 것 방어).
 
 - 웹: <http://127.0.0.1:9088> (localhost만 노출)
 - DB: `postgres://wiki:wiki@127.0.0.1:9032/wiki` — 사용자/비밀번호/DB명 모두 `wiki`
